@@ -537,21 +537,17 @@ const toast=(msg,dur=2500)=>{const el=document.getElementById('toast-el');el.tex
 async function loadAll(){
   try{
     const r=await window.storage.get(SK);
-    if(r){
-      const stored=JSON.parse(r.value);
-      // Fusionner : garder le storage pour Actuelle/A démonter/A ouvrir
-      // Ajouter les Démontées de DF() si pas déjà dans le storage
-      const storedDem=new Set(stored.filter(v=>v.s==='Démontée').map(v=>v.c+'/'+v.col+'/'+v.cot+'/'+v.date));
-      const dfDem=DF().filter(v=>v.s==='Démontée'&&!storedDem.has(v.c+'/'+v.col+'/'+v.cot+'/'+v.date));
-      V=[...stored,...dfDem];
+    if(r&&r.value){
+      V=JSON.parse(r.value);
     } else {
+      // Pas de données Supabase → utiliser DF() comme fallback
       V=DF();
     }
   }catch{V=DF();}
   try{const r=await window.storage.get(PK);PLAN=r?JSON.parse(r.value):[];}catch{PLAN=[];}
   try{
     const r=await window.storage.get(OK);
-    OUS=r?JSON.parse(r.value):DEFAULT_OUS;
+    OUS=r&&r.value?JSON.parse(r.value):DEFAULT_OUS;
     if(!OUS.length)OUS=DEFAULT_OUS;
   }catch{OUS=DEFAULT_OUS;}
   await window.storage.set(OK,JSON.stringify(OUS));
