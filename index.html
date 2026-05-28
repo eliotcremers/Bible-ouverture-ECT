@@ -240,6 +240,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
 
 <div id="print-area" style="display:none"></div>
 
+<!-- CORBEILLE -->
+<div class="view" id="view-corbeille">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+    <div style="font-size:14px;font-weight:600">🗑 Corbeille</div>
+    <button class="btn btnd" onclick="emptyTrash()" style="font-size:11px">Vider définitivement</button>
+  </div>
+  <div id="trash-list"></div>
+</div>
+
 <!-- LOADING SCREEN -->
 <div id="loading-screen" style="display:none;position:fixed;inset:0;z-index:9999;background:#f5f4f0;flex-direction:column;align-items:center;justify-content:center;gap:12px">
   <div style="font-size:28px">🧗</div>
@@ -258,6 +267,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <button class="nb" onclick="gv('stats',this)">Stats</button>
   <button class="nb" onclick="gv('ouvreurs',this)">Ouvreurs</button>
   <button class="nb" onclick="gv('agent',this)">Agent IA</button>
+  <button class="nb" onclick="gv('corbeille',this)" style="color:var(--dem)">🗑</button>
   <button class="nb" onclick="showApiKeyModal()" style="margin-left:auto;color:var(--t2);font-size:11px">🔑 API</button>
 </nav>
 
@@ -517,7 +527,8 @@ async function saveIdeal(){
 }
 const COT=['3','4','5a','5b','5c','5c+','6a','6a+','6b','6b+','6c','6c+','7a','7a+','7b','7b+','7c','7c+','8a','8a+','8b','8b+','8c','9a'];
 const CC={Blue:'#378ADD',Red:'#E24B4A',White:'#9ca3af',Green:'#22c55e',Yellow:'#ca8a04',Black:'#374151',Orange:'#f97316',Pink:'#ec4899',Purple:'#a855f7'};
-const SK='ect_voies_v3',PK='ect_plan_v1',OK='ect_ouvreurs_v1';
+const SK='ect_voies_v3',PK='ect_plan_v1',OK='ect_ouvreurs_v1',CK='ect_corbeille_v1';
+let CORBEILLE=[];
 // ── CLÉ API ANTHROPIC ─────────────────────────────────────────────────────────
 const API_KEY_STORAGE='ect_api_key_v1';
 let ANTHROPIC_KEY='';
@@ -611,6 +622,33 @@ const toast=(msg,dur=2500)=>{const el=document.getElementById('toast-el');el.tex
 // ════════════════════════════════════════════════════════════════════
 // STORAGE
 // ════════════════════════════════════════════════════════════════════
+
+function rCorbeille(){
+  const el=document.getElementById('trash-list');
+  if(!CORBEILLE.length){
+    el.innerHTML='<div style="text-align:center;padding:32px;color:var(--t2)"><div style="font-size:32px">🗑</div><div style="margin-top:8px;font-size:13px">Corbeille vide</div></div>';
+    return;
+  }
+  el.innerHTML='';
+  [...CORBEILLE].reverse().forEach(v=>{
+    const dc=getCC(v.col);
+    const row=document.createElement('div');
+    row.style.cssText='background:var(--s1);border:1px solid var(--b1);border-radius:8px;padding:10px 12px;margin-bottom:6px;display:flex;align-items:center;gap:10px;font-size:12px';
+    row.innerHTML='<span class="dot" style="background:'+dc+'"></span>'+
+      '<span style="font-family:var(--mono);font-weight:600">C'+v.c+'</span>'+
+      '<span>'+v.col+'</span>'+
+      '<span class="ck">'+v.cot+'</span>'+
+      '<span style="flex:1;color:var(--t2);font-style:italic">'+( v.n||'')+'</span>'+
+      '<span style="color:var(--t3);font-size:10px">Supprimé: '+(v.dateSuppression||'?')+'</span>';
+    const btnR=document.createElement('button');
+    btnR.className='btn';btnR.style.cssText='font-size:10px;padding:2px 8px';
+    btnR.textContent='↩ Restaurer';
+    btnR.addEventListener('click',()=>restoreFromTrash(v.id));
+    row.appendChild(btnR);
+    el.appendChild(row);
+  });
+}
+
 async function loadAll(){
   // Afficher écran de chargement
   document.getElementById('loading-screen').style.display='flex';
@@ -631,6 +669,7 @@ async function loadAll(){
   }
   await loadIdeal();
   await loadApiKey();
+  try{const r=await window.storage.get(CK);CORBEILLE=r&&r.value?JSON.parse(r.value):[];}catch{CORBEILLE=[];}
   updOuSel();
   // Cacher écran de chargement
   document.getElementById('loading-screen').style.display='none';
@@ -651,6 +690,7 @@ function gv(id,el){
   else if(id==='stats')rStats();
   else if(id==='planning')rPlan();
   else if(id==='ouvreurs')rOus();
+  else if(id==='corbeille')rCorbeille();
   else if(id==='agent'&&!hist.length)bootMsg();
 }
 function gss(id,el){
@@ -849,6 +889,85 @@ function updOuSel(){
 // ════════════════════════════════════════════════════════════════════
 const PRIO_CLS={'🔴':'rouge','🟠':'orange','🟡':'jaune','🟢':'vert'};
 
+
+// ── CORBEILLE ─────────────────────────────────────────────────────────────────
+async function saveCorbeille(){
+  try{await window.storage.set(CK,JSON.stringify(CORBEILLE));}catch{}
+}
+
+async function trashVoie(id){
+  const v=V.find(x=>x.id===id);
+  if(!v)return;
+  CORBEILLE.push({...v,dateSuppression:TODAY});
+  V=V.filter(x=>x.id!==id);
+  await saveV();await saveCorbeille();
+  all();toast('Voie mise à la corbeille ✓');
+}
+
+async function restoreFromTrash(id){
+  const v=CORBEILLE.find(x=>x.id===id);
+  if(!v)return;
+  const restored={...v};
+  delete restored.dateSuppression;
+  V.push(restored);
+  CORBEILLE=CORBEILLE.filter(x=>x.id!==id);
+  await saveV();await saveCorbeille();
+  all();toast('Voie restaurée ✓');
+}
+
+async function emptyTrash(){
+  CORBEILLE=[];
+  await saveCorbeille();
+  toast('Corbeille vidée définitivement ✓');
+}
+
+// ── REGÉNÉRER UNE SEULE LIGNE DU PLANNING ────────────────────────────────────
+async function regenLigne(voieId){
+  const voie=V.find(v=>v.id===voieId&&v.s==='A ouvrir');
+  if(!voie){toast('Voie introuvable');return;}
+  const card=document.getElementById('pc-'+voieId);
+  if(card){card.style.opacity='.4';card.style.pointerEvents='none';}
+
+  const actuelle=V.find(a=>a.c===voie.c&&a.col===voie.col&&(a.s==='Actuelle'||a.s==='A démonter'));
+  const voisines=[-1,-2,1,2].flatMap(d=>
+    V.filter(x=>x.c===voie.c+d&&x.s!=='Démontée').map(x=>x.col.split(' ')[0]+'(C'+(voie.c+d)+')')
+  ).filter((x,i,a)=>a.indexOf(x)===i);
+  const cotPresentes=V.filter(x=>x.c===voie.c&&x.s==='Actuelle'&&x.col!==voie.col).map(x=>x.cot);
+  const eliteN=V.filter(v=>v.s==='Actuelle'&&['8b','8b+','8c','9a'].includes(v.cot)).length;
+  const ct=ac();
+  const manques=COT.filter(c=>(ct[c]||0)<(IDEAL_G[c]||0)).map(c=>c+':-'+((IDEAL_G[c]||0)-(ct[c]||0))).join(', ');
+  const NL=String.fromCharCode(10);
+
+  let ctx='C'+voie.c+' '+voie.col+' COTATION_A_REDEFINIR';
+  if(actuelle)ctx+=' REMPLACE:'+actuelle.cot+'('+actuelle.age+'j)';
+  if(voie.cot)ctx+=' COTATION_REJETEE:'+voie.cot+' (ne pas reproposer)';
+  if(voisines.length)ctx+=' COULEURS_INTERDITES:'+voisines.join(',');
+  if(cotPresentes.length)ctx+=' COTATIONS_SUR_CORDE:'+cotPresentes.join(',');
+  const eliteInfo=eliteN>=2?'NE PAS proposer >=8b ('+eliteN+' deja dans salle)':'';
+
+  const prompt=['Propose UNE nouvelle cotation pour cette voie. La cotation precedente a ete rejetee.',
+    ctx,'MANQUES:'+( manques||'aucun'),eliteInfo,
+    'Reponds UNIQUEMENT avec ce JSON: {"cotNew":"7c","raison":"explication courte"}'
+  ].filter(Boolean).join(NL);
+
+  try{
+    const reply=await callAnthropicAPI(
+      'Tu es un generateur de cotation escalade. JSON uniquement, aucun texte autour.',
+      [{role:'user',content:prompt}],200
+    );
+    const m=reply.match(/"cotNew"\s*:\s*"([^"]+)"/);
+    const r=reply.match(/"raison"\s*:\s*"([^"]+)"/);
+    if(m&&m[1]){
+      voie.cot=m[1];
+      await saveV();all();rPlan();
+      toast('C'+voie.c+' '+voie.col+' renouvelé → '+m[1]+' ✓');
+    } else {
+      toast('Réponse invalide');console.log(reply);
+    }
+  }catch(e){toast('Erreur: '+e.message);}
+  if(card){card.style.opacity='1';card.style.pointerEvents='';}
+}
+
 function rPlan(){
   const aOuvrir=V.filter(v=>v.s==='A ouvrir').sort((a,b)=>a.c-b.c);
   const nb=aOuvrir.length;
@@ -892,11 +1011,13 @@ function rPlan(){
         <div class="plan-reason">${actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture'}</div>
       </div>
       <div class="plan-actions">
-        <button class="plan-action-btn del" title="Retirer">✕</button>
+        <button class="plan-action-btn regen-btn" title="Regénérer cette ligne">↻</button>
+        <button class="plan-action-btn del" title="Supprimer">🗑</button>
       </div>
     </div><div class="plan-footer"></div>`;
+    card.querySelector('.regen-btn').addEventListener('click',()=>regenLigne(v.id));
     card.querySelector('.plan-action-btn.del').addEventListener('click',()=>{
-      V=V.filter(x=>x.id!==v.id);saveV();all();rPlan();toast('Retiré du planning');
+      trashVoie(v.id);
     });
     // Bouton Appliquer si cotation définie
     if(v.cot){
@@ -992,25 +1113,21 @@ function planCtx(){
 
 const planSys=()=>`Generateur de planning escalade ECT GS LLN. JSON UNIQUEMENT, zero texte.
 
-MISSION: Pour chaque voie listée, propose la cotation ideale.
+MISSION: Proposer UNE cotation pour chaque voie A_OUVRIR. UNIQUEMENT des actions ouvrir dans le JSON.
 
-REGLES:
-1. COTATION_IMPOSEE: utilise exactement cette valeur.
-2. COTATION_A_DEFINIR: choisis selon MANQUES, regles secteur, ecart >=2 grades vs cotation precedente.
-3. COULEURS_INTERDITES: couleurs deja presentes sur C-1 ou C+1 — ne pas reproduire.
-4. COTATIONS_PRESENTES_SUR_CORDE: ne pas reproduire ces cotations.
-5. DENSITE_ZONE: verifie aussi C-2 et C+2 — eviter plus de 2 voies a la meme cotation dans une fenetre de 5 cordes.
-6. LIMITE_ELITE: maximum 2-3 voies >=8b dans toute la salle simultanement. Si ce seuil est atteint, NE PAS proposer >=8b.
-7. C22-26 min 6b+, C18 max 7a, C6-8 seuls 3/4, ne pas proposer surplus.
+REGLES ABSOLUES:
+1. COTATION_IMPOSEE: utilise cette valeur sauf si elle est en surplus ou incohérente avec les voisines — dans ce cas propose mieux et explique dans raison.
+2. COTATION_A_DEFINIR: choisis selon MANQUES. Ecart >=2 grades vs REMPLACE obligatoire.
+3. COULEURS_INTERDITES: couleurs presentes sur C-1 ou C+1 - ne pas reproduire.
+4. COTATIONS_SUR_CORDE: cotations deja actives sur cette corde - ne pas reproduire.
+5. DENSITE: max 2 voies a la meme cotation dans fenetre C-2/C+2.
+6. LIMITE_ELITE: si TOTAL_>=8b >= 2, NE PAS proposer >=8b.
+7. C22-26 min 6b+, C18 max 7a, C6-8 seuls 3 ou 4. Ne pas proposer surplus.
 8. Gammes: >=1 en <=5b, >=2 en 5c-6b, >=2 en 6c-7b, >=2 en >=7c.
 
-FORMAT (zero texte, uniquement ce bloc):
+FORMAT STRICT - uniquement ouvrir, jamais demonter:
 \`\`\`plan
-[
-{"action":"ouvrir","corde":9,"couleur":"Blue","cotNew":"7c","prio":"🔴","raison":"remplace 7a+"},
-{"action":"demonter","corde":12,"couleur":"Pink","cotOld":"5b"},
-{"action":"ouvrir","corde":12,"couleur":"Pink","cotNew":"6c","prio":"🟠","raison":"160j+manque6c"}
-]
+[{"action":"ouvrir","corde":9,"couleur":"Blue","cotNew":"7c","prio":"🔴","raison":"remplace 7a+"},{"action":"ouvrir","corde":12,"couleur":"Pink","cotNew":"6b","prio":"🟠","raison":"remplace 5b"}]
 \`\`\``;
 
 const parsePlan=t=>{
@@ -1027,6 +1144,7 @@ const parsePlan=t=>{
 };
 
 function planToItems(plan){
+  // L'IA retourne uniquement des actions "ouvrir" — on filtre tout le reste
   const items=[];let i=0;
 
   // Helper : vérifie si une couleur est déjà sur une corde voisine
@@ -1132,22 +1250,35 @@ async function genPlanFull(){
     return l;
   }
 
-  // Contexte des À ouvrir
-  const ouvLines=aOuvrir.map(v=>{
+  // Fusionner les doublons (même corde+couleur) — garder celui avec cotation
+  const aOuvrirSeen=new Map();
+  aOuvrir.forEach(v=>{
+    const k=v.c+'/'+v.col;
+    if(!aOuvrirSeen.has(k)){aOuvrirSeen.set(k,v);}
+    else {
+      const existing=aOuvrirSeen.get(k);
+      // Garder celui qui a une cotation, sinon le plus récent
+      if(!existing.cot&&v.cot)aOuvrirSeen.set(k,v);
+    }
+  });
+  const aOuvrirUniq=[...aOuvrirSeen.values()];
+
+  // Contexte des À ouvrir (dédupliqués)
+  const ouvLines=aOuvrirUniq.map(v=>{
     const actuelle=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
     const base='C'+v.c+' '+v.col+(v.cot?' COTATION_IMPOSEE:'+v.cot:' COTATION_A_DEFINIR')+(actuelle?' remplace:'+actuelle.cot+'('+actuelle.age+'j)':'');
     return buildCtxLine(v, actuelle, base);
   });
 
   // Contexte des vieilles pour compléter
-  const vieillesLines=vieilles.slice(0,Math.max(0,12-aOuvrir.length)).map(v=>{
+  const vieillesLines=vieilles.slice(0,Math.max(0,12-aOuvrirUniq.length)).map(v=>{
     const base='C'+v.c+' '+v.col+' '+v.cot+' ('+v.age+'j) PROPOSER_REMPLACEMENT';
     return buildCtxLine(v, null, base);
   });
 
   const sections=[];
   sections.push(eliteStr); // toujours inclure les infos élite
-  if(ouvLines.length)sections.push('VOIES_A_OUVRIR_OBLIGATOIRES (defines par le chef ouvreur):'+NL+ouvLines.join(NL));
+  if(ouvLines.length)sections.push('VOIES_A_OUVRIR_OBLIGATOIRES (defines par le chef ouvreur, IA peut ajuster la cotation si besoin):'+NL+ouvLines.join(NL));
   if(vieillesLines.length)sections.push('VIEILLES_A_COMPLETER (>130j, choisir les meilleures a demonter+remplacer):'+NL+vieillesLines.join(NL));
 
   if(!sections.length){
