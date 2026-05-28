@@ -1227,23 +1227,30 @@ function planCtx(){
 const planSys=()=>`Tu es un assistant de planification pour une salle d escalade (ECT GS LLN).
 Tu reponds UNIQUEMENT avec un bloc JSON valide, zero texte avant ou apres.
 
-POUR CHAQUE VOIE LISTEE, propose UNE cotation. Format de reponse:
+POUR CHAQUE VOIE LISTEE, propose UNE cotation.
+
+PRIORITE ABSOLUE — MANQUES ET SURPLUS:
+- Les cotations en MANQUE doivent etre proposees EN PRIORITE. Un manque de -2 en "3" signifie qu il FAUT ouvrir deux voies en "3" des que possible.
+- Les cotations en SURPLUS sont INTERDITES. Si "6b" est en surplus, ne propose AUCUNE voie en 6b.
+- Ne jamais aggraver un surplus existant.
+- Ne jamais ignorer un manque critique (diff >= 2).
+
+REGLES SECONDAIRES:
+- Ecart minimal de 2 grades entre l ancienne cotation (REMPLACE) et la nouvelle
+- COULEURS_VOISINES: couleurs deja presentes sur les cordes adjacentes, a eviter
+- COTATIONS_SUR_CORDE: cotations existantes sur la meme corde, ne pas repeter
+- Max 2 voies identiques dans fenetre C-2 a C+2
+- Si ELITE_>=8b_TOTAL >= 2: ne pas proposer 8b ou plus
+- Secteurs: C6-8 max 7b et seuls endroits pour 3 et 4, C18 max 7a, C22-26 min 6b+
+
+Format de reponse OBLIGATOIRE:
 \`\`\`json
 [
-  {"corde":9,"couleur":"Blue","cotNew":"7c","raison":"remplace 7a+ 158j, manque 7c"},
-  {"corde":12,"couleur":"Pink","cotNew":"6b","raison":"remplace 5b 160j, manque 6b"}
+  {"corde":9,"couleur":"Blue","cotNew":"3","raison":"MANQUE CRITIQUE: 0/2 voies en 3, seul secteur possible C6-8"},
+  {"corde":12,"couleur":"Pink","cotNew":"5b","raison":"remplace 5b 160j, manque 5b -2"}
 ]
-\`\`\`
+\`\`\``;
 
-REGLES (dans l ordre de priorite):
-- Si COT_PROPOSEE est deja indiquee: utilise-la sauf si elle cree un doublon sur la corde ou est en surplus
-- Ecart minimal de 2 grades entre l ancienne cotation (REMPLACE) et la nouvelle
-- COULEURS_VOISINES: ces couleurs sont deja presentes sur les cordes adjacentes, ne pas les reutiliser
-- COTATIONS_SUR_CORDE: ces cotations existent deja sur la meme corde, ne pas les reutiliser
-- Max 2 voies identiques dans une fenetre de 5 cordes (C-2 a C+2)
-- Si ELITE_>=8b_TOTAL >= 2: ne pas proposer 8b ou plus
-- Secteurs: C6-8 max 7b (seuls endroits pour 3 et 4), C18 max 7a, C22-26 min 6b+
-- Ne pas proposer une cotation en SURPLUS`;
 
 const parsePlan=t=>{
   const m=t.match(/```(?:json|plan)?\s*(\[[\s\S]*?\])\s*```/);
@@ -1278,6 +1285,15 @@ function buildVoieCtx(voieOuv){
   if(voisines.length)parts.push('COULEURS_VOISINES:'+voisines.join(','));
   if(cotSurCorde.length)parts.push('COTATIONS_SUR_CORDE:'+cotSurCorde.join(','));
   if(saturees.length)parts.push('SATUREES_ZONE:'+saturees.join(','));
+  // Ajouter info manque/surplus spécifique à cette voie si cotation proposée
+  if(voieOuv.cot&&voieOuv.cot!=='?'){
+    const ct2={};V.filter(v=>v.s==='Actuelle').forEach(v=>{ct2[v.cot]=(ct2[v.cot]||0)+1;});
+    const actuel=ct2[voieOuv.cot]||0;
+    const ideal=IDEAL_G[voieOuv.cot]||0;
+    const diff=actuel-ideal;
+    if(diff>0)parts.push('ATTENTION_SURPLUS_'+voieOuv.cot+':+'+diff+'_TROUVER_AUTRE_COTATION');
+    else if(diff<0)parts.push('MANQUE_'+voieOuv.cot+':'+diff+'_BON_CHOIX');
+  }
   return parts.join(' | ');
 }
 
@@ -1341,8 +1357,12 @@ async function genPlanFull(){
 
   lignes.push('');
   lignes.push('=== CONTEXTE SALLE ===');
-  lignes.push('MANQUES: '+( manques||'aucun'));
-  lignes.push('SURPLUS: '+(surplus||'aucun'));
+  const manquesCritiques=COT.filter(c=>(ct[c]||0)<(IDEAL_G[c]||0)&&((IDEAL_G[c]||0)-(ct[c]||0))>=2).map(c=>c+':-'+((IDEAL_G[c]||0)-(ct[c]||0)));
+  const manquesNormaux=COT.filter(c=>(ct[c]||0)<(IDEAL_G[c]||0)&&((IDEAL_G[c]||0)-(ct[c]||0))===1).map(c=>c+':-1');
+  const surplusStr=COT.filter(c=>(ct[c]||0)>(IDEAL_G[c]||0)).map(c=>c+':+'+((ct[c]||0)-(IDEAL_G[c]||0))).join(', ');
+  if(manquesCritiques.length)lignes.push('MANQUES_CRITIQUES_PRIORITE_ABSOLUE: '+manquesCritiques.join(', '));
+  if(manquesNormaux.length)lignes.push('MANQUES_NORMAUX: '+manquesNormaux.join(', '));
+  lignes.push('SURPLUS_INTERDITS_NE_PAS_PROPOSER: '+(surplusStr||'aucun'));
   lignes.push('ELITE_>=8b_TOTAL: '+eliteN+(eliteN>=2?' → NE PAS proposer >=8b':''));
   lignes.push('ACTIVES_TOTALES: '+V.filter(v=>v.s==='Actuelle').length);
 
