@@ -706,6 +706,19 @@ function all(){rv();if(document.getElementById('view-stats').classList.contains(
 // ════════════════════════════════════════════════════════════════════
 // VOIES GS
 // ════════════════════════════════════════════════════════════════════
+
+// ── AUTO-OUVRIR : quand une voie passe "À démonter", créer la correspondante "À ouvrir" ──
+function autoAddAOuvrir(voie){
+  // Vérifier qu'il n'y a pas déjà une À ouvrir sur cette corde+couleur
+  const exists=V.find(x=>x.c===voie.c&&x.col===voie.col&&x.s==='A ouvrir');
+  if(exists)return; // déjà planifiée
+  V.push({
+    id:'v'+Date.now()+Math.random().toString(36).slice(2,5),
+    c:voie.c,col:voie.col,cot:'',s:'A ouvrir',
+    n:'',ou:'',age:0,dur:130,date:''
+  });
+}
+
 function rv(){
   const q=(document.getElementById('srch').value||'').toLowerCase();
   let list=V.filter(v=>{
@@ -760,7 +773,7 @@ function rv(){
       if(v.s==='A démonter'){
         v.s='Démontée';v.dateDem=TODAY;
         saveV();all();toast('C'+v.c+' '+v.col+' '+v.cot+' → Démontée ✓');
-      } else {v.s='A démonter';saveV();all();toast('C'+v.c+' '+v.col+' → À démonter');}
+      } else {v.s='A démonter';autoAddAOuvrir(v);saveV();all();toast('C'+v.c+' '+v.col+' → À démonter');}
     });
     ra.appendChild(bd);
     tr.querySelector('td:last-child').appendChild(ra);
@@ -816,7 +829,7 @@ function peDem(){
   if(v.s==='A démonter'){
     v.s='Démontée';v.dateDem=TODAY;
     saveV();all();closePopup();toast('C'+v.c+' '+v.col+' → Démontée ✓');
-  } else {v.s='A démonter';saveV();all();closePopup();toast('C'+v.c+' '+v.col+' → À démonter');}
+  } else {v.s='A démonter';autoAddAOuvrir(v);saveV();all();closePopup();toast('C'+v.c+' '+v.col+' → À démonter');}
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -857,6 +870,8 @@ function enc_save(){
   const voie={id:enc_eid||uid(),c,col,cot,s,n:document.getElementById('fn').value,ou:document.getElementById('fou').value,age,dur,date};
   if(enc_eid){const i=V.findIndex(v=>v.id===enc_eid);if(i>=0)V[i]=voie;enc_eid=null;}
   else V.push(voie);
+  // Si on encode une voie À démonter, créer automatiquement la À ouvrir correspondante
+  if(s==='A démonter')autoAddAOuvrir(voie);
   saveV();enc_clr();all();toast('Voie enregistrée ✓');
 }
 function enc_dem(){
@@ -867,7 +882,7 @@ function enc_dem(){
   if(v.s==='A démonter'){
     v.s='Démontée';v.dateDem=TODAY;
     saveV();all();toast('C'+c+' '+col+' '+cot+' → Démontée ✓');
-  } else {v.s='A démonter';saveV();all();toast('C'+c+' '+col+' '+cot+' → À démonter');}
+  } else {v.s='A démonter';autoAddAOuvrir(v);saveV();all();toast('C'+c+' '+col+' '+cot+' → À démonter');}
 }
 function enc_clr(){
   ['fc','fcol','fcot','fdt','fn'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
@@ -1110,7 +1125,7 @@ function showApplyPopup(voieId){
     const dur=parseInt(document.getElementById('ap-dur').value)||130;
     const nom=document.getElementById('ap-nom').value;
 
-    // Marquer l'actuelle À démonter
+    // Marquer l'actuelle À démonter (pas besoin d'auto-ouvrir, on vient d'appliquer la nouvelle)
     if(actuelle){actuelle.s='A démonter';}
 
     // Passer la voie À ouvrir en Actuelle avec toutes les infos
