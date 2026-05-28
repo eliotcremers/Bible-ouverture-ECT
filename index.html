@@ -423,57 +423,54 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
 </div>
 
 
-// ── SUPABASE STORAGE (remplace window.storage) ─────────────────────
-const SUPA_URL = 'https://owrwgdjjfcxbhjfwqufa.supabase.co';
-const SUPA_KEY = 'sb_publishable_pNy-qmRZqcCbrYS4HEZxvQ_rb9vxAJz';
-
-async function supaGet(key) {
-  try{
-    const r = await fetch(SUPA_URL+'/rest/v1/ect_storage?key=eq.'+encodeURIComponent(key)+'&select=value', {
-      headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer '+SUPA_KEY}
-    });
-    if(!r.ok) return null;
-    const d = await r.json();
-    if(!d||!d.length) return null;
-    return {value: d[0].value};
-  }catch{return null;}
 }
-
-async function supaSet(key, value) {
-  try{
-    // Upsert = INSERT + ON CONFLICT UPDATE — toujours fiable
-    const r = await fetch(SUPA_URL+'/rest/v1/ect_storage', {
-      method: 'POST',
-      headers: {
-        'apikey': SUPA_KEY,
-        'Authorization': 'Bearer '+SUPA_KEY,
-        'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-duplicates,return=minimal'
-      },
-      body: JSON.stringify({key, value, updated_at: new Date().toISOString()})
-    });
-    if(!r.ok){
-      const err = await r.text();
-      console.error('supaSet error', r.status, err);
-    }
-  }catch(e){console.error('supaSet exception:',e);}
-  return {value};
-}
-
-// Shim window.storage pour compatibilité
-window.storage = {
-  get: (key) => supaGet(key),
-  set: (key, value) => supaSet(key, value),
-  delete: async (key) => {
-    await fetch(SUPA_URL+'/rest/v1/ect_storage?key=eq.'+encodeURIComponent(key), {
-      method: 'DELETE',
-      headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer '+SUPA_KEY}
-    });
-    return {key, deleted: true};
-  }
 };
 
 <script>
+// ══════════════════════════════════════════════
+// SUPABASE — défini EN PREMIER pour que window.storage
+// soit disponible dès le chargement
+// ══════════════════════════════════════════════
+const SUPA_URL='https://owrwgdjjfcxbhjfwqufa.supabase.co';
+const SUPA_KEY='sb_publishable_pNy-qmRZqcCbrYS4HEZxvQ_rb9vxAJz';
+
+async function supaGet(key){
+  try{
+    const r=await fetch(SUPA_URL+'/rest/v1/ect_storage?key=eq.'+encodeURIComponent(key)+'&select=value',{
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}
+    });
+    if(!r.ok)return null;
+    const d=await r.json();
+    return d&&d.length?{value:d[0].value}:null;
+  }catch(e){console.error('supaGet:',e);return null;}
+}
+
+async function supaSet(key,value){
+  try{
+    const r=await fetch(SUPA_URL+'/rest/v1/ect_storage',{
+      method:'POST',
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
+      body:JSON.stringify({key,value,updated_at:new Date().toISOString()})
+    });
+    if(!r.ok){const e=await r.text();console.error('supaSet',r.status,e);}
+    else console.log('supaSet OK:',key,value.length+'chars');
+  }catch(e){console.error('supaSet:',e);}
+  return {value};
+}
+
+window.storage={
+  get:(key)=>supaGet(key),
+  set:(key,value)=>supaSet(key,value),
+  delete:async(key)=>{
+    await fetch(SUPA_URL+'/rest/v1/ect_storage?key=eq.'+encodeURIComponent(key),{
+      method:'DELETE',
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}
+    });
+    return {key,deleted:true};
+  }
+};
+console.log('✓ Supabase storage initialisé');
+
 // ════════════════════════════════════════════════════════════════════
 // CONSTANTES
 // ════════════════════════════════════════════════════════════════════
