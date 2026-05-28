@@ -1227,10 +1227,8 @@ function planCtx(){
 const planSys=()=>`Tu es un assistant de planification pour une salle d escalade (ECT GS LLN).
 Reponds UNIQUEMENT avec un bloc JSON valide, zero texte avant ou apres.
 
-POUR CHAQUE VOIE LISTEE, propose UNE cotation. Format:
-```json
+POUR CHAQUE VOIE LISTEE, propose UNE cotation. Format de reponse OBLIGATOIRE (commence par [ finit par ]):
 [{"corde":9,"couleur":"Blue","cotNew":"3","raison":"manque critique 3: 0/2"},{"corde":12,"couleur":"Pink","cotNew":"5b","raison":"manque 5b, remplace 5b 160j"}]
-```
 
 REGLES ABSOLUES dans l ordre de priorite:
 
