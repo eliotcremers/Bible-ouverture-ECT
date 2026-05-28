@@ -1111,218 +1111,169 @@ function planCtx(){
   ].join(NL);
 }
 
-const planSys=()=>`Generateur de planning escalade ECT GS LLN. JSON UNIQUEMENT, zero texte.
+const planSys=()=>`Tu es un assistant de planification pour une salle d escalade (ECT GS LLN).
+Tu reponds UNIQUEMENT avec un bloc JSON valide, zero texte avant ou apres.
 
-MISSION: Proposer UNE cotation pour chaque voie A_OUVRIR. UNIQUEMENT des actions ouvrir dans le JSON.
+POUR CHAQUE VOIE LISTEE, propose UNE cotation. Format de reponse:
+\`\`\`json
+[
+  {"corde":9,"couleur":"Blue","cotNew":"7c","raison":"remplace 7a+ 158j, manque 7c"},
+  {"corde":12,"couleur":"Pink","cotNew":"6b","raison":"remplace 5b 160j, manque 6b"}
+]
+\`\`\`
 
-REGLES ABSOLUES:
-1. COTATION_IMPOSEE: utilise cette valeur sauf si elle est en surplus ou incohérente avec les voisines — dans ce cas propose mieux et explique dans raison.
-2. COTATION_A_DEFINIR: choisis selon MANQUES. Ecart >=2 grades vs REMPLACE obligatoire.
-3. COULEURS_INTERDITES: couleurs presentes sur C-1 ou C+1 - ne pas reproduire.
-4. COTATIONS_SUR_CORDE: cotations deja actives sur cette corde - ne pas reproduire.
-5. DENSITE: max 2 voies a la meme cotation dans fenetre C-2/C+2.
-6. LIMITE_ELITE: si TOTAL_>=8b >= 2, NE PAS proposer >=8b.
-7. C22-26 min 6b+, C18 max 7a, C6-8 seuls 3 ou 4. Ne pas proposer surplus.
-8. Gammes: >=1 en <=5b, >=2 en 5c-6b, >=2 en 6c-7b, >=2 en >=7c.
-
-FORMAT STRICT - uniquement ouvrir, jamais demonter:
-\`\`\`plan
-[{"action":"ouvrir","corde":9,"couleur":"Blue","cotNew":"7c","prio":"🔴","raison":"remplace 7a+"},{"action":"ouvrir","corde":12,"couleur":"Pink","cotNew":"6b","prio":"🟠","raison":"remplace 5b"}]
-\`\`\``;
+REGLES (dans l ordre de priorite):
+- Si COT_PROPOSEE est deja indiquee: utilise-la sauf si elle cree un doublon sur la corde ou est en surplus
+- Ecart minimal de 2 grades entre l ancienne cotation (REMPLACE) et la nouvelle
+- COULEURS_VOISINES: ces couleurs sont deja presentes sur les cordes adjacentes, ne pas les reutiliser
+- COTATIONS_SUR_CORDE: ces cotations existent deja sur la meme corde, ne pas les reutiliser
+- Max 2 voies identiques dans une fenetre de 5 cordes (C-2 a C+2)
+- Si ELITE_>=8b_TOTAL >= 2: ne pas proposer 8b ou plus
+- Secteurs: C6-8 max 7b (seuls endroits pour 3 et 4), C18 max 7a, C22-26 min 6b+
+- Ne pas proposer une cotation en SURPLUS`;
 
 const parsePlan=t=>{
-  // Essai 1: bloc plan
-  const m=t.match(/```plan\s*([\s\S]*?)```/);
-  if(m){try{return JSON.parse(m[1].trim());}catch{}}
-  // Essai 2: JSON direct dans la réponse
-  const m2=t.match(/\[\s*\{[\s\S]*\}\s*\]/);
+  const m=t.match(/```(?:json|plan)?\s*(\[[\s\S]*?\])\s*```/);
+  if(m){try{return JSON.parse(m[1].trim());}catch(e){console.error('parsePlan err:',e);}}
+  const m2=t.match(/\[[\s\S]*?\]/);
   if(m2){try{return JSON.parse(m2[0]);}catch{}}
-  // Essai 3: bloc JSON générique
-  const m3=t.match(/```(?:json)?\s*([\s\S]*?)```/);
-  if(m3){try{const p=JSON.parse(m3[1].trim());if(Array.isArray(p))return p;}catch{}}
   return null;
 };
 
-function planToItems(plan){
-  // L'IA retourne uniquement des actions "ouvrir" — on filtre tout le reste
-  const items=[];let i=0;
-
-  // Helper : vérifie si une couleur est déjà sur une corde voisine
-  function couleurVoisine(corde,couleur){
-    const colBase=couleur.split(' ')[0].split('&')[0]; // extraire couleur principale
-    for(let dc=-1;dc<=1;dc++){
-      if(dc===0)continue;
-      const voisin=corde+dc;
-      const conflit=V.find(v=>v.c===voisin&&v.s!=='Démontée'&&v.col.includes(colBase));
-      if(conflit)return conflit;
-    }
-    return null;
+function buildVoieCtx(voieOuv){
+  // voieOuv = voie À ouvrir depuis V[]
+  const actuelle=V.find(a=>a.c===voieOuv.c&&a.col===voieOuv.col&&(a.s==='Actuelle'||a.s==='A démonter'));
+  const voisines=[];
+  for(let d=-2;d<=2;d++){
+    if(d===0)continue;
+    V.filter(x=>x.c===voieOuv.c+d&&x.s!=='Démontée'&&x.s!=='A ouvrir').forEach(x=>{
+      const col=x.col.split(' ')[0];
+      if(!voisines.includes(col))voisines.push(col+'(C'+(voieOuv.c+d)+')');
+    });
   }
+  const cotSurCorde=V.filter(x=>x.c===voieOuv.c&&x.s==='Actuelle'&&x.col!==voieOuv.col).map(x=>x.cot);
+  const densite={};
+  V.filter(x=>Math.abs(x.c-voieOuv.c)<=2&&x.s==='Actuelle').forEach(x=>{
+    densite[x.cot]=(densite[x.cot]||0)+1;
+  });
+  const saturees=Object.entries(densite).filter(([c,n])=>n>=2).map(([c,n])=>c+'(x'+n+')');
 
-  // Helper : vérifie si cotation déjà présente sur la corde (hors voie démontée)
-  function cotDejaPresente(corde,couleur,cot,cotOld){
-    return V.find(v=>
-      v.c===corde && v.cot===cot &&
-      (v.s==='Actuelle'||v.s==='A ouvrir') &&
-      !(v.col===couleur && v.cot===cotOld)
-    );
-  }
-
-  while(i<plan.length){
-    const p=plan[i];
-    if(p.action==='demonter'&&i+1<plan.length&&plan[i+1].action==='ouvrir'){
-      const o=plan[i+1];
-      const vDem=V.find(v=>v.c===p.corde&&v.col===p.couleur&&v.cot===p.cotOld);
-      const doublon=cotDejaPresente(o.corde,p.couleur,o.cotNew,p.cotOld);
-      const voisin=couleurVoisine(o.corde,o.couleur);
-      if(doublon){
-        console.warn('Doublon ignoré: C'+o.corde+' '+o.couleur+' '+o.cotNew);
-        i+=2;continue;
-      }
-      if(voisin&&o.couleur===p.couleur){
-        // Même couleur que voisin — on garde mais on ajoute un avertissement dans la raison
-        console.warn('Couleur voisine: C'+o.corde+' '+o.couleur+' voisin C'+voisin.c);
-      }
-      items.push({id:uid2(),prio:o.prio||'🟡',
-        dem:vDem?{c:vDem.c,col:vDem.col,cot:vDem.cot,age:vDem.age}:{c:p.corde,col:p.couleur,cot:p.cotOld,age:0},
-        ouv:{c:o.corde,col:o.couleur,cot:o.cotNew||''},
-        raison:o.raison||''});
-      i+=2;
-    } else if(p.action==='ouvrir'){
-      const doublon=cotDejaPresente(p.corde,p.couleur,p.cotNew,'');
-      const voisin=couleurVoisine(p.corde,p.couleur);
-      if(doublon){
-        console.warn('Doublon ouv pure ignoré: C'+p.corde+' '+p.couleur+' '+p.cotNew);
-        i++;continue;
-      }
-      if(voisin){
-        console.warn('Couleur voisine ouv pure: C'+p.corde+' '+p.couleur+' voisin C'+voisin.c);
-      }
-      items.push({id:uid2(),prio:p.prio||'🟢',dem:null,
-        ouv:{c:p.corde,col:p.couleur,cot:p.cotNew||''},raison:p.raison||''});
-      i++;
-    } else {i++;}
-  }
-  return items;
+  const parts=['CORDE:C'+voieOuv.c+' COULEUR:'+voieOuv.col];
+  if(voieOuv.cot&&voieOuv.cot!=='?')parts.push('COT_PROPOSEE:'+voieOuv.cot);
+  if(actuelle)parts.push('REMPLACE:'+actuelle.cot+'_age:'+actuelle.age+'j');
+  else parts.push('OUVERTURE_PURE');
+  if(voisines.length)parts.push('COULEURS_VOISINES:'+voisines.join(','));
+  if(cotSurCorde.length)parts.push('COTATIONS_SUR_CORDE:'+cotSurCorde.join(','));
+  if(saturees.length)parts.push('SATUREES_ZONE:'+saturees.join(','));
+  return parts.join(' | ');
 }
-
-async function callIA(prompt){
-  return callAnthropicAPI(planSys(),[{role:'user',content:prompt}],2000);
-}
-
-function showLoad(txt){
-  const el=document.getElementById('plan-load');
-  if(el){el.style.display='flex';document.getElementById('plan-load-txt').textContent=txt;}
-}
-function hideLoad(){const el=document.getElementById('plan-load');if(el)el.style.display='none';}
 
 async function genPlanFull(){
   const btn=document.getElementById('btn-gen');
-  btn.disabled=true;btn.textContent='Génération en cours...';
-  showLoad('Analyse...');
+  if(!btn)return;
+  btn.disabled=true;btn.textContent='Génération...';
+  showLoad('Analyse de la salle...');
 
-  const NL=String.fromCharCode(10);
-  const aOuvrir=V.filter(v=>v.s==='A ouvrir').sort((a,b)=>a.c-b.c);
+  // 1. Voies À ouvrir — dédupliquer par corde+couleur
+  const aOuvrirRaw=V.filter(v=>v.s==='A ouvrir').sort((a,b)=>a.c-b.c);
+  const dedup=new Map();
+  aOuvrirRaw.forEach(v=>{
+    const k=v.c+'/'+v.col;
+    const ex=dedup.get(k);
+    // Priorité: avec cotation > sans cotation, sinon le premier
+    if(!ex||((!ex.cot||ex.cot==='?')&&v.cot&&v.cot!=='?'))dedup.set(k,v);
+  });
+  const aOuvrir=[...dedup.values()];
+
+  // 2. Vieilles (>130j) pour compléter
   const vieilles=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1).sort((a,b)=>b.age-a.age);
+
+  // 3. Contexte global
   const ct=ac();
+  const NL=String.fromCharCode(10);
   const manques=COT.filter(c=>(ct[c]||0)<(IDEAL_G[c]||0)).map(c=>c+':-'+((IDEAL_G[c]||0)-(ct[c]||0))).join(', ');
   const surplus=COT.filter(c=>(ct[c]||0)>(IDEAL_G[c]||0)).map(c=>c+':+'+((ct[c]||0)-(IDEAL_G[c]||0))).join(', ');
+  const eliteN=V.filter(v=>v.s==='Actuelle'&&['8b','8b+','8c','9a'].includes(v.cot)).length;
 
-  // Comptage voies elite >=8b actuellement
-  const eliteActuelles=V.filter(v=>v.s==='Actuelle'&&['8b','8b+','8c','9a'].includes(v.cot));
-  const eliteStr='VOIES_>=8b: '+eliteActuelles.map(v=>'C'+v.c+'/'+v.col+'/'+v.cot).join(', ')+'  TOTAL='+eliteActuelles.length+(eliteActuelles.length>=3?' → NE_PAS_PROPOSER_>=8b':'');
+  // 4. Construire le prompt
+  const lignes=[];
 
-  // Densite zone: nb voies d'une cotation dans C-2..C+2
-  function densiteZone(corde,cot){
-    return V.filter(v=>Math.abs(v.c-corde)<=2&&(v.s==='Actuelle'||v.s==='A démonter')&&v.cot===cot).length;
+  // Voies À ouvrir (encodées par Eliot)
+  if(aOuvrir.length){
+    lignes.push('=== VOIES A OUVRIR (encodees par le chef ouvreur) ===');
+    aOuvrir.forEach(v=>lignes.push(buildVoieCtx(v)));
   }
 
-  function buildCtxLine(v, actuelle, suffix){
-    const voisines=[-1,-2,1,2].flatMap(d=>{
-      return V.filter(x=>x.c===v.c+d&&x.s!=='Démontée').map(x=>x.col.split(' ')[0]+'(C'+(v.c+d)+')');
-    }).filter((x,i,a)=>a.indexOf(x)===i);
-    const cotPresentes=V.filter(x=>x.c===v.c&&x.s==='Actuelle'&&x.col!==v.col).map(x=>x.cot);
-    const satureesZone=COT.filter(c=>densiteZone(v.c,c)>=2).map(c=>c+'(x'+densiteZone(v.c,c)+' dans C'+(v.c-2)+'-C'+(v.c+2)+')');
-    let l=suffix;
-    if(voisines.length)l+=' COULEURS_INTERDITES_C-2_C+2:'+voisines.join(',');
-    if(cotPresentes.length)l+=' COTATIONS_SUR_CORDE:'+cotPresentes.join(',');
-    if(satureesZone.length)l+=' COTATIONS_SATUREES_ZONE:'+satureesZone.join(',');
-    return l;
+  // Vieilles pour compléter si < 12
+  const nbVieilles=Math.max(0,12-aOuvrir.length);
+  if(nbVieilles>0&&vieilles.length){
+    lignes.push('');
+    lignes.push('=== VIEILLES VOIES A REMPLACER (pour completer le planning) ===');
+    vieilles.slice(0,nbVieilles).forEach(v=>lignes.push(buildVoieCtx({c:v.c,col:v.col,cot:'',s:'A ouvrir'})));
   }
 
-  // Fusionner les doublons (même corde+couleur) — garder celui avec cotation
-  const aOuvrirSeen=new Map();
-  aOuvrir.forEach(v=>{
-    const k=v.c+'/'+v.col;
-    if(!aOuvrirSeen.has(k)){aOuvrirSeen.set(k,v);}
-    else {
-      const existing=aOuvrirSeen.get(k);
-      // Garder celui qui a une cotation, sinon le plus récent
-      if(!existing.cot&&v.cot)aOuvrirSeen.set(k,v);
-    }
-  });
-  const aOuvrirUniq=[...aOuvrirSeen.values()];
-
-  // Contexte des À ouvrir (dédupliqués)
-  const ouvLines=aOuvrirUniq.map(v=>{
-    const actuelle=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
-    const base='C'+v.c+' '+v.col+(v.cot?' COTATION_IMPOSEE:'+v.cot:' COTATION_A_DEFINIR')+(actuelle?' remplace:'+actuelle.cot+'('+actuelle.age+'j)':'');
-    return buildCtxLine(v, actuelle, base);
-  });
-
-  // Contexte des vieilles pour compléter
-  const vieillesLines=vieilles.slice(0,Math.max(0,12-aOuvrirUniq.length)).map(v=>{
-    const base='C'+v.c+' '+v.col+' '+v.cot+' ('+v.age+'j) PROPOSER_REMPLACEMENT';
-    return buildCtxLine(v, null, base);
-  });
-
-  const sections=[];
-  sections.push(eliteStr); // toujours inclure les infos élite
-  if(ouvLines.length)sections.push('VOIES_A_OUVRIR_OBLIGATOIRES (defines par le chef ouvreur, IA peut ajuster la cotation si besoin):'+NL+ouvLines.join(NL));
-  if(vieillesLines.length)sections.push('VIEILLES_A_COMPLETER (>130j, choisir les meilleures a demonter+remplacer):'+NL+vieillesLines.join(NL));
-
-  if(!sections.length){
+  if(!lignes.length){
     hideLoad();btn.disabled=false;btn.textContent='Générer planning';
-    toast('Encode des voies À ouvrir dans Encoder pour démarrer');
+    toast('Encode des voies "À ouvrir" dans Encoder d abord');
     return;
   }
 
-  const prompt=sections.join(NL+NL)+NL+NL+
-    'MANQUES:'+( manques||'aucun')+' | SURPLUS:'+(surplus||'aucun')+NL+
-    'SECTEURS:C1-5=mix(5b-8a),C6-8=dalle/vertic(3-7b,seuls_3/4),C9-11=leger_devers(5b-7c),C12-13=diedre(4-7a),C14-15=vertic-devers(5b-7b),C16-17=vertical_pur(3-7b+),C18=diedre(3-7aMAX),C20-31=tete_devers(C22-26min6b+),C32-33=leger_devers(4-7c)';
+  lignes.push('');
+  lignes.push('=== CONTEXTE SALLE ===');
+  lignes.push('MANQUES: '+( manques||'aucun'));
+  lignes.push('SURPLUS: '+(surplus||'aucun'));
+  lignes.push('ELITE_>=8b_TOTAL: '+eliteN+(eliteN>=2?' → NE PAS proposer >=8b':''));
+  lignes.push('ACTIVES_TOTALES: '+V.filter(v=>v.s==='Actuelle').length);
+
+  const prompt=lignes.join(NL);
+  console.log('=== PROMPT ENVOYE A LIA ===\n'+prompt);
 
   try{
-    showLoad('Appel IA...');
-    const reply=await callAnthropicAPI(planSys(),[{role:'user',content:prompt}],1500);
+    showLoad('Génération IA...');
+    const reply=await callAnthropicAPI(planSys(),[{role:'user',content:prompt}],2000);
     if(!reply)throw new Error('Réponse vide');
-    showLoad('Application...');
+    console.log('=== REPONSE IA ===\n'+reply);
+
     const plan=parsePlan(reply);
-    if(plan&&plan.length){
-      // Appliquer les cotations directement sur les voies À ouvrir
-      plan.forEach(p=>{
-        if(p.action==='ouvrir'){
-          const v=V.find(x=>x.c===p.corde&&x.col===p.couleur&&x.s==='A ouvrir');
-          if(v&&!v.cot)v.cot=p.cotNew||'';
-          else if(!v){
-            // Vieille suggérée — créer la voie À ouvrir
-            V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew||'',s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});
-          }
-        }
-      });
-      await saveV();all();rPlan();
-      hideLoad();toast('Planning généré ✓');
-    }else{
-      hideLoad();toast('Réponse invalide — réessaie');
-      console.log('Réponse brute:',reply.slice(0,500));
+    if(!plan||!plan.length){
+      hideLoad();
+      toast('Format invalide — vérifier la console');
+      return;
     }
-  }catch(e){hideLoad();toast('Erreur: '+e.message);console.error(e);}
+
+    // Appliquer les cotations sur les voies À ouvrir existantes
+    // ou créer des nouvelles voies pour les vieilles suggérées
+    plan.forEach(p=>{
+      if(!p.corde||!p.couleur||!p.cotNew)return;
+      // Chercher voie À ouvrir existante
+      const existing=V.find(x=>x.c===p.corde&&x.col===p.couleur&&x.s==='A ouvrir');
+      if(existing){
+        existing.cot=p.cotNew;
+      } else {
+        // Vieille suggérée → créer voie À ouvrir
+        V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});
+      }
+    });
+
+    await saveV();
+    all();rPlan();
+    hideLoad();
+    toast('Planning généré — '+plan.length+' voies ✓');
+  }catch(e){
+    hideLoad();
+    toast('Erreur: '+e.message);
+    console.error('genPlanFull error:',e);
+  }
   btn.disabled=false;btn.textContent='Générer planning';
 }
 
 async function regenAll(){
-  PLAN=[];await savePlan();
-  await genPlanFull();
+  // Vider les cotations des À ouvrir et regénérer
+  V.filter(v=>v.s==='A ouvrir').forEach(v=>v.cot='');
+  await saveV();
+  genPlanFull();
 }
+
 
 async function regenOne(id){
   const item=PLAN.find(p=>p.id===id);if(!item)return;
