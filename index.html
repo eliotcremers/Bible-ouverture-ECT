@@ -989,7 +989,7 @@ function rPlan(){
     cont.innerHTML=`<div class="plan-empty">
       <div class="plan-empty-icon">🗓</div>
       <div class="plan-empty-title">Aucune voie à ouvrir</div>
-      <div style="font-size:12px;margin-top:4px">Encode des voies "À ouvrir" dans l'onglet Encoder<br>puis clique "Générer planning" pour que l'IA propose les cotations</div>
+      <div style="font-size:12px;margin-top:4px">Encode des voies "À ouvrir" dans l'onglet Encoder<br>puis clique "Générer planning" pour les cotations</div>
     </div>`;
     return;
   }
@@ -997,43 +997,141 @@ function rPlan(){
   aOuvrir.forEach(v=>{
     const actuelle=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
     const card=document.createElement('div');card.className='plan-card';card.id='pc-'+v.id;
+
     const demHtml=actuelle
       ?`<span class="dot" style="background:${getCC(actuelle.col)}"></span><b style="font-family:var(--mono)">C${actuelle.c}</b> ${actuelle.col} <span class="ck" style="color:var(--dem)">${actuelle.cot}</span> <span style="color:var(--t3)">→</span>`
       :`<span style="color:var(--t3);font-size:11px">Ouverture pure →</span>`;
-    const cotHtml=v.cot
-      ?`<span class="ck" style="color:var(--acc);font-size:13px">${v.cot}</span>`
-      :`<em style="color:var(--warn);font-size:11px">cotation à définir</em>`;
-    const ouvHtml=`<span class="dot" style="background:${getCC(v.col)}"></span><b style="font-family:var(--mono)">C${v.c}</b> ${v.col} ${cotHtml}`;
+
+    const ouvHtml=`<span class="dot" style="background:${getCC(v.col)}"></span><b style="font-family:var(--mono)">C${v.c}</b> ${v.col}`;
+
+    // Sélecteur cotation inline
+    const cotOptions=['3','4','5a','5b','5c','5c+','6a','6a+','6b','6b+','6c','6c+','7a','7a+','7b','7b+','7c','7c+','8a','8a+','8b','8b+','8c','9a']
+      .map(c=>`<option value="${c}"${v.cot===c?' selected':''}>${c}</option>`).join('');
+
     card.innerHTML=`<div class="plan-card-h">
       <div class="plan-prio ${actuelle?'orange':'vert'}"></div>
-      <div class="plan-info">
-        <div class="plan-flow">${demHtml}${ouvHtml}</div>
-        <div class="plan-reason">${actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture'}</div>
+      <div class="plan-info" style="min-width:0">
+        <div class="plan-flow" style="flex-wrap:wrap;gap:4px">
+          ${demHtml}${ouvHtml}
+          <select class="cot-sel" style="font-size:12px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:1px 4px;background:var(--s2);color:var(--t1);cursor:pointer">
+            <option value="">— cotation</option>${cotOptions}
+          </select>
+        </div>
+        <div class="plan-reason" style="margin-top:2px">${actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture'}</div>
       </div>
       <div class="plan-actions">
         <button class="plan-action-btn regen-btn" title="Regénérer cette ligne">↻</button>
         <button class="plan-action-btn del" title="Supprimer">🗑</button>
       </div>
     </div><div class="plan-footer"></div>`;
-    card.querySelector('.regen-btn').addEventListener('click',()=>regenLigne(v.id));
-    card.querySelector('.plan-action-btn.del').addEventListener('click',()=>{
-      trashVoie(v.id);
+
+    // Changement cotation inline → sauver + proposer réajustement
+    const sel=card.querySelector('.cot-sel');
+    sel.addEventListener('change',async()=>{
+      const newCot=sel.value;
+      v.cot=newCot;
+      await saveV();
+      rPlan();
+      if(newCot) toast('Cotation C'+v.c+' '+v.col+' → '+newCot+' ✓ (clique "Générer planning" pour réajuster les autres)');
     });
-    // Bouton Appliquer si cotation définie
+
+    card.querySelector('.regen-btn').addEventListener('click',()=>regenLigne(v.id));
+    card.querySelector('.plan-action-btn.del').addEventListener('click',()=>trashVoie(v.id));
+
+    // Bouton Appliquer → popup encodage complet
     if(v.cot){
       const footer=card.querySelector('.plan-footer');
       const btn=document.createElement('button');
       btn.className='btn btnp';btn.style.cssText='font-size:11px;padding:4px 10px';btn.textContent='Appliquer ✓';
-      btn.addEventListener('click',()=>{
-        if(actuelle){actuelle.s='A démonter';}
-        v.s='Actuelle';v.date=TODAY;v.age=0;
-        saveV();all();rPlan();toast('C'+v.c+' '+v.col+' '+v.cot+' → Actuelle ✓');
-      });
+      btn.addEventListener('click',()=>showApplyPopup(v.id));
       footer.appendChild(btn);
     }
     cont.appendChild(card);
   });
 }
+
+// ── POPUP APPLIQUER ────────────────────────────────────────────────────────────
+function showApplyPopup(voieId){
+  const v=V.find(x=>x.id===voieId);if(!v)return;
+  const actuelle=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
+
+  // Créer la popup
+  const modal=document.createElement('div');
+  modal.id='apply-modal';
+  modal.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:12px';
+  const ouSel=OUS.map(o=>`<option value="${o.name}"${v.ou===o.name?` selected`:''}>${o.name}</option>`).join('');
+
+  modal.innerHTML=`<div style="background:#fff;border-radius:12px;padding:22px;width:420px;max-width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)">
+    <div style="font-size:15px;font-weight:600;margin-bottom:4px">
+      <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${getCC(v.col)};margin-right:6px;vertical-align:middle"></span>
+      Appliquer — C${v.c} ${v.col} <span style="font-family:monospace;color:#22c55e">${v.cot}</span>
+    </div>
+    ${actuelle?`<div style="font-size:11px;color:#c00;margin-bottom:14px">⬇ Remplace <b>${actuelle.cot}</b> (${actuelle.age}j)</div>`:'<div style="font-size:11px;color:#888;margin-bottom:14px">Ouverture pure</div>'}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+      <div>
+        <label style="font-size:10px;color:#666;font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:2px">Ouvreur</label>
+        <select id="ap-ou" style="width:100%;border:1px solid #ccc;border-radius:5px;padding:5px 7px;font-size:12px">
+          <option value="">— Ouvreur</option>
+          ${ouSel}
+          <option value="Invité">Invité</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:10px;color:#666;font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:2px">Date d'ouverture</label>
+        <input type="date" id="ap-date" value="${TODAY}" style="width:100%;border:1px solid #ccc;border-radius:5px;padding:5px 7px;font-size:12px">
+      </div>
+      <div>
+        <label style="font-size:10px;color:#666;font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:2px">Cotation</label>
+        <select id="ap-cot" style="width:100%;border:1px solid #ccc;border-radius:5px;padding:5px 7px;font-size:12px;font-family:monospace">
+          ${['3','4','5a','5b','5c','5c+','6a','6a+','6b','6b+','6c','6c+','7a','7a+','7b','7b+','7c','7c+','8a','8a+','8b','8b+','8c','9a'].map(c=>`<option${v.cot===c?' selected':''}>${c}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label style="font-size:10px;color:#666;font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:2px">Durée de vie (j)</label>
+        <input type="number" id="ap-dur" value="130" min="30" style="width:100%;border:1px solid #ccc;border-radius:5px;padding:5px 7px;font-size:12px">
+      </div>
+      <div style="grid-column:1/-1">
+        <label style="font-size:10px;color:#666;font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:2px">Nom de la voie</label>
+        <input type="text" id="ap-nom" placeholder="Optionnel" value="${v.n||''}" style="width:100%;border:1px solid #ccc;border-radius:5px;padding:5px 7px;font-size:12px">
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button onclick="document.getElementById('apply-modal').remove()" style="border:1px solid #ccc;border-radius:6px;padding:7px 14px;background:none;cursor:pointer;font-size:12px">Annuler</button>
+      <button id="ap-confirm" style="background:#111;color:white;border:none;border-radius:6px;padding:7px 18px;cursor:pointer;font-size:12px;font-weight:500">Appliquer ✓</button>
+    </div>
+  </div>`;
+
+  document.body.appendChild(modal);
+
+  document.getElementById('ap-confirm').addEventListener('click',async()=>{
+    const ou=document.getElementById('ap-ou').value;
+    const date=document.getElementById('ap-date').value||TODAY;
+    const cot=document.getElementById('ap-cot').value||v.cot;
+    const dur=parseInt(document.getElementById('ap-dur').value)||130;
+    const nom=document.getElementById('ap-nom').value;
+
+    // Marquer l'actuelle À démonter
+    if(actuelle){actuelle.s='A démonter';}
+
+    // Passer la voie À ouvrir en Actuelle avec toutes les infos
+    v.s='Actuelle';
+    v.cot=cot;
+    v.ou=ou;
+    v.date=date;
+    v.age=cAge(date);
+    v.dur=dur;
+    v.n=nom;
+    v.validated=false; // provisoire si récente
+
+    await saveV();all();rPlan();
+    document.getElementById('apply-modal').remove();
+    toast('C'+v.c+' '+v.col+' '+cot+' → Actuelle ✓ (ouvert par '+(ou||'?')+')');
+  });
+
+  // Fermer en cliquant l'overlay
+  modal.addEventListener('click',e=>{if(e.target===modal)modal.remove();});
+}
+
 
 function applyItem(id){
   const item=PLAN.find(p=>p.id===id);if(!item)return;
