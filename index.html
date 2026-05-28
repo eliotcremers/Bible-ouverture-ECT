@@ -258,6 +258,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <button class="nb" onclick="gv('stats',this)">Stats</button>
   <button class="nb" onclick="gv('ouvreurs',this)">Ouvreurs</button>
   <button class="nb" onclick="gv('agent',this)">Agent IA</button>
+  <button class="nb" onclick="showApiKeyModal()" style="margin-left:auto;color:var(--t2);font-size:11px">🔑 API</button>
 </nav>
 
 <!-- VOIES GS -->
@@ -517,6 +518,65 @@ async function saveIdeal(){
 const COT=['3','4','5a','5b','5c','5c+','6a','6a+','6b','6b+','6c','6c+','7a','7a+','7b','7b+','7c','7c+','8a','8a+','8b','8b+','8c','9a'];
 const CC={Blue:'#378ADD',Red:'#E24B4A',White:'#9ca3af',Green:'#22c55e',Yellow:'#ca8a04',Black:'#374151',Orange:'#f97316',Pink:'#ec4899',Purple:'#a855f7'};
 const SK='ect_voies_v3',PK='ect_plan_v1',OK='ect_ouvreurs_v1';
+// ── CLÉ API ANTHROPIC ─────────────────────────────────────────────────────────
+const API_KEY_STORAGE='ect_api_key_v1';
+let ANTHROPIC_KEY='';
+
+async function loadApiKey(){
+  try{const r=await window.storage.get(API_KEY_STORAGE);if(r&&r.value)ANTHROPIC_KEY=r.value;}catch{}
+}
+
+async function saveApiKey(key){
+  ANTHROPIC_KEY=key;
+  try{await window.storage.set(API_KEY_STORAGE,key);}catch{}
+}
+
+function showApiKeyModal(){
+  const existing=ANTHROPIC_KEY?'sk-ant-...'+ANTHROPIC_KEY.slice(-6):'';
+  const modal=document.createElement('div');
+  modal.id='api-key-modal';
+  modal.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center';
+  modal.innerHTML=`<div style="background:#fff;border-radius:12px;padding:24px;width:380px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,.4)">
+    <div style="font-size:15px;font-weight:600;margin-bottom:6px">🔑 Clé API Anthropic</div>
+    <div style="font-size:12px;color:#666;margin-bottom:14px">Ta clé est stockée dans Supabase, jamais partagée. Elle commence par <code>sk-ant-</code>.<br>Crée-la sur <b>console.anthropic.com</b> → API Keys.</div>
+    ${existing?`<div style="font-size:11px;color:#22c55e;margin-bottom:8px">✓ Clé actuelle : ${existing}</div>`:''}
+    <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." style="width:100%;border:1.5px solid #ccc;border-radius:6px;padding:8px 10px;font-size:13px;font-family:monospace;margin-bottom:12px;box-sizing:border-box">
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button onclick="document.getElementById('api-key-modal').remove()" style="border:1px solid #ccc;border-radius:6px;padding:7px 14px;background:none;cursor:pointer;font-size:12px">Annuler</button>
+      <button id="api-key-save-btn" style="background:#111;color:white;border:none;border-radius:6px;padding:7px 16px;cursor:pointer;font-size:12px;font-weight:500">Enregistrer</button>
+    </div>
+  </div>`;
+  document.body.appendChild(modal);
+  document.getElementById('api-key-save-btn').addEventListener('click',async()=>{
+    const val=document.getElementById('api-key-input').value.trim();
+    if(!val.startsWith('sk-ant-')){alert('Clé invalide — elle doit commencer par sk-ant-');return;}
+    await saveApiKey(val);
+    document.getElementById('api-key-modal').remove();
+    toast('Clé API enregistrée ✓');
+  });
+}
+
+async function callAnthropicAPI(system,messages,maxTokens=1500){
+  if(!ANTHROPIC_KEY){
+    showApiKeyModal();
+    throw new Error('Clé API manquante');
+  }
+  const r=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'x-api-key':ANTHROPIC_KEY,
+      'anthropic-version':'2023-06-01',
+      'anthropic-dangerous-direct-browser-access':'true'
+    },
+    body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:maxTokens,system,messages})
+  });
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||'HTTP '+r.status);}
+  const d=await r.json();
+  return (d.content||[]).map(b=>b.text||'').join('');
+}
+
+
 const TODAY='2026-05-19';
 const OU_COLORS=['#3b82f6','#ef4444','#22c55e','#f97316','#a855f7','#ec4899','#ca8a04','#0ea5e9','#14b8a6','#f43f5e','#8b5cf6','#84cc16'];
 const DEFAULT_OUS=[
@@ -570,6 +630,7 @@ async function loadAll(){
     try{await window.storage.set(OK,JSON.stringify(OUS));}catch{}
   }
   await loadIdeal();
+  await loadApiKey();
   updOuSel();
   // Cacher écran de chargement
   document.getElementById('loading-screen').style.display='none';
@@ -1028,10 +1089,7 @@ function planToItems(plan){
 }
 
 async function callIA(prompt){
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:2000,system:planSys(),messages:[{role:'user',content:prompt}]})});
-  const d=await r.json();
-  return (d.content||[]).map(b=>b.text||'').join('');
+  return callAnthropicAPI(planSys(),[{role:'user',content:prompt}],2000);
 }
 
 function showLoad(txt){
@@ -1104,13 +1162,7 @@ async function genPlanFull(){
 
   try{
     showLoad('Appel IA...');
-    const r=await fetch('https://api.anthropic.com/v1/messages',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1500,system:planSys(),messages:[{role:'user',content:prompt}]})
-    });
-    if(!r.ok){const err=await r.json().catch(()=>({error:{message:'HTTP '+r.status}}));throw new Error(err.error?.message||'HTTP '+r.status);}
-    const d=await r.json();
-    const reply=(d.content||[]).map(b=>b.text||'').join('');
+    const reply=await callAnthropicAPI(planSys(),[{role:'user',content:prompt}],1500);
     if(!reply)throw new Error('Réponse vide');
     showLoad('Application...');
     const plan=parsePlan(reply);
@@ -1627,10 +1679,7 @@ function showTyping(){
 }
 async function callClaude(msg){
   hist.push({role:'user',content:msg});
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1500,system:agentSys(),messages:hist})});
-  const d=await r.json();
-  const reply=(d.content||[]).map(b=>b.text||'').join('');
+  const reply=await callAnthropicAPI(agentSys(),hist,1500);
   hist.push({role:'assistant',content:reply});return reply;
 }
 async function send(){
