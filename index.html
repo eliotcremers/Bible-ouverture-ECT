@@ -1168,6 +1168,14 @@ function buildVoieCtx(voieOuv){
   return parts.join(' | ');
 }
 
+function showLoad(txt){
+  const el=document.getElementById('plan-load');
+  if(el){el.style.display='flex';const t=document.getElementById('plan-load-txt');if(t)t.textContent=txt||'Génération…';}
+}
+function hideLoad(){
+  const el=document.getElementById('plan-load');if(el)el.style.display='none';
+}
+
 async function genPlanFull(){
   const btn=document.getElementById('btn-gen');
   if(!btn)return;
