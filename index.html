@@ -94,7 +94,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
 .sr{display:flex;gap:1px;padding:3px 2px;border-radius:0 0 3px 3px}
 .cd{display:flex;flex-direction:column;gap:1px;min-width:26px;cursor:pointer;transition:transform .1s}.cd:hover{transform:translateY(-2px)}
 .cn3{font-size:8px;text-align:center;color:var(--t3);padding:1px 0}
-.vc{height:12px;border-radius:2px;width:100%}.vdem{opacity:.25}.vouv{border:1.5px dashed;background:transparent!important}
+.vc{height:16px;border-radius:2px;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}.vdem{opacity:.25}.vouv{border:1.5px dashed;background:transparent!important}
 .vtbar{height:3px;border-radius:0 0 2px 2px;margin-top:1px;background:#534AB7}
 .tip{position:fixed;background:var(--s1);border:1px solid var(--b2);border-radius:var(--r);padding:7px 10px;font-size:11px;z-index:99;pointer-events:none;display:none;max-width:200px;box-shadow:0 4px 16px rgba(0,0,0,.1);line-height:1.6}
 .toast-el{background:var(--t1);color:white;padding:7px 16px;border-radius:var(--r);font-size:12px;text-align:center;margin:6px 12px;display:none}
@@ -1057,8 +1057,23 @@ function rSalle(){
       const act=V.filter(v=>v.c===c&&v.s==='Actuelle'),dd=V.filter(v=>v.c===c&&v.s==='A démonter'),oo=V.filter(v=>v.c===c&&v.s==='A ouvrir'),iT=TETE.includes(c);
       const col2=document.createElement('div');col2.style.cssText='display:flex;flex-direction:column;gap:1px;min-width:26px;cursor:pointer;transition:transform .1s';col2.addEventListener('mouseenter',()=>col2.style.transform='translateY(-2px)');col2.addEventListener('mouseleave',()=>col2.style.transform='');
       const num=document.createElement('div');num.style.cssText='font-size:8px;text-align:center;color:var(--t3);padding:1px 0';num.textContent=c;col2.appendChild(num);
-      [...act,...dd].forEach(v=>{const ch=document.createElement('div');ch.style.cssText='height:12px;border-radius:2px;width:100%;background:'+getCC(v.col)+(v.s==='A démonter'?';opacity:.25':'');col2.appendChild(ch);});
-      oo.forEach(v=>{const ch=document.createElement('div');ch.style.cssText='height:12px;border-radius:2px;width:100%;border:1.5px dashed '+(getCC(v.col)||sec.col)+';background:transparent';col2.appendChild(ch);});
+      [...act,...dd].forEach(v=>{
+        const ch=document.createElement('div');
+        const bg=getCC(v.col);
+        ch.style.cssText='height:16px;border-radius:2px;width:100%;background:'+bg+(v.s==='A démonter'?';opacity:.3':'')+';display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative';
+        // Cotation en texte — couleur contrastée selon la couleur de fond
+        const isDark=['#374151','#185FA5','#1a4080','#0F6E56','#3B6D11','#854F0B'].some(d=>bg===d||bg.includes(d));
+        const txtCol=isDark?'rgba(255,255,255,0.9)':'rgba(0,0,0,0.7)';
+        ch.innerHTML='<span style="font-size:6.5px;font-family:var(--mono);font-weight:700;color:'+txtCol+';letter-spacing:-0.02em;line-height:1">'+( v.cot||'')+'</span>';
+        col2.appendChild(ch);
+      });
+      oo.forEach(v=>{
+        const ch=document.createElement('div');
+        const bc=getCC(v.col)||sec.col;
+        ch.style.cssText='height:16px;border-radius:2px;width:100%;border:1.5px dashed '+bc+';background:'+bc+'22;display:flex;align-items:center;justify-content:center;overflow:hidden';
+        ch.innerHTML='<span style="font-size:6.5px;font-family:var(--mono);font-weight:700;color:'+bc+';letter-spacing:-0.02em;line-height:1">'+(v.cot||'?')+'</span>';
+        col2.appendChild(ch);
+      });
       if(iT){const b=document.createElement('div');b.style.cssText='height:3px;border-radius:0 0 2px 2px;margin-top:1px;background:#534AB7';col2.appendChild(b);}
       const tot=document.createElement('div');tot.style.cssText='font-size:7px;text-align:center;color:var(--t3)';tot.textContent=act.length;col2.appendChild(tot);
       col2.addEventListener('mouseenter',e=>{let h='<strong>C'+c+'</strong>'+(iT?' <span style="color:#534AB7">TÊTE</span>':'')+'<br><span style="font-size:10px;color:var(--t2)">'+sec.note+'</span><br><br>';act.forEach(v=>h+='<span style="color:'+getCC(v.col)+'">■</span> '+v.col+' <b>'+v.cot+'</b><br>');dd.forEach(v=>h+='<span style="color:var(--dem)">▼</span> '+v.col+' '+v.cot+' <em style="color:var(--dem);font-size:10px">à démonter</em><br>');oo.forEach(v=>h+='<span style="color:var(--ouv)">+</span> '+v.col+' '+(v.cot||'?')+' <em style="color:var(--ouv);font-size:10px">à ouvrir</em><br>');tip.innerHTML=h;tip.style.display='block';const r2=col2.getBoundingClientRect();tip.style.left=Math.min(r2.right+4,window.innerWidth-210)+'px';tip.style.top=Math.max(r2.top-10,4)+'px';});
