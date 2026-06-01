@@ -158,6 +158,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <button class="nb" onclick="gv('salle',this)">Plan salle</button>
   <button class="nb" onclick="gv('stats',this)">Stats</button>
   <button class="nb" onclick="gv('ouvreurs',this)">Ouvreurs</button>
+  <button class="nb" onclick="gv('regles',this)">⚙ Règles</button>
   <button class="nb" onclick="gv('corbeille',this)" style="color:var(--dem)">🗑</button>
   <button class="nb" onclick="gv('agent',this)">Agent IA</button>
   <button class="nb" onclick="showApiKeyModal()" style="margin-left:auto;color:var(--t2);font-size:11px">🔑 API</button>
@@ -277,6 +278,19 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
 </div>
 <!-- OUVREURS -->
 <div class="view" id="view-ouvreurs"><div id="ou-global"></div><div id="ou-detail" style="display:none"></div></div>
+<!-- REGLES -->
+<div class="view" id="view-regles">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+    <div style="font-size:14px;font-weight:600">⚙ Règles par corde</div>
+    <div style="display:flex;gap:6px">
+      <button class="btn" onclick="resetRegles()" style="font-size:11px">↺ Réinitialiser</button>
+      <button class="btn btnp" onclick="saveReglesEdit()" style="font-size:11px">Enregistrer ✓</button>
+    </div>
+  </div>
+  <div style="font-size:11px;color:var(--t2);margin-bottom:12px">Ces règles définissent les cotations autorisées par corde. Elles sont utilisées par l'IA lors de la génération du planning.</div>
+  <div id="regles-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px"></div>
+</div>
+
 <!-- CORBEILLE -->
 <div class="view" id="view-corbeille">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
@@ -360,6 +374,81 @@ const IDEAL_SEC={
 };
 const IDEAL_DEFAULT={"3":2,"4":3,"5a":6,"5b":8,"5c":5,"5c+":5,"6a":6,"6a+":6,"6b":6,"6b+":6,"6c":5,"6c+":5,"7a":5,"7a+":5,"7b":5,"7b+":4,"7c":4,"7c+":4,"8a":3,"8a+":2,"8b":1,"8b+":1,"8c":1};
 let IDEAL_G={...IDEAL_DEFAULT};
+
+// ═══════════════════════════════════════════════════════════════════
+// RÈGLES PAR CORDE — modifiables via l'éditeur
+// ═══════════════════════════════════════════════════════════════════
+const REGLES_KEY='ect_regles_v1';
+
+const REGLES_DEFAULT={
+  // c: [min_cotation, max_cotation, type, note, min_obligatoire?]
+  // type: 'mix','dalle','devers','diedre','vertical','tete','moul'
+  1:{min:'5b',max:'8a',type:'mix',note:'Mix',minObl:false},
+  2:{min:'5b',max:'8a',type:'mix',note:'Mix',minObl:false},
+  3:{min:'5b',max:'8a',type:'mix',note:'Mix',minObl:false},
+  4:{min:'5a',max:'7c',type:'mix',note:'Mix léger',minObl:false},
+  5:{min:'5a',max:'7c',type:'mix',note:'Mix léger',minObl:false},
+  6:{min:'3',max:'7b',type:'dalle',note:'Dalle/Vertic — endroit pour 3/4',minObl:true},
+  7:{min:'3',max:'7b',type:'dalle',note:'Dalle/Vertic — endroit pour 3/4',minObl:true},
+  8:{min:'5a',max:'7c',type:'devers',note:'Léger dévers',minObl:false},
+  9:{min:'5a',max:'7c',type:'devers',note:'Léger dévers',minObl:false},
+  10:{min:'5a',max:'7c',type:'devers',note:'Léger dévers',minObl:false},
+  11:{min:'5a',max:'7c',type:'devers',note:'Léger dévers',minObl:false},
+  12:{min:'3',max:'7a',type:'diedre',note:'Dièdre — endroit pour 3/4',minObl:true},
+  13:{min:'3',max:'7a',type:'diedre',note:'Dièdre — endroit pour 3/4',minObl:true},
+  14:{min:'5b',max:'7b',type:'vertical',note:'Vertic→Dévers',minObl:false},
+  15:{min:'5a',max:'7b',type:'vertical',note:'Vertic→Dévers',minObl:false},
+  16:{min:'3',max:'7b',type:'vertical',note:'Vertical pur — 3 ou 4 obligatoire',minObl:true},
+  17:{min:'3',max:'7b',type:'vertical',note:'Vertical pur — 3 ou 4 obligatoire',minObl:true},
+  18:{min:'3',max:'7b',type:'diedre',note:'Dièdre — 3 ou 4 obligatoire',minObl:true},
+  19:{min:'5a',max:'7c+',type:'moul',note:'Moulinette léger dévers',minObl:false},
+  20:{min:'5a',max:'7c+',type:'tete',note:'Tête léger dévers — tête only',minObl:false},
+  21:{min:'5c',max:'9a',type:'tete',note:'Dévers TÊTE',minObl:false},
+  22:{min:'6b+',max:'9a',type:'tete',note:'Gros dévers TÊTE — min 6b+',minObl:false},
+  23:{min:'6b+',max:'9a',type:'tete',note:'Gros dévers TÊTE — min 6b+',minObl:false},
+  24:{min:'6b+',max:'9a',type:'tete',note:'Gros dévers TÊTE — min 6b+',minObl:false},
+  25:{min:'6b+',max:'9a',type:'tete',note:'Gros dévers TÊTE — min 6b+',minObl:false},
+  26:{min:'6b+',max:'9a',type:'tete',note:'Gros dévers TÊTE — min 6b+',minObl:false},
+  27:{min:'5c',max:'9a',type:'tete',note:'Dévers TÊTE',minObl:false},
+  28:{min:'5c',max:'9a',type:'tete',note:'Dévers TÊTE',minObl:false},
+  29:{min:'5c',max:'9a',type:'tete',note:'Dévers TÊTE',minObl:false},
+  30:{min:'5c',max:'9a',type:'tete',note:'Dévers TÊTE',minObl:false},
+  31:{min:'5c',max:'9a',type:'tete',note:'Dévers TÊTE',minObl:false},
+  32:{min:'4',max:'7c',type:'moul',note:'Moulinette léger dévers',minObl:false},
+  33:{min:'4',max:'7c',type:'moul',note:'Moulinette léger dévers',minObl:false},
+};
+
+let REGLES={...REGLES_DEFAULT};
+
+async function loadRegles(){
+  try{const r=await window.storage.get(REGLES_KEY);if(r&&r.value)REGLES=JSON.parse(r.value);}
+  catch{}
+}
+async function saveRegles(){
+  try{await window.storage.set(REGLES_KEY,JSON.stringify(REGLES));}catch{}
+}
+
+// Vérifier si une cotation est valide pour une corde
+function cotValidePourCorde(corde,cot){
+  const r=REGLES[corde];
+  if(!r)return true; // pas de règle = tout ok
+  const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max),iCot=COT.indexOf(cot);
+  if(iMin<0||iMax<0||iCot<0)return true;
+  return iCot>=iMin&&iCot<=iMax;
+}
+
+// Générer le texte des règles pour le prompt IA
+function reglesToPrompt(){
+  const NL=String.fromCharCode(10);
+  const lignes=['REGLES_PAR_CORDE (min-max cotation autorisee):'];
+  for(let c=1;c<=33;c++){
+    const r=REGLES[c];
+    if(r)lignes.push('C'+c+': min='+r.min+' max='+r.max+(r.minObl?' OBLIGATOIRE_3_ou_4':'')+' ('+r.note+')');
+  }
+  return lignes.join(NL);
+}
+
+
 const COT=['3','4','5a','5b','5c','5c+','6a','6a+','6b','6b+','6c','6c+','7a','7a+','7b','7b+','7c','7c+','8a','8a+','8b','8b+','8c','9a'];
 const CC={Blue:'#378ADD',Red:'#E24B4A',White:'#9ca3af',Green:'#22c55e',Yellow:'#ca8a04',Black:'#374151',Orange:'#f97316',Pink:'#ec4899',Purple:'#a855f7'};
 const SK='ect_voies_v3',PK='ect_plan_v1',OK='ect_ouvreurs_v1',CK='ect_corbeille_v1',IK='ect_ideal_v1',AK='ect_api_key_v1';
@@ -402,6 +491,60 @@ const saveOus=async()=>{try{await window.storage.set(OK,JSON.stringify(OUS));}ca
 const saveCorbeille=async()=>{try{await window.storage.set(CK,JSON.stringify(CORBEILLE));}catch{}};
 const saveIdeal=async()=>{try{await window.storage.set(IK,JSON.stringify(IDEAL_G));}catch{}};
 
+
+// ═══════════════════════════════════════════════════════════════════
+// ÉDITEUR DE RÈGLES PAR CORDE
+// ═══════════════════════════════════════════════════════════════════
+function rRegles(){
+  const grid=document.getElementById('regles-grid');
+  grid.innerHTML='';
+  const TYPE_COLORS={mix:'#185FA5',dalle:'#0F6E56',devers:'#854F0B',diedre:'#3B6D11',vertical:'#534AB7',tete:'#993C1D',moul:'#7F77DD'};
+  for(let c=1;c<=33;c++){
+    const r=REGLES[c]||{min:'3',max:'9a',type:'mix',note:'',minObl:false};
+    const col=TYPE_COLORS[r.type]||'#888';
+    const cotOpts=COT.map(cot=>'<option value="'+cot+'"'+( r.min===cot?' selected':'')+'>'+cot+'</option>').join('');
+    const cotOptsMax=COT.map(cot=>'<option value="'+cot+'"'+(r.max===cot?' selected':'')+'>'+cot+'</option>').join('');
+    const div=document.createElement('div');
+    div.style.cssText='background:var(--s1);border:1px solid var(--b1);border-radius:8px;padding:10px 12px;border-left:3px solid '+col;
+    div.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">'
+      +'<span style="font-family:var(--mono);font-weight:700;font-size:13px">C'+c+'</span>'
+      +'<span style="font-size:10px;color:'+col+';font-weight:600">'+r.type.toUpperCase()+'</span>'
+      +'</div>'
+      +'<div style="font-size:10px;color:var(--t2);margin-bottom:6px">'+r.note+'</div>'
+      +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+      +'<div><label style="font-size:9px;color:var(--t3);text-transform:uppercase;display:block;margin-bottom:1px">Min</label>'
+      +'<select id="r-min-'+c+'" style="font-size:11px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:2px 4px;background:var(--s1)">'+cotOpts+'</select></div>'
+      +'<span style="color:var(--t3)">→</span>'
+      +'<div><label style="font-size:9px;color:var(--t3);text-transform:uppercase;display:block;margin-bottom:1px">Max</label>'
+      +'<select id="r-max-'+c+'" style="font-size:11px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:2px 4px;background:var(--s1)">'+cotOptsMax+'</select></div>'
+      +'<div style="margin-left:auto"><label style="font-size:9px;color:var(--t3);text-transform:uppercase;display:block;margin-bottom:1px">3/4 obligatoire</label>'
+      +'<input type="checkbox" id="r-obl-'+c+'"'+(r.minObl?' checked':'')+'></div>'
+      +'</div>';
+    grid.appendChild(div);
+  }
+}
+
+async function saveReglesEdit(){
+  for(let c=1;c<=33;c++){
+    const minEl=document.getElementById('r-min-'+c);
+    const maxEl=document.getElementById('r-max-'+c);
+    const oblEl=document.getElementById('r-obl-'+c);
+    if(minEl&&maxEl){
+      REGLES[c]={...REGLES[c],min:minEl.value,max:maxEl.value,minObl:oblEl?oblEl.checked:false};
+    }
+  }
+  await saveRegles();
+  toast('Règles enregistrées ✓');
+}
+
+async function resetRegles(){
+  REGLES={};
+  for(let c=1;c<=33;c++)REGLES[c]={...REGLES_DEFAULT[c]};
+  await saveRegles();
+  rRegles();
+  toast('Règles réinitialisées ✓');
+}
+
 async function loadAll(){
   document.getElementById('loading-screen').style.display='flex';
   try{const r=await window.storage.get(SK);V=r&&r.value?JSON.parse(r.value):[];}catch{V=[];}
@@ -409,6 +552,7 @@ async function loadAll(){
   try{const r=await window.storage.get(CK);CORBEILLE=r&&r.value?JSON.parse(r.value):[];}catch{CORBEILLE=[];}
   try{const r=await window.storage.get(IK);if(r&&r.value)IDEAL_G=JSON.parse(r.value);}catch{}
   try{const r=await window.storage.get(AK);if(r&&r.value)ANTHROPIC_KEY=r.value;}catch{}
+  await loadRegles();
   updOuSel();
   document.getElementById('loading-screen').style.display='none';
   all();
@@ -453,6 +597,7 @@ function gv(id,el){
   else if(id==='planning')rPlan();
   else if(id==='ouvreurs')rOus();
   else if(id==='corbeille')rCorbeille();
+  else if(id==='regles')rRegles();
   else if(id==='agent'&&!hist.length)bootMsg();
 }
 function gss(id,el){
@@ -640,27 +785,62 @@ function showApplyPopup(voieId){
 
 const planSys=()=>`Tu es un assistant de planification pour une salle d escalade ECT GS LLN.
 Reponds UNIQUEMENT avec un tableau JSON valide, sans aucun texte avant ou apres.
-Format exact attendu:
-[{"corde":9,"couleur":"Blue","cotNew":"3","raison":"manque critique 3"},{"corde":12,"couleur":"Pink","cotNew":"5b","raison":"remplace 5b 160j"}]
+Format exact (commence par [ finit par ], pas de markdown):
+[{"corde":12,"couleur":"Pink","cotNew":"3","raison":"manque 3, C6-8 seul endroit possible"},{"corde":22,"couleur":"White","cotNew":"7a+","raison":"remplace 6c+ 151j"}]
 
-REGLES dans l ordre de priorite:
-REGLE 1 MANQUES CRITIQUES: Les cotations en MANQUES_CRITIQUES_PRIORITE_1 doivent etre comblees en priorite absolue. Si une voie peut recevoir une cotation en manque, elle doit la recevoir.
-REGLE 2 SURPLUS INTERDITS: Les cotations en SURPLUS_INTERDITS ne doivent JAMAIS etre proposees. Si une voie a une COT_PROPOSEE en surplus, ignorer et choisir une cotation en manque.
-REGLE 3 DIVERSITE CORDES: Les vieilles selectionnees doivent etre sur des cordes differentes de CORDES_DEJA_A_OUVRIR. Max 1 voie par corde dans tout le planning.
-REGLE 4 COTATIONS PLANIFIEES: Les cotations de COTATIONS_DEJA_PLANIFIEES comptent deja comme si ouvertes. Ne pas re-proposer la meme cotation si le manque est deja comble.
-REGLE 5 GAMMES EQUILIBREES: Sur les 12 voies, viser au moins 1 voie en 5b ou moins (idealement un 3 ou 4), 2 voies en 5c-6b, 3 voies en 6c-7b, 2 voies en 7c ou plus.
-REGLE 6 SURPLUS A DEMONTER: Preferer demonter les vieilles dont la cotation est en surplus (voir VIEILLES_EN_SURPLUS).
-AUTRES: Ecart min 2 grades entre ancienne et nouvelle cotation. COULEURS_VOISINES a eviter. COTATIONS_SUR_CORDE a ne pas repeter. Max 2 voies meme cotation dans C-2 a C+2. C6-8 seuls endroits pour 3 et 4 max 7b. C18 max 7a. C22-26 min 6b+. Si ELITE_>=8b >= 2 ne pas proposer 8b ou plus.`;
+REGLES ABSOLUES (les violer = reponse incorrecte):
+
+R1-MANQUES: Les cotations de MANQUES_CRITIQUES_PRIORITE_1 DOIVENT etre choisies pour au moins autant de voies que le manque l indique. Ex: si 3:-2, deux voies DOIVENT recevoir la cotation 3.
+
+R2-SURPLUS: Les cotations de SURPLUS_INTERDITS ne peuvent JAMAIS etre proposees. Ignorer toute COT_PROPOSEE qui est en surplus.
+
+R3-UNE_VOIE_PAR_CORDE: Maximum une seule voie par numero de corde dans tout le planning. Si deux lignes ont la meme corde, c est une erreur.
+
+R4-CORDES_VIEILLES: Les vieilles a remplacer doivent etre sur des cordes DIFFERENTES de CORDES_DEJA_A_OUVRIR. Ignorer les vieilles dont la corde est dans CORDES_DEJA_A_OUVRIR.
+
+R5-COTATIONS_PLANIFIEES: Les cotations de COTATIONS_DEJA_PLANIFIEES sont deja dans la salle. Ne pas proposer la meme cotation si le manque est deja comble.
+
+R6-SECTEURS: C12-13=diedre max 7a. C6-8=dalle max 7b, seuls endroits pour 3 et 4. C18=diedre max 7a. C22-26=devers fort min 6b+. C21-31=tete devers min 6a.
+
+R7-ECART: Ecart minimum 2 grades entre REMPLACE et cotNew.
+
+R8-COULEURS: Ne pas utiliser une couleur listee dans COULEURS_C-1_C+1_INTERDITES.
+
+R9-GAMMES: Sur les 12 voies total, viser: >=2 en <=5b, >=2 en 5c-6b, >=3 en 6c-7b, >=2 en >=7c.
+
+R10-VIEILLES_SURPLUS: Preferer demonter les vieilles de VIEILLES_EN_SURPLUS pour reduire les surplus.`;
 
 const parsePlan=t=>{
+  // Essai 1: bloc ```json ou ```
+  const m0=t.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if(m0){try{const p=JSON.parse(m0[1].trim());if(Array.isArray(p)&&p.length)return p;}catch{}}
+  // Essai 2: tableau JSON direct
   const m1=t.match(/\[[\s\S]*?\]/);
   if(m1){try{const p=JSON.parse(m1[0]);if(Array.isArray(p)&&p.length)return p;}catch{}}
   return null;
 };
 
 function buildVoieCtx(c,col,cotProp,actuelle){
-  const voisines=[];
-  for(let d=-2;d<=2;d++){if(d===0)continue;V.filter(x=>x.c===c+d&&x.s!=='Démontée'&&x.s!=='A ouvrir').forEach(x=>{const col2=x.col.split(' ')[0];if(!voisines.includes(col2))voisines.push(col2+'(C'+(c+d)+')');});}
+  // Couleurs sur C-1 et C+1 seulement (pas C-2/C+2 → trop de bruit)
+  const voisinesCols=new Set();
+  [-1,1].forEach(d=>{
+    V.filter(x=>x.c===c+d&&x.s!=='Démontée'&&x.s!=='A ouvrir').forEach(x=>{
+      const colBase=x.col.split(' ')[0];
+      voisinesCols.add(colBase+'(C'+(c+d)+')');
+    });
+  });
+  // Cotations déjà présentes sur cette corde (actives uniquement)
+  const cotSurCorde=V.filter(x=>x.c===c&&x.s==='Actuelle'&&x.col!==col).map(x=>x.cot);
+  // Densité : cotations saturées (>=2) dans C-2..C+2
+  const dens={};
+  V.filter(x=>Math.abs(x.c-c)<=2&&x.s==='Actuelle').forEach(x=>{dens[x.cot]=(dens[x.cot]||0)+1;});
+  const saturees=Object.entries(dens).filter(([,n])=>n>=2).map(([cot,n])=>cot+'(x'+n+')');
+  const parts=['C'+c+' '+col+(cotProp?' COT_PROPOSEE:'+cotProp:' COT_A_DEFINIR')+(actuelle?' REMPLACE:'+actuelle.cot+'_age:'+actuelle.age+'j':' OUVERTURE_PURE')];
+  if(voisinesCols.size)parts.push('COULEURS_C-1_C+1_INTERDITES:'+[...voisinesCols].join(','));
+  if(cotSurCorde.length)parts.push('COTATIONS_SUR_CORDE:'+cotSurCorde.join(','));
+  if(saturees.length)parts.push('SATUREES_C-2_C+2:'+saturees.join(','));
+  return parts.join(' | ');
+}
   const cotSurCorde=V.filter(x=>x.c===c&&x.s==='Actuelle'&&x.col!==col).map(x=>x.cot);
   const dens={};V.filter(x=>Math.abs(x.c-c)<=2&&x.s==='Actuelle').forEach(x=>{dens[x.cot]=(dens[x.cot]||0)+1;});
   const saturees=Object.entries(dens).filter(([,n])=>n>=2).map(([cot,n])=>cot+'(x'+n+')');
@@ -711,8 +891,18 @@ async function genPlanFull(){
     console.log('=== REPONSE ===\n'+reply);
     const plan=parsePlan(reply);
     if(!plan||!plan.length){hideLoad();toast('Réponse invalide — réessaie');return;}
-    plan.forEach(p=>{
-      if(!p.corde||!p.couleur||!p.cotNew)return;
+    // Validation: une seule voie par corde, pas de surplus
+    const cordesVues=new Set();
+    const surplusCotsActuels=COT.filter(c=>(ct[c]||0)>(IDEAL_G[c]||0));
+    const planFiltre=plan.filter(p=>{
+      if(!p.corde||!p.couleur||!p.cotNew)return false;
+      if(cordesVues.has(p.corde)){console.warn('Doublon corde ignoré:',p.corde,p.couleur);return false;}
+      if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Cotation invalide pour corde:',p.corde,p.cotNew);return false;}
+      if(surplusCotsActuels.includes(p.cotNew)){console.warn('Surplus ignoré:',p.cotNew);return false;}
+      cordesVues.add(p.corde);
+      return true;
+    });
+    planFiltre.forEach(p=>{
       const ex=V.find(x=>x.c===p.corde&&x.col===p.couleur&&x.s==='A ouvrir');
       if(ex){ex.cot=p.cotNew;}
       else{V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});}
