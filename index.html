@@ -822,7 +822,7 @@ R6-SECTEURS: C12-13=diedre max 7a. C6-8=dalle max 7b, seuls endroits pour 3 et 4
 
 R7-ECART: Ecart minimum 2 grades entre REMPLACE et cotNew.
 
-R8-COULEURS: Ne pas utiliser une couleur listee dans COULEURS_C-1_C+1_INTERDITES.
+R8-COULEURS_ET_COTATIONS: Ne pas utiliser une couleur de COULEURS_C-1_C+1_INTERDITES. Ne pas proposer une cotation listee dans COTATIONS_PLANIFIEES_VOISINES_INTERDITES (deja sur une corde adjacente). Ne pas proposer une cotation de SATUREES_C-2_C+2_EVITER si elle est deja a 2+ voies dans la zone.
 
 R9-GAMMES: Sur les 12 voies total, viser: >=2 en <=5b, >=2 en 5c-6b, >=3 en 6c-7b, >=2 en >=7c.
 
@@ -839,24 +839,39 @@ const parsePlan=t=>{
 };
 
 function buildVoieCtx(c,col,cotProp,actuelle){
-  // Couleurs sur C-1 et C+1 seulement (pas C-2/C+2 → trop de bruit)
+  // Couleurs sur C-1 et C+1 (voies actives + déjà planifiées)
   const voisinesCols=new Set();
   [-1,1].forEach(d=>{
-    V.filter(x=>x.c===c+d&&x.s!=='Démontée'&&x.s!=='A ouvrir').forEach(x=>{
+    V.filter(x=>x.c===c+d&&x.s!=='Démontée').forEach(x=>{
       const colBase=x.col.split(' ')[0];
       voisinesCols.add(colBase+'(C'+(c+d)+')');
     });
   });
+
   // Cotations déjà présentes sur cette corde (actives uniquement)
   const cotSurCorde=V.filter(x=>x.c===c&&x.s==='Actuelle'&&x.col!==col).map(x=>x.cot);
-  // Densité : cotations saturées (>=2) dans C-2..C+2
+
+  // Densité : cotations saturées dans C-2..C+2
+  // INCLURE les voies À ouvrir déjà cotées (figées ou non) pour éviter les doublons adjacents
   const dens={};
-  V.filter(x=>Math.abs(x.c-c)<=2&&x.s==='Actuelle').forEach(x=>{dens[x.cot]=(dens[x.cot]||0)+1;});
-  const saturees=Object.entries(dens).filter(([,n])=>n>=2).map(([cot,n])=>cot+'(x'+n+')');
+  V.filter(x=>Math.abs(x.c-c)<=2&&(x.s==='Actuelle'||( x.s==='A ouvrir'&&x.cot))).forEach(x=>{
+    dens[x.cot]=(dens[x.cot]||0)+1;
+  });
+  const saturees=Object.entries(dens).filter(([,n])=>n>=2).map(([cot,n])=>cot+'(x'+n+' dans C'+(c-2)+'-C'+(c+2)+')');
+
+  // Cotations déjà planifiées sur les cordes voisines (C-1, C+1) — INTERDIT de répéter
+  const cotVoisinesPlanifiees=[];
+  [-1,1].forEach(d=>{
+    V.filter(x=>x.c===c+d&&x.s==='A ouvrir'&&x.cot).forEach(x=>{
+      cotVoisinesPlanifiees.push(x.cot+'(C'+(c+d)+' planifié)');
+    });
+  });
+
   const parts=['C'+c+' '+col+(cotProp?' COT_PROPOSEE:'+cotProp:' COT_A_DEFINIR')+(actuelle?' REMPLACE:'+actuelle.cot+'_age:'+actuelle.age+'j':' OUVERTURE_PURE')];
   if(voisinesCols.size)parts.push('COULEURS_C-1_C+1_INTERDITES:'+[...voisinesCols].join(','));
   if(cotSurCorde.length)parts.push('COTATIONS_SUR_CORDE:'+cotSurCorde.join(','));
-  if(saturees.length)parts.push('SATUREES_C-2_C+2:'+saturees.join(','));
+  if(saturees.length)parts.push('SATUREES_C-2_C+2_EVITER:'+saturees.join(','));
+  if(cotVoisinesPlanifiees.length)parts.push('COTATIONS_PLANIFIEES_VOISINES_INTERDITES:'+cotVoisinesPlanifiees.join(','));
   return parts.join(' | ');
 }
 
@@ -1014,8 +1029,18 @@ function printPlan(){
   let frame=document.getElementById('print-frame');if(frame)frame.remove();
   frame=document.createElement('iframe');frame.id='print-frame';frame.style.cssText='position:fixed;top:0;left:0;width:100%;height:100%;border:none;z-index:9999;background:white';
   document.body.appendChild(frame);
-  frame.srcdoc=`<!DOCTYPE html>
-<!-- ECT v20260601-124547 md5:8fa93b43 --><html><head><meta charset="UTF-8"><title>Planning ECT GS</title><style>body{font-family:Arial,sans-serif;font-size:13px;padding:24px;color:#111}h1{font-size:18px;font-weight:bold;margin-bottom:3px}.sub{font-size:11px;color:#666;margin-bottom:16px;padding-bottom:10px;border-bottom:2px solid #222}table{width:100%;border-collapse:collapse;margin-top:6px}th{background:#f0f0f0;border:1px solid #ccc;padding:7px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em}td{border:1px solid #e0e0e0;padding:7px 10px;vertical-align:middle}tr:nth-child(even) td{background:#fafafa}.close{position:fixed;top:10px;right:10px;background:#222;color:white;border:none;border-radius:5px;padding:7px 16px;cursor:pointer;font-size:12px}.sig{margin-top:24px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.sig-box{border:1px solid #ccc;border-radius:4px;padding:10px;min-height:55px}.sig-label{font-size:10px;color:#888;text-transform:uppercase;margin-bottom:4px}@media print{.close,.print-btn{display:none}@page{margin:15mm}}</style></head><body><button class="close" onclick="window.parent.document.getElementById(\'print-frame\').remove()">✕ Fermer</button><h1>Planning des rotations — GS ECT LLN</h1><div class="sub">'+TODAY+' &nbsp;·&nbsp; '+aOuvrir.length+' voies &nbsp;·&nbsp; <button class="print-btn" onclick="window.print()" style="background:#222;color:white;border:none;border-radius:3px;padding:3px 12px;cursor:pointer;font-size:11px">🖨 Imprimer</button></div><table><thead><tr><th>Corde</th><th>Couleur</th><th>Démonter</th><th></th><th>Ouvrir</th><th>Ouvert le</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" style="text-align:center;color:#999;padding:16px">Aucune voie planifiée</td></tr>')+'</tbody></table><div class="sig"><div class="sig-box"><div class="sig-label">Remarques</div></div><div class="sig-box"><div class="sig-label">Validé par / Date</div></div></div></body></html>`;
+  const css='body{font-family:Arial,sans-serif;font-size:13px;padding:24px;color:#111}h1{font-size:18px;font-weight:bold;margin-bottom:3px}.sub{font-size:11px;color:#666;margin-bottom:16px;padding-bottom:10px;border-bottom:2px solid #222}table{width:100%;border-collapse:collapse;margin-top:6px}th{background:#f0f0f0;border:1px solid #ccc;padding:7px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em}td{border:1px solid #e0e0e0;padding:7px 10px;vertical-align:middle}tr:nth-child(even) td{background:#fafafa}.close{position:fixed;top:10px;right:10px;background:#222;color:white;border:none;border-radius:5px;padding:7px 16px;cursor:pointer;font-size:12px}.sig{margin-top:24px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.sig-box{border:1px solid #ccc;border-radius:4px;padding:10px;min-height:55px}.sig-label{font-size:10px;color:#888;text-transform:uppercase;margin-bottom:4px}@media print{.close,.print-btn{display:none}@page{margin:15mm}}';
+  const emptyRow='<tr><td colspan="6" style="text-align:center;color:#999;padding:16px">Aucune voie planifiée</td></tr>';
+  const closePrintFn='window.parent.document.getElementById(&quot;print-frame&quot;).remove()';
+  const html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Planning ECT GS</title><style>'+css+'</style></head><body>'
+    +'<button class="close" onclick="'+closePrintFn+'">✕ Fermer</button>'
+    +'<h1>Planning des rotations — GS ECT LLN</h1>'
+    +'<div class="sub">'+TODAY+' &nbsp;·&nbsp; '+aOuvrir.length+' voies &nbsp;·&nbsp; <button class="print-btn" onclick="window.print()" style="background:#222;color:white;border:none;border-radius:3px;padding:3px 12px;cursor:pointer;font-size:11px">🖨 Imprimer</button></div>'
+    +'<table><thead><tr><th>Corde</th><th>Couleur</th><th>Démonter</th><th></th><th>Ouvrir</th><th>Ouvert le</th></tr></thead>'
+    +'<tbody>'+(rows||emptyRow)+'</tbody></table>'
+    +'<div class="sig"><div class="sig-box"><div class="sig-label">Remarques</div></div><div class="sig-box"><div class="sig-label">Validé par / Date</div></div></div>'
+    +'</body></html>';
+  frame.srcdoc=html;
 }
 
 // ═══════════════════════════════════════════════════════════════════
