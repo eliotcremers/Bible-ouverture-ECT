@@ -802,7 +802,7 @@ R2-SURPLUS: Les cotations de SURPLUS_INTERDITS ne peuvent JAMAIS etre proposees.
 
 R3-UNE_VOIE_PAR_CORDE: Maximum une seule voie par numero de corde dans tout le planning. Si deux lignes ont la meme corde, c est une erreur.
 
-R4-CORDES_VIEILLES: Les vieilles a remplacer doivent etre sur des cordes DIFFERENTES de CORDES_DEJA_A_OUVRIR. Ignorer les vieilles dont la corde est dans CORDES_DEJA_A_OUVRIR.
+R4-VIEILLES: Prioriser les voies DEPASSE (>100%) pour demonter. Si besoin pour atteindre 12 voies, utiliser aussi les voies entre 80-100% (ANCIENNETE visible). Ne pas demonter les voies sous 80%. Les vieilles doivent etre sur des cordes DIFFERENTES de CORDES_DEJA_A_OUVRIR.
 
 R5-COTATIONS_PLANIFIEES: Les cotations de COTATIONS_DEJA_PLANIFIEES sont deja dans la salle. Ne pas proposer la meme cotation si le manque est deja comble.
 
@@ -857,21 +857,25 @@ async function genPlanFull(){
   const dedup=new Map();
   aOuvrirRaw.forEach(v=>{const k=v.c+'/'+v.col;const ex=dedup.get(k);if(!ex||((!ex.cot||ex.cot==='?')&&v.cot&&v.cot!=='?'))dedup.set(k,v);});
   const aOuvrir=[...dedup.values()];
-  const vieilles=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1).sort((a,b)=>b.age-a.age);
+  // Vieilles : >100% en priorité, puis 80-100% pour compléter
+  // Triées par âge décroissant = les plus vieilles d'abord
+  const vieillesOver=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1).sort((a,b)=>b.age-a.age);
+  const vieillesNear=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&gr(v)<1).sort((a,b)=>b.age-a.age);
+  const vieilles=[...vieillesOver,...vieillesNear];
   const ct=ac();
   const ctPlan={...ct};V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctPlan[v.cot]=(ctPlan[v.cot]||0)+1;});
   const manquesCritiques=COT.filter(c=>(ctPlan[c]||0)<(IDEAL_G[c]||0)&&((IDEAL_G[c]||0)-(ctPlan[c]||0))>=2).map(c=>c+':-'+((IDEAL_G[c]||0)-(ctPlan[c]||0)));
   const manquesNormaux=COT.filter(c=>(ctPlan[c]||0)<(IDEAL_G[c]||0)&&((IDEAL_G[c]||0)-(ctPlan[c]||0))===1).map(c=>c+':-1');
   const surplusCots=COT.filter(c=>(ct[c]||0)>(IDEAL_G[c]||0));
   const surplusStr=surplusCots.map(c=>c+':+'+((ct[c]||0)-(IDEAL_G[c]||0))).join(', ');
-  const vieillesEnSurplus=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1&&surplusCots.includes(v.cot)).sort((a,b)=>b.age-a.age).slice(0,6).map(v=>'C'+v.c+' '+v.col+' '+v.cot+'('+v.age+'j)');
+  const vieillesEnSurplus=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&surplusCots.includes(v.cot)).sort((a,b)=>b.age-a.age).slice(0,6).map(v=>'C'+v.c+' '+v.col+' '+v.cot+'('+Math.round(gr(v)*100)+'% '+v.age+'j)');
   const cordesDejaOuv=[...new Set(aOuvrir.map(v=>v.c))].sort((a,b)=>a-b);
   const cotPlanifiees=aOuvrir.filter(v=>v.cot).map(v=>'C'+v.c+'/'+v.col+'='+v.cot).join(', ');
   const eliteN=V.filter(v=>v.s==='Actuelle'&&['8b','8b+','8c','9a'].includes(v.cot)).length;
   const lignes=[];
   if(aOuvrir.length){lignes.push('=== VOIES A OUVRIR (encodees par le chef ouvreur) ===');aOuvrir.forEach(v=>{const actuelle=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));lignes.push(buildVoieCtx(v.c,v.col,v.cot,actuelle));});}
   const nbVieilles=Math.max(0,12-aOuvrir.length);
-  if(nbVieilles>0&&vieilles.length){lignes.push('');lignes.push('=== VIEILLES A REMPLACER (choisir '+nbVieilles+' parmi cette liste, de preference sur des cordes differentes de CORDES_DEJA_A_OUVRIR) ===');vieilles.slice(0,Math.min(nbVieilles+4,vieilles.length)).forEach(v=>{const actuelle={cot:v.cot,age:v.age};lignes.push(buildVoieCtx(v.c,v.col,'',actuelle));});}
+  if(nbVieilles>0&&vieilles.length){lignes.push('');lignes.push('=== VIEILLES A REMPLACER (choisir '+nbVieilles+' parmi cette liste, de preference sur des cordes differentes de CORDES_DEJA_A_OUVRIR) ===');vieilles.slice(0,Math.min(nbVieilles+6,vieilles.length)).forEach(v=>{const pct=Math.round(gr(v)*100);const actuelle={cot:v.cot,age:v.age};let l=buildVoieCtx(v.c,v.col,'',actuelle);l+=' | ANCIENNETE:'+pct+'%'+(pct>=100?' DEPASSE':'');lignes.push(l);});}
   // Tableau complet cotation vs ideal — avec voies planifiées
   const ctAvec={...ct};
   V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctAvec[v.cot]=(ctAvec[v.cot]||0)+1;});
@@ -887,9 +891,43 @@ async function genPlanFull(){
     lignes.push(c+' | actuel:'+ac2+' | +plan:'+pl+' | apres:'+apr+' | ideal:'+id+' | '+statut);
   });
 
+  // Pour chaque cotation en manque critique, trouver les cordes où elle est autorisée
+  // avec des vieilles à démonter — suggérer explicitement à l'IA
+  const suggestionsManques=[];
+  manquesCritiques.forEach(m=>{
+    const cot=m.split(':')[0];
+    const iCot=COT.indexOf(cot);
+    // Cordes autorisant cette cotation
+    const cordesOk=[];
+    for(let c=1;c<=33;c++){
+      const r=REGLES[c];if(!r)continue;
+      const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
+      if(iCot>=iMin&&iCot<=iMax){
+        // Vieilles sur cette corde
+        // Priorité aux >100%, puis 80-100%
+        const vieilleSurCorde=V.filter(v=>v.c===c&&v.s==='Actuelle'&&gr(v)>=0.8).sort((a,b)=>b.age-a.age)[0];
+        // Pas déjà dans le planning
+        const dejaPlanif=cordesDejaOuv.includes(c);
+        if(vieilleSurCorde&&!dejaPlanif){
+          cordesOk.push('C'+c+'(demonter '+vieilleSurCorde.col+'/'+vieilleSurCorde.cot+' '+vieilleSurCorde.age+'j)');
+        } else if(!dejaPlanif){
+          cordesOk.push('C'+c+'(ouverture pure possible)');
+        }
+      }
+    }
+    if(cordesOk.length){
+      suggestionsManques.push('MANQUE_'+cot+' ('+m.split(':')[1]+'): choisir parmi '+cordesOk.slice(0,4).join(' ou '));
+    }
+  });
+
   lignes.push('');
   lignes.push('=== CONTRAINTES ===');
-  if(manquesCritiques.length)lignes.push('MANQUES_CRITIQUES_PRIORITE_1: '+manquesCritiques.join(', '));
+  if(suggestionsManques.length){
+    lignes.push('MANQUES_CRITIQUES_AVEC_CORDES_SUGGEREES (PRIORITE ABSOLUE — choisir une de ces cordes):');
+    suggestionsManques.forEach(s=>lignes.push('  '+s));
+  } else if(manquesCritiques.length){
+    lignes.push('MANQUES_CRITIQUES_PRIORITE_1: '+manquesCritiques.join(', '));
+  }
   if(manquesNormaux.length)lignes.push('MANQUES_NORMAUX: '+manquesNormaux.join(', '));
   lignes.push('SURPLUS_INTERDITS_NE_JAMAIS_PROPOSER: '+(surplusStr||'aucun'));
   if(vieillesEnSurplus.length)lignes.push('VIEILLES_EN_SURPLUS: '+vieillesEnSurplus.join(', '));
