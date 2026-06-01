@@ -872,14 +872,29 @@ async function genPlanFull(){
   if(aOuvrir.length){lignes.push('=== VOIES A OUVRIR (encodees par le chef ouvreur) ===');aOuvrir.forEach(v=>{const actuelle=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));lignes.push(buildVoieCtx(v.c,v.col,v.cot,actuelle));});}
   const nbVieilles=Math.max(0,12-aOuvrir.length);
   if(nbVieilles>0&&vieilles.length){lignes.push('');lignes.push('=== VIEILLES A REMPLACER (choisir '+nbVieilles+' parmi cette liste, de preference sur des cordes differentes de CORDES_DEJA_A_OUVRIR) ===');vieilles.slice(0,Math.min(nbVieilles+4,vieilles.length)).forEach(v=>{const actuelle={cot:v.cot,age:v.age};lignes.push(buildVoieCtx(v.c,v.col,'',actuelle));});}
-  lignes.push('');lignes.push('=== CONTEXTE SALLE ===');
+  // Tableau complet cotation vs ideal — avec voies planifiées
+  const ctAvec={...ct};
+  V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctAvec[v.cot]=(ctAvec[v.cot]||0)+1;});
+
+  lignes.push('');
+  lignes.push('=== TABLEAU_COTATIONS_VS_IDEAL ===');
+  lignes.push('Format: cotation | actuel_sur_mur | +planifie | total_apres | ideal | statut');
+  COT.forEach(c=>{
+    const ac2=ct[c]||0,pl=V.filter(v=>v.s==='A ouvrir'&&v.cot===c).length,id=IDEAL_G[c]||0;
+    if(ac2===0&&pl===0&&id===0)return;
+    const apr=ac2+pl,diff=apr-id;
+    const statut=diff>0?'SURPLUS+'+diff:diff<0?'MANQUE'+diff:'OK';
+    lignes.push(c+' | actuel:'+ac2+' | +plan:'+pl+' | apres:'+apr+' | ideal:'+id+' | '+statut);
+  });
+
+  lignes.push('');
+  lignes.push('=== CONTRAINTES ===');
   if(manquesCritiques.length)lignes.push('MANQUES_CRITIQUES_PRIORITE_1: '+manquesCritiques.join(', '));
   if(manquesNormaux.length)lignes.push('MANQUES_NORMAUX: '+manquesNormaux.join(', '));
-  lignes.push('SURPLUS_INTERDITS: '+(surplusStr||'aucun'));
-  if(cotPlanifiees)lignes.push('COTATIONS_DEJA_PLANIFIEES: '+cotPlanifiees);
-  if(vieillesEnSurplus.length)lignes.push('VIEILLES_EN_SURPLUS_a_demonter_en_priorite: '+vieillesEnSurplus.join(', '));
+  lignes.push('SURPLUS_INTERDITS_NE_JAMAIS_PROPOSER: '+(surplusStr||'aucun'));
+  if(vieillesEnSurplus.length)lignes.push('VIEILLES_EN_SURPLUS: '+vieillesEnSurplus.join(', '));
   lignes.push('CORDES_DEJA_A_OUVRIR: '+cordesDejaOuv.join(', '));
-  lignes.push('ELITE_>=8b: '+eliteN+(eliteN>=2?' NE_PAS_PROPOSER_>=8b':''));
+  lignes.push('ELITE_>=8b: '+eliteN+(eliteN>=2?' → NE PAS proposer >=8b':''));
   if(!lignes.length){hideLoad();btn.disabled=false;btn.textContent='Générer planning';toast('Encode des voies À ouvrir d abord');return;}
   const prompt=lignes.join(NL);
   console.log('=== PROMPT ===\n'+prompt);
