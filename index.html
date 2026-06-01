@@ -756,9 +756,20 @@ function rPlan(){
     const card=document.createElement('div');card.className='plan-card';card.id='pc-'+v.id;
     const demHtml=actuelle?'<span class="dot" style="background:'+getCC(actuelle.col)+'"></span><b style="font-family:var(--mono)">C'+actuelle.c+'</b> '+actuelle.col+' <span class="ck" style="color:var(--dem)">'+actuelle.cot+'</span> <span style="color:var(--t3)">→</span>':'<span style="color:var(--t3);font-size:11px">Ouverture pure →</span>';
     const cotOptions=COT.map(c=>'<option value="'+c+'"'+(v.cot===c?' selected':'')+'>'+c+'</option>').join('');
-    card.innerHTML='<div class="plan-card-h"><div class="plan-prio '+(actuelle?'orange':'vert')+'"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px">'+demHtml+'<span class="dot" style="background:'+getCC(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+'<select class="cot-sel" style="font-size:12px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:1px 4px;background:var(--s2);color:var(--t1);cursor:pointer"><option value="">— cotation</option>'+cotOptions+'</select></div><div class="plan-reason" style="margin-top:2px">'+(actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture')+'</div></div><div class="plan-actions"><button class="plan-action-btn regen-btn" title="Regénérer">↻</button><button class="plan-action-btn del">🗑</button></div></div><div class="plan-footer"></div>';
+    const isFige=!!v.fige;
+    card.style.borderLeft=isFige?'3px solid #f97316':'';
+    card.innerHTML='<div class="plan-card-h"><div class="plan-prio '+(actuelle?'orange':'vert')+'"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px">'+demHtml+'<span class="dot" style="background:'+getCC(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+(isFige?'<span style="font-family:var(--mono);font-size:13px;color:var(--acc);font-weight:600">'+v.cot+'</span><span style="font-size:10px;color:#f97316">🔒 figé</span>':'<select class="cot-sel" style="font-size:12px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:1px 4px;background:var(--s2);color:var(--t1);cursor:pointer"><option value="">— cotation</option>'+cotOptions+'</select>')+'</div><div class="plan-reason" style="margin-top:2px">'+(actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture')+'</div></div><div class="plan-actions"><button class="plan-action-btn lock-btn" title="'+(isFige?'Défiger':'Figer')+'" style="'+(isFige?'color:#f97316;border-color:#f97316':'')+'">'+( isFige?'🔒':'🔓')+'</button><button class="plan-action-btn regen-btn" title="Regénérer" style="'+(isFige?'opacity:.3':'')+'">↻</button><button class="plan-action-btn del">🗑</button></div></div><div class="plan-footer"></div>';
     card.querySelector('.cot-sel').addEventListener('change',async e=>{v.cot=e.target.value;await saveV();rPlan();if(v.cot)toast('C'+v.c+' '+v.col+' → '+v.cot+' (clique Générer pour réajuster)');});
-    card.querySelector('.regen-btn').addEventListener('click',()=>regenLigne(v.id));
+    // Bouton cadenas — figer/défiger la ligne
+    card.querySelector('.lock-btn').addEventListener('click',async()=>{
+      v.fige=!v.fige;
+      await saveV();rPlan();
+      toast(v.fige?'C'+v.c+' '+v.col+' figé 🔒':'C'+v.c+' '+v.col+' défigé 🔓');
+    });
+    card.querySelector('.regen-btn').addEventListener('click',()=>{
+      if(v.fige){toast('Ligne figée 🔒 — déverrouille d'abord');return;}
+      regenLigne(v.id);
+    });
     card.querySelector('.plan-action-btn.del').addEventListener('click',async()=>{
       // Retirer du planning : supprimer la voie À ouvrir de V (sans corbeille)
       // Si elle avait une voie Actuelle correspondante, rien ne change pour celle-ci
@@ -857,6 +868,9 @@ async function genPlanFull(){
   const dedup=new Map();
   aOuvrirRaw.forEach(v=>{const k=v.c+'/'+v.col;const ex=dedup.get(k);if(!ex||((!ex.cot||ex.cot==='?')&&v.cot&&v.cot!=='?'))dedup.set(k,v);});
   const aOuvrir=[...dedup.values()];
+  // Séparer figées (à exclure du prompt) et non figées (à soumettre à l'IA)
+  const figees=aOuvrir.filter(v=>v.fige&&v.cot);
+  const aTraiter=aOuvrir.filter(v=>!v.fige);
   // Vieilles : >100% en priorité, puis 80-100% pour compléter
   // Triées par âge décroissant = les plus vieilles d'abord
   const vieillesOver=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1).sort((a,b)=>b.age-a.age);
@@ -874,7 +888,7 @@ async function genPlanFull(){
   const eliteN=V.filter(v=>v.s==='Actuelle'&&['8b','8b+','8c','9a'].includes(v.cot)).length;
   const lignes=[];
   if(aOuvrir.length){lignes.push('=== VOIES A OUVRIR (encodees par le chef ouvreur) ===');aOuvrir.forEach(v=>{const actuelle=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));lignes.push(buildVoieCtx(v.c,v.col,v.cot,actuelle));});}
-  const nbVieilles=Math.max(0,12-aOuvrir.length);
+  const nbVieilles=Math.max(0,12-aOuvrir.length); // inclut figées + à traiter
   if(nbVieilles>0&&vieilles.length){lignes.push('');lignes.push('=== VIEILLES A REMPLACER (choisir '+nbVieilles+' parmi cette liste, de preference sur des cordes differentes de CORDES_DEJA_A_OUVRIR) ===');vieilles.slice(0,Math.min(nbVieilles+6,vieilles.length)).forEach(v=>{const pct=Math.round(gr(v)*100);const actuelle={cot:v.cot,age:v.age};let l=buildVoieCtx(v.c,v.col,'',actuelle);l+=' | ANCIENNETE:'+pct+'%'+(pct>=100?' DEPASSE':'');lignes.push(l);});}
   // Tableau complet cotation vs ideal — avec voies planifiées
   const ctAvec={...ct};
@@ -955,7 +969,7 @@ async function genPlanFull(){
     });
     planFiltre.forEach(p=>{
       const ex=V.find(x=>x.c===p.corde&&x.col===p.couleur&&x.s==='A ouvrir');
-      if(ex){ex.cot=p.cotNew;}
+      if(ex){if(!ex.fige)ex.cot=p.cotNew;} // ne pas écraser les figées
       else{V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});}
     });
     await saveV();all();rPlan();hideLoad();toast('Planning généré — '+plan.length+' voies ✓');
@@ -963,7 +977,7 @@ async function genPlanFull(){
   btn.disabled=false;btn.textContent='Générer planning';
 }
 
-async function regenAll(){V.filter(v=>v.s==='A ouvrir').forEach(v=>v.cot='');await saveV();genPlanFull();}
+async function regenAll(){V.filter(v=>v.s==='A ouvrir'&&!v.fige).forEach(v=>v.cot='');await saveV();genPlanFull();}
 
 async function regenLigne(voieId){
   const voie=V.find(v=>v.id===voieId&&v.s==='A ouvrir');if(!voie){toast('Voie introuvable');return;}
