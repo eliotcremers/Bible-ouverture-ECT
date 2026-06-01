@@ -759,7 +759,13 @@ function rPlan(){
     card.innerHTML='<div class="plan-card-h"><div class="plan-prio '+(actuelle?'orange':'vert')+'"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px">'+demHtml+'<span class="dot" style="background:'+getCC(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+'<select class="cot-sel" style="font-size:12px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:1px 4px;background:var(--s2);color:var(--t1);cursor:pointer"><option value="">— cotation</option>'+cotOptions+'</select></div><div class="plan-reason" style="margin-top:2px">'+(actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture')+'</div></div><div class="plan-actions"><button class="plan-action-btn regen-btn" title="Regénérer">↻</button><button class="plan-action-btn del">🗑</button></div></div><div class="plan-footer"></div>';
     card.querySelector('.cot-sel').addEventListener('change',async e=>{v.cot=e.target.value;await saveV();rPlan();if(v.cot)toast('C'+v.c+' '+v.col+' → '+v.cot+' (clique Générer pour réajuster)');});
     card.querySelector('.regen-btn').addEventListener('click',()=>regenLigne(v.id));
-    card.querySelector('.plan-action-btn.del').addEventListener('click',()=>trashVoie(v.id));
+    card.querySelector('.plan-action-btn.del').addEventListener('click',async()=>{
+      // Retirer du planning : supprimer la voie À ouvrir de V (sans corbeille)
+      // Si elle avait une voie Actuelle correspondante, rien ne change pour celle-ci
+      V=V.filter(x=>x.id!==v.id);
+      await saveV();all();rPlan();
+      toast('C'+v.c+' '+v.col+' retiré du planning');
+    });
     if(v.cot){const footer=card.querySelector('.plan-footer'),btn=document.createElement('button');btn.className='btn btnp';btn.style.cssText='font-size:11px;padding:4px 10px';btn.textContent='Appliquer ✓';btn.addEventListener('click',()=>showApplyPopup(v.id));footer.appendChild(btn);}
     cont.appendChild(card);
   });
