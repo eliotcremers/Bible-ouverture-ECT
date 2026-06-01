@@ -811,7 +811,7 @@ R9-GAMMES: Sur les 12 voies total, viser: >=2 en <=5b, >=2 en 5c-6b, >=3 en 6c-7
 R10-VIEILLES_SURPLUS: Preferer demonter les vieilles de VIEILLES_EN_SURPLUS pour reduire les surplus.`;
 
 const parsePlan=t=>{
-  // Essai 1: bloc ```json ou ```
+  // Essai 1: bloc backtick-json ou backtick
   const m0=t.match(/```(?:json)?\s*([\s\S]*?)```/);
   if(m0){try{const p=JSON.parse(m0[1].trim());if(Array.isArray(p)&&p.length)return p;}catch{}}
   // Essai 2: tableau JSON direct
@@ -841,15 +841,7 @@ function buildVoieCtx(c,col,cotProp,actuelle){
   if(saturees.length)parts.push('SATUREES_C-2_C+2:'+saturees.join(','));
   return parts.join(' | ');
 }
-  const cotSurCorde=V.filter(x=>x.c===c&&x.s==='Actuelle'&&x.col!==col).map(x=>x.cot);
-  const dens={};V.filter(x=>Math.abs(x.c-c)<=2&&x.s==='Actuelle').forEach(x=>{dens[x.cot]=(dens[x.cot]||0)+1;});
-  const saturees=Object.entries(dens).filter(([,n])=>n>=2).map(([cot,n])=>cot+'(x'+n+')');
-  const parts=['C'+c+' '+col+(cotProp?' COT_PROPOSEE:'+cotProp:' COT_A_DEFINIR')+(actuelle?' REMPLACE:'+actuelle.cot+'_age:'+actuelle.age+'j':' OUVERTURE_PURE')];
-  if(voisines.length)parts.push('COULEURS_VOISINES:'+voisines.join(','));
-  if(cotSurCorde.length)parts.push('COTATIONS_SUR_CORDE:'+cotSurCorde.join(','));
-  if(saturees.length)parts.push('SATUREES_ZONE:'+saturees.join(','));
-  return parts.join(' | ');
-}
+
 
 async function genPlanFull(){
   const btn=document.getElementById('btn-gen');btn.disabled=true;btn.textContent='Génération...';
