@@ -1050,7 +1050,26 @@ function rSalle(){
 function setSV(v){svMode=v;const on='font-size:11px;padding:3px 10px;border:none;border-radius:18px;cursor:pointer;background:var(--t1);color:white;font-family:var(--sans);font-weight:500',off='font-size:11px;padding:3px 10px;border:none;border-radius:18px;cursor:pointer;background:none;color:var(--t2);font-family:var(--sans)';document.getElementById('sv-act').style.cssText=v==='act'?on:off;document.getElementById('sv-apr').style.cssText=v==='apr'?on:off;rStats();}
 
 function rStats(){
-  const ct=ac();const mx=9;
+  // Mode "Après ouvertures" : simuler l'état après application du planning
+  // = Actuelle + À ouvrir (avec cotation) - À démonter (remplacées)
+  let ct;
+  if(svMode==='apr'){
+    ct={};
+    // Partir des voies Actuelle
+    V.filter(v=>v.s==='Actuelle').forEach(v=>{ct[v.cot]=(ct[v.cot]||0)+1;});
+    // Retirer les voies À démonter (elles seront remplacées)
+    V.filter(v=>v.s==='A démonter').forEach(v=>{if(ct[v.cot]>0)ct[v.cot]--;});
+    // Retirer les voies Actuelle qui ont une À ouvrir correspondante (elles seront remplacées)
+    V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{
+      const actuelle=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='Actuelle');
+      if(actuelle&&ct[actuelle.cot]>0)ct[actuelle.cot]--;
+    });
+    // Ajouter les voies À ouvrir avec cotation définie
+    V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ct[v.cot]=(ct[v.cot]||0)+1;});
+  } else {
+    ct=ac();
+  }
+  const mx=9;
   const GAM=[{l:'Débutant',r:['3','4','5a','5b','5c','5c+'],col:'#22c55e'},{l:'Inter.',r:['6a','6a+','6b','6b+'],col:'#3b82f6'},{l:'Avancé',r:['6c','6c+','7a','7a+'],col:'#f97316'},{l:'Expert',r:['7b','7b+','7c','7c+'],col:'#ef4444'},{l:'Élite',r:['8a','8a+','8b','8b+','8c'],col:'#7c3aed'}];
   document.getElementById('cch').innerHTML=COT.map(cot=>{if(!IDEAL_G[cot]&&!ct[cot])return'';const id=IDEAL_G[cot]||0,ac2=ct[cot]||0,df=ac2-id;const cl=df>0?'#f97316':df<0?'#ef4444':'#22c55e',ds=df>0?'+'+df:df<0?''+df:'=';return'<div class="cr"><span class="clbl">'+cot+'</span><div class="ctr"><div class="ci" style="width:'+id/mx*100+'%"></div><div class="ca" style="width:'+ac2/mx*100+'%;background:'+cl+'"></div></div><span class="cn2">'+ac2+'/'+id+'</span><span class="cdiff" style="color:'+cl+'">'+ds+'</span></div>';}).join('');
   const tot=Object.values(ct).reduce((a,b)=>a+b,0)||1;
