@@ -767,7 +767,7 @@ function rPlan(){
       toast(v.fige?'C'+v.c+' '+v.col+' figé 🔒':'C'+v.c+' '+v.col+' défigé 🔓');
     });
     card.querySelector('.regen-btn').addEventListener('click',()=>{
-      if(v.fige){toast('Ligne figée 🔒 — déverrouille d'abord');return;}
+      if(v.fige){toast('Ligne figée 🔒 — déverrouille dabord');return;}
       regenLigne(v.id);
     });
     card.querySelector('.plan-action-btn.del').addEventListener('click',async()=>{
