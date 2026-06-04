@@ -801,32 +801,69 @@ function showApplyPopup(voieId){
   modal.addEventListener('click',e=>{if(e.target===modal)modal.remove();});
 }
 
-const planSys=()=>`Tu es un assistant de planification pour une salle d escalade ECT GS LLN.
-Reponds UNIQUEMENT avec un tableau JSON valide, sans aucun texte avant ou apres.
-Format exact (commence par [ finit par ], pas de markdown):
-[{"corde":12,"couleur":"Pink","cotNew":"3","raison":"manque 3, C6-8 seul endroit possible"},{"corde":22,"couleur":"White","cotNew":"7a+","raison":"remplace 6c+ 151j"}]
+const planSys=()=>{
+  const NL=String.fromCharCode(10);
 
-REGLES ABSOLUES (les violer = reponse incorrecte):
+  // Tableau cotations en temps réel
+  const ct=ac();
+  const ctPlan={...ct};
+  V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctPlan[v.cot]=(ctPlan[v.cot]||0)+1;});
 
-R1-MANQUES: Les cotations de MANQUES_CRITIQUES_PRIORITE_1 DOIVENT etre choisies pour au moins autant de voies que le manque l indique. Ex: si 3:-2, deux voies DOIVENT recevoir la cotation 3.
+  const tableauCot=COT.map(c=>{
+    const a=ct[c]||0,p=V.filter(v=>v.s==='A ouvrir'&&v.cot===c).length,id=IDEAL_G[c]||0,apr=a+p;
+    if(a===0&&p===0&&id===0)return null;
+    const st=apr>id?'SURPLUS+'+(apr-id):apr<id?'MANQUE-'+(id-apr):'OK';
+    return c+': sur_mur='+a+(p?' planifie='+p:'')+'  ideal='+id+'  '+st;
+  }).filter(Boolean).join(NL);
 
-R2-SURPLUS: Les cotations de SURPLUS_INTERDITS ne peuvent JAMAIS etre proposees. Ignorer toute COT_PROPOSEE qui est en surplus.
+  // Règles par corde depuis REGLES
+  const reglesStr=Object.entries(REGLES).sort((a,b)=>Number(a[0])-Number(b[0])).map(([c,r])=>
+    'C'+c+': '+r.min+' a '+r.max+(r.minObl?' [DOIT avoir un 3 ou 4]':'')+' — '+r.note
+  ).join(NL);
 
-R3-UNE_VOIE_PAR_CORDE: Maximum une seule voie par numero de corde dans tout le planning. Si deux lignes ont la meme corde, c est une erreur.
+  return `Tu es chef ouvreur de la salle ECT Grande Salle LLN. Tu planifies les rotations de voies.
 
-R4-VIEILLES: Prioriser les voies DEPASSE (>100%) pour demonter. Si besoin pour atteindre 12 voies, utiliser aussi les voies entre 80-100% (ANCIENNETE visible). Ne pas demonter les voies sous 80%. Les vieilles doivent etre sur des cordes DIFFERENTES de CORDES_DEJA_A_OUVRIR.
+Reponds UNIQUEMENT avec un tableau JSON valide, sans texte avant ou apres:
+[{"corde":12,"couleur":"Pink","cotNew":"3","raison":"..."},{"corde":9,"couleur":"Blue","cotNew":"7c","raison":"..."}]
 
-R5-COTATIONS_PLANIFIEES: Les cotations de COTATIONS_DEJA_PLANIFIEES sont deja dans la salle. Ne pas proposer la meme cotation si le manque est deja comble.
+=== ETAT ACTUEL DE LA SALLE ===
+${tableauCot}
 
-R6-SECTEURS: C12-13=diedre max 7a. C6-8=dalle max 7b, seuls endroits pour 3 et 4. C18=diedre max 7a. C22-26=devers fort min 6b+. C21-31=tete devers min 6a.
+=== REGLES PAR CORDE (limites physiques de chaque corde) ===
+${reglesStr}
 
-R7-ECART: Ecart minimum 2 grades entre REMPLACE et cotNew.
+=== TA MISSION ===
+Tu dois proposer UNE cotation pour chaque voie listee. Ton objectif est que la salle soit equilibree et que tous les niveaux de grimpeurs trouvent des voies adaptees dans chaque zone.
 
-R8-COULEURS_ET_COTATIONS: Ne pas utiliser une couleur de COULEURS_C-1_C+1_INTERDITES. Ne pas proposer une cotation de SATUREES_C-2_C+2_EVITER (deja 2+ voies dans zone). Ne pas proposer une cotation de ADJACENTS_SATUREES_EVITER_AUSSI (grade adjacent a une cotation saturee, risque de sur-representation d une gamme). Ne pas proposer une cotation de COTATIONS_PLANIFIEES_VOISINES_INTERDITES.
+Raisonne en deux temps:
+1. ETAT GLOBAL: Quelles cotations manquent? Lesquelles sont en surplus? Quelles zones de la salle sont sous-representees ou sur-representees?
+2. AFFECTATION: Pour chaque voie a coter, quelle cotation sert le mieux l equilibre global ET l equilibre de la zone locale?
 
-R9-GAMMES: Sur les 12 voies total, viser: >=2 en <=5b, >=2 en 5c-6b, >=3 en 6c-7b, >=2 en >=7c.
+=== PRINCIPES ===
 
-R10-VIEILLES_SURPLUS: Preferer demonter les vieilles de VIEILLES_EN_SURPLUS pour reduire les surplus.`;
+EQUILIBRE GLOBAL: Vise a te rapprocher de l ideal pour chaque cotation. Les manques sont prioritaires, les surplus sont a eviter sauf exception.
+
+EQUILIBRE SECTORIEL: Chaque zone de la salle doit couvrir une gamme complete adaptee a son profil. Si une zone entiere manque d une cotation accessible pour son niveau (ex: grand devers sans aucun 7a), il faut y en mettre un meme si ca cree un leger surplus global. L experience du grimpeur dans la zone prime sur le chiffre global.
+
+CONTRAINTES PHYSIQUES: Respecte absolument les limites min/max par corde (REGLES PAR CORDE). Ces limites refletent la realite physique de la corde — une dalle ne peut pas accueillir un 8c, un devers fort n a pas de sens en dessous de 6a.
+
+RENOUVELLEMENT: Ecart minimum 2 grades entre l ancienne cotation (REMPLACE) et la nouvelle. Une voie qui se remplace doit apporter quelque chose de different aux grimpeurs.
+
+COHERENCE LOCALE: Evite les concentrations — pas 3 fois la meme cotation dans un rayon de 5 cordes, pas la meme couleur sur des cordes adjacentes, pas la meme cotation deux fois sur la meme corde.
+
+GESTION DES SURPLUS: Si une cotation est tres en surplus (+3 ou plus), cherche activement des voies de cette cotation a inclure dans le planning pour reduire le surplus via remplacement.
+
+ELITE: Maximum 2 voies en 8b ou plus dans la salle en meme temps.
+
+PRIORITES: En cas de conflit entre plusieurs principes, priorise dans cet ordre:
+1. Respecter les limites physiques par corde (non negociable)
+2. Combler les manques critiques (manque de 2 ou plus)
+3. Equilibre sectoriel (porte d entree dans chaque zone)
+4. Eviter les surplus
+5. Coherence locale
+
+Compose avec ce que tu as. Si la salle est a moitie vide, proposes des voies qui recreent un equilibre progressif. Si elle est pleine d un seul niveau, proposes des ouvertures qui diversifient. Il n y a pas de situation impossible, juste des priorites differentes.`;
+};
 
 const parsePlan=t=>{
   // Essai 1: bloc backtick-json ou backtick
@@ -884,6 +921,20 @@ function buildVoieCtx(c,col,cotProp,actuelle){
   if(saturees.length)parts.push('SATUREES_C-2_C+2_EVITER:'+saturees.join(','));
   if(adjUniq.length)parts.push('ADJACENTS_SATUREES_EVITER_AUSSI:'+adjUniq.join(','));
   if(cotVoisinesPlanifiees.length)parts.push('COTATIONS_PLANIFIEES_VOISINES_INTERDITES:'+cotVoisinesPlanifiees.join(','));
+
+  // Manques dans le secteur élargi C-5/C+5 (pas global)
+  // Permet à l'IA de savoir qu'un 7a est absent de toute la zone dévers
+  const secteurRange=5;
+  const cotsZoneSecteur={};
+  V.filter(x=>Math.abs(x.c-c)<=secteurRange&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot))).forEach(x=>{
+    cotsZoneSecteur[x.cot]=(cotsZoneSecteur[x.cot]||0)+1;
+  });
+  const absentsZone=COT.filter(cot=>{
+    if(!cotValidePourCorde(c,cot))return false; // pas autorisé sur ce secteur
+    return !cotsZoneSecteur[cot]; // absent de la zone
+  });
+  if(absentsZone.length)parts.push('ABSENTS_DE_LA_ZONE_C'+(c-secteurRange)+'-C'+(c+secteurRange)+'_A_CONSIDERER:'+absentsZone.join(','));
+
   return parts.join(' | ');
 }
 
@@ -1062,8 +1113,17 @@ async function genPlanFull(){
         violations.push({p,raison:'DOUBLON_CORDE_'+p.corde});return false;
       }
       // R2: surplus interdit (actuel ou après planning)
+      // Exception sectorielle: cotation absente d'une zone C-5/C+5 → tolérer surplus léger (+1 max)
       if(tousLesSurplus.includes(p.cotNew)){
-        violations.push({p,raison:'SURPLUS_'+p.cotNew});return false;
+        const surplusGlobal=(ct[p.cotNew]||0)-(IDEAL_G[p.cotNew]||0);
+        const nbDansZone=V.filter(x=>Math.abs(x.c-p.corde)<=5&&x.s==='Actuelle'&&x.cot===p.cotNew).length;
+        const absentZone=nbDansZone===0;
+        if(absentZone&&surplusGlobal<=1){
+          console.log('Exception sectorielle acceptée:',p.cotNew,'absent zone C'+(p.corde-5)+'-C'+(p.corde+5)+', surplus global='+surplusGlobal);
+          // Toléré pour équilibre sectoriel
+        } else {
+          violations.push({p,raison:'SURPLUS_'+p.cotNew+'_global+'+Math.max(0,surplusGlobal)});return false;
+        }
       }
       // R3: règle secteur (min/max par corde)
       if(!cotValidePourCorde(p.corde,p.cotNew)){
