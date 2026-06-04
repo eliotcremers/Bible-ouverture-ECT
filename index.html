@@ -965,11 +965,14 @@ async function genPlanFull(){
   if(manquesNormaux.length)lignes.push('MANQUES_NORMAUX: '+manquesNormaux.join(', '));
   // Surplus interdits = surplus actuels + surplus qui apparaîtront après le planning
   const tousLesSurplus=[...new Set([...surplusCots,...surplusApresCots])];
-  const tousLesSurplusStr=tousLesSurplus.map(c=>{
+  // Cotations interdites : celles déjà en surplus + celles qui le seront après planning
+  const interditsLignes=tousLesSurplus.map(c=>{
+    const actuel=(ct[c]||0)-(IDEAL_G[c]||0);
     const apres=(ctPlan[c]||0)-(IDEAL_G[c]||0);
-    return c+':+'+(( ct[c]||0)-(IDEAL_G[c]||0))+'(apres_planning:+'+Math.max(0,apres)+')';
-  }).join(', ');
-  lignes.push('SURPLUS_INTERDITS_NE_JAMAIS_PROPOSER (inclut surplus après application du planning): '+(tousLesSurplusStr||'aucun'));
+    return c+(actuel>0?' surplus_actuel:+'+actuel:' surplus_actuel:0')+' surplus_apres_planning:+'+apres+' → NE PAS PROPOSER';
+  }).join(NL+'  ');
+  lignes.push('COTATIONS_INTERDITES (ne jamais proposer, ni actuellement en surplus, ni le seront apres planning):');
+  lignes.push('  '+interditsLignes);
   if(vieillesEnSurplus.length)lignes.push('VIEILLES_EN_SURPLUS: '+vieillesEnSurplus.join(', '));
   lignes.push('CORDES_DEJA_A_OUVRIR: '+cordesDejaOuv.join(', '));
   lignes.push('ELITE_>=8b: '+eliteN+(eliteN>=2?' → NE PAS proposer >=8b':''));
