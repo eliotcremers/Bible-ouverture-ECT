@@ -888,6 +888,53 @@ function buildVoieCtx(c,col,cotProp,actuelle){
 }
 
 
+
+// ── REGÉNÉRATION AUTOMATIQUE D'UNE LIGNE INVALIDE ────────────────────────────
+async function regenLigneAuto(p, raison, ct, interdits){
+  const voie=V.find(v=>v.c===p.corde&&v.col===p.couleur&&v.s==='A ouvrir');
+  if(!voie||voie.fige)return; // ne pas toucher aux figées
+
+  const actuelle=V.find(a=>a.c===p.corde&&a.col===p.couleur&&(a.s==='Actuelle'||a.s==='A démonter'));
+  const NL=String.fromCharCode(10);
+
+  // Construire un prompt ciblé expliquant pourquoi la cotation a été rejetée
+  const manquesRestants=COT.filter(c=>{
+    const ctAvec={...ct};
+    V.filter(v=>v.s==='A ouvrir'&&v.cot&&!interdits.includes(v.cot)).forEach(v=>ctAvec[v.cot]=(ctAvec[v.cot]||0)+1);
+    return (ctAvec[c]||0)<(IDEAL_G[c]||0);
+  }).map(c=>c+':-'+((IDEAL_G[c]||0)-(ct[c]||0))).join(', ');
+
+  const ctx=buildVoieCtx(p.corde,p.couleur,'',actuelle);
+
+  const prompt=[
+    'Voie rejetée: C'+p.corde+' '+p.couleur+' — cotation "'+p.cotNew+'" INVALIDE.',
+    'Raison: '+raison.replace(/_/g,' '),
+    'Propose une AUTRE cotation valide pour cette voie.',
+    ctx,
+    'INTERDITES: '+interdits.join(', '),
+    'MANQUES_RESTANTS: '+(manquesRestants||'aucun'),
+    'REGLE_SECTEUR: min='+( REGLES[p.corde]?.min||'?')+' max='+(REGLES[p.corde]?.max||'?'),
+    'Réponds UNIQUEMENT: {"cotNew":"5b","raison":"explication courte"}'
+  ].join(NL);
+
+  try{
+    const reply=await callAnthropicAPI(
+      'Tu es un correcteur de planning escalade. JSON uniquement {"cotNew":"...","raison":"..."}',
+      [{role:'user',content:prompt}],
+      150
+    );
+    const m=reply.match(/"cotNew"\s*:\s*"([^"]+)"/);
+    if(m&&m[1]&&cotValidePourCorde(p.corde,m[1])&&!interdits.includes(m[1])){
+      voie.cot=m[1];
+      console.log('Auto-corrigé C'+p.corde+' '+p.couleur+': '+p.cotNew+' → '+m[1]);
+    } else {
+      console.warn('Auto-correction échouée pour C'+p.corde, reply.slice(0,100));
+    }
+  }catch(e){
+    console.error('regenLigneAuto error:',e.message);
+  }
+}
+
 async function genPlanFull(){
   const btn=document.getElementById('btn-gen');btn.disabled=true;btn.textContent='Génération...';
   showLoad('Analyse...');
@@ -1003,23 +1050,67 @@ async function genPlanFull(){
       return;
     }
     // Validation: une seule voie par corde, pas de surplus
+    // ── VALIDATION JS STRICTE ─────────────────────────────────────────
     const cordesVues=new Set();
-    const surplusCotsActuels=tousLesSurplus||COT.filter(c=>(ct[c]||0)>(IDEAL_G[c]||0));
+    const violations=[];
+
     const planFiltre=plan.filter(p=>{
       if(!p.corde||!p.couleur||!p.cotNew)return false;
-      if(cordesVues.has(p.corde)){console.warn('Doublon corde ignoré:',p.corde,p.couleur);return false;}
-      if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Cotation invalide pour corde:',p.corde,p.cotNew);return false;}
-      // Bloquer les surplus actuels ET les surplus qui apparaîtront après le planning
-      if(tousLesSurplus.includes(p.cotNew)){console.warn('Surplus ignoré (actuel ou après planning):',p.cotNew);return false;}
+
+      // R1: max 1 voie par corde
+      if(cordesVues.has(p.corde)){
+        violations.push({p,raison:'DOUBLON_CORDE_'+p.corde});return false;
+      }
+      // R2: surplus interdit (actuel ou après planning)
+      if(tousLesSurplus.includes(p.cotNew)){
+        violations.push({p,raison:'SURPLUS_'+p.cotNew});return false;
+      }
+      // R3: règle secteur (min/max par corde)
+      if(!cotValidePourCorde(p.corde,p.cotNew)){
+        violations.push({p,raison:'HORS_SECTEUR_C'+p.corde+'_'+p.cotNew});return false;
+      }
+      // R4: densité zone C-2/C+2 (max 2 voies identiques)
+      const densZone=V.filter(x=>Math.abs(x.c-p.corde)<=2&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot===p.cotNew))&&x.cot===p.cotNew).length;
+      if(densZone>=2){
+        violations.push({p,raison:'DENSITE_'+p.cotNew+'_x'+densZone});return false;
+      }
+      // R5: grade adjacent à une cotation x3+ dans la zone
+      const iCot=COT.indexOf(p.cotNew);
+      const adjSature=[iCot-1,iCot+1].some(i=>{
+        if(i<0||i>=COT.length)return false;
+        const c2=COT[i];
+        return V.filter(x=>Math.abs(x.c-p.corde)<=2&&x.cot===c2&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot===c2))).length>=3;
+      });
+      if(adjSature){
+        violations.push({p,raison:'ADJACENT_SATURE_'+p.cotNew});return false;
+      }
+
       cordesVues.add(p.corde);
       return true;
     });
+    if(violations.length)console.warn('Violations:',violations.map(v=>v.raison+'(C'+v.p.corde+'/'+v.p.cotNew+')'));
+    // Appliquer les voies valides
     planFiltre.forEach(p=>{
       const ex=V.find(x=>x.c===p.corde&&x.col===p.couleur&&x.s==='A ouvrir');
-      if(ex){if(!ex.fige)ex.cot=p.cotNew;} // ne pas écraser les figées
+      if(ex){if(!ex.fige)ex.cot=p.cotNew;}
       else{V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});}
     });
-    await saveV();all();rPlan();hideLoad();toast('Planning généré — '+planFiltre.length+' voies ✓');
+
+    // Regénérer automatiquement les lignes invalides (si violations)
+    if(violations.length>0){
+      await saveV();
+      showLoad('Correction de '+violations.length+' ligne(s) invalide(s)...');
+      for(const v of violations){
+        await regenLigneAuto(v.p, v.raison, ct, tousLesSurplus);
+      }
+    }
+
+    await saveV();all();rPlan();hideLoad();
+    const nbTotal=planFiltre.length+violations.length;
+    const msg=violations.length>0
+      ?'Planning généré — '+planFiltre.length+'/'+nbTotal+' voies ✓ ('+violations.length+' corrigées auto)'
+      :'Planning généré — '+planFiltre.length+' voies ✓';
+    toast(msg);
   }catch(e){hideLoad();toast('Erreur: '+e.message);console.error(e);}
   btn.disabled=false;btn.textContent='Générer planning';
 }
