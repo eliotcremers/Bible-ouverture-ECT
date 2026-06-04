@@ -822,7 +822,7 @@ R6-SECTEURS: C12-13=diedre max 7a. C6-8=dalle max 7b, seuls endroits pour 3 et 4
 
 R7-ECART: Ecart minimum 2 grades entre REMPLACE et cotNew.
 
-R8-COULEURS_ET_COTATIONS: Ne pas utiliser une couleur de COULEURS_C-1_C+1_INTERDITES. Ne pas proposer une cotation listee dans COTATIONS_PLANIFIEES_VOISINES_INTERDITES (deja sur une corde adjacente). Ne pas proposer une cotation de SATUREES_C-2_C+2_EVITER si elle est deja a 2+ voies dans la zone.
+R8-COULEURS_ET_COTATIONS: Ne pas utiliser une couleur de COULEURS_C-1_C+1_INTERDITES. Ne pas proposer une cotation de SATUREES_C-2_C+2_EVITER (deja 2+ voies dans zone). Ne pas proposer une cotation de ADJACENTS_SATUREES_EVITER_AUSSI (grade adjacent a une cotation saturee, risque de sur-representation d une gamme). Ne pas proposer une cotation de COTATIONS_PLANIFIEES_VOISINES_INTERDITES.
 
 R9-GAMMES: Sur les 12 voies total, viser: >=2 en <=5b, >=2 en 5c-6b, >=3 en 6c-7b, >=2 en >=7c.
 
@@ -854,10 +854,21 @@ function buildVoieCtx(c,col,cotProp,actuelle){
   // Densité : cotations saturées dans C-2..C+2
   // INCLURE les voies À ouvrir déjà cotées (figées ou non) pour éviter les doublons adjacents
   const dens={};
-  V.filter(x=>Math.abs(x.c-c)<=2&&(x.s==='Actuelle'||( x.s==='A ouvrir'&&x.cot))).forEach(x=>{
+  V.filter(x=>Math.abs(x.c-c)<=2&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot))).forEach(x=>{
     dens[x.cot]=(dens[x.cot]||0)+1;
   });
   const saturees=Object.entries(dens).filter(([,n])=>n>=2).map(([cot,n])=>cot+'(x'+n+' dans C'+(c-2)+'-C'+(c+2)+')');
+  // Cotations adjacentes (±1 grade) à éviter si la zone est déjà chargée en cette gamme
+  const cotAdjacentesASaturees=[];
+  Object.entries(dens).forEach(([cot,n])=>{
+    if(n>=2){
+      const idx=COT.indexOf(cot);
+      if(idx>0)cotAdjacentesASaturees.push(COT[idx-1]+'(adjacent_a_'+cot+'_x'+n+')');
+      if(idx<COT.length-1)cotAdjacentesASaturees.push(COT[idx+1]+'(adjacent_a_'+cot+'_x'+n+')');
+    }
+  });
+  // Dédupliquer
+  const adjUniq=[...new Set(cotAdjacentesASaturees)].filter(a=>!saturees.some(s=>s.startsWith(a.split('(')[0])));
 
   // Cotations déjà planifiées sur les cordes voisines (C-1, C+1) — INTERDIT de répéter
   const cotVoisinesPlanifiees=[];
@@ -871,6 +882,7 @@ function buildVoieCtx(c,col,cotProp,actuelle){
   if(voisinesCols.size)parts.push('COULEURS_C-1_C+1_INTERDITES:'+[...voisinesCols].join(','));
   if(cotSurCorde.length)parts.push('COTATIONS_SUR_CORDE:'+cotSurCorde.join(','));
   if(saturees.length)parts.push('SATUREES_C-2_C+2_EVITER:'+saturees.join(','));
+  if(adjUniq.length)parts.push('ADJACENTS_SATUREES_EVITER_AUSSI:'+adjUniq.join(','));
   if(cotVoisinesPlanifiees.length)parts.push('COTATIONS_PLANIFIEES_VOISINES_INTERDITES:'+cotVoisinesPlanifiees.join(','));
   return parts.join(' | ');
 }
