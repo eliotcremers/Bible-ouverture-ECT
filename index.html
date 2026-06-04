@@ -898,6 +898,10 @@ async function genPlanFull(){
   const manquesNormaux=COT.filter(c=>(ctPlan[c]||0)<(IDEAL_G[c]||0)&&((IDEAL_G[c]||0)-(ctPlan[c]||0))===1).map(c=>c+':-1');
   const surplusCots=COT.filter(c=>(ct[c]||0)>(IDEAL_G[c]||0));
   const surplusStr=surplusCots.map(c=>c+':+'+((ct[c]||0)-(IDEAL_G[c]||0))).join(', ');
+  // Surplus APRÈS application du planning complet (actuel + figées + non-figées déjà cotées)
+  // Ces cotations ne doivent PAS être proposées par l'IA pour les vieilles
+  const surplusApresCots=COT.filter(c=>(ctPlan[c]||0)>(IDEAL_G[c]||0));
+  const surplusApresStr=surplusApresCots.map(c=>c+':+'+ ((ctPlan[c]||0)-(IDEAL_G[c]||0))).join(', ');
   const vieillesEnSurplus=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&surplusCots.includes(v.cot)).sort((a,b)=>b.age-a.age).slice(0,6).map(v=>'C'+v.c+' '+v.col+' '+v.cot+'('+Math.round(gr(v)*100)+'% '+v.age+'j)');
   const cordesDejaOuv=[...new Set(aOuvrir.map(v=>v.c))].sort((a,b)=>a-b);
   const cotPlanifiees=aOuvrir.filter(v=>v.cot).map(v=>'C'+v.c+'/'+v.col+'='+v.cot).join(', ');
@@ -959,7 +963,13 @@ async function genPlanFull(){
     lignes.push('MANQUES_CRITIQUES_PRIORITE_1: '+manquesCritiques.join(', '));
   }
   if(manquesNormaux.length)lignes.push('MANQUES_NORMAUX: '+manquesNormaux.join(', '));
-  lignes.push('SURPLUS_INTERDITS_NE_JAMAIS_PROPOSER: '+(surplusStr||'aucun'));
+  // Surplus interdits = surplus actuels + surplus qui apparaîtront après le planning
+  const tousLesSurplus=[...new Set([...surplusCots,...surplusApresCots])];
+  const tousLesSurplusStr=tousLesSurplus.map(c=>{
+    const apres=(ctPlan[c]||0)-(IDEAL_G[c]||0);
+    return c+':+'+(( ct[c]||0)-(IDEAL_G[c]||0))+'(apres_planning:+'+Math.max(0,apres)+')';
+  }).join(', ');
+  lignes.push('SURPLUS_INTERDITS_NE_JAMAIS_PROPOSER (inclut surplus après application du planning): '+(tousLesSurplusStr||'aucun'));
   if(vieillesEnSurplus.length)lignes.push('VIEILLES_EN_SURPLUS: '+vieillesEnSurplus.join(', '));
   lignes.push('CORDES_DEJA_A_OUVRIR: '+cordesDejaOuv.join(', '));
   lignes.push('ELITE_>=8b: '+eliteN+(eliteN>=2?' → NE PAS proposer >=8b':''));
@@ -979,12 +989,13 @@ async function genPlanFull(){
     }
     // Validation: une seule voie par corde, pas de surplus
     const cordesVues=new Set();
-    const surplusCotsActuels=COT.filter(c=>(ct[c]||0)>(IDEAL_G[c]||0));
+    const surplusCotsActuels=tousLesSurplus||COT.filter(c=>(ct[c]||0)>(IDEAL_G[c]||0));
     const planFiltre=plan.filter(p=>{
       if(!p.corde||!p.couleur||!p.cotNew)return false;
       if(cordesVues.has(p.corde)){console.warn('Doublon corde ignoré:',p.corde,p.couleur);return false;}
       if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Cotation invalide pour corde:',p.corde,p.cotNew);return false;}
-      if(surplusCotsActuels.includes(p.cotNew)){console.warn('Surplus ignoré:',p.cotNew);return false;}
+      // Bloquer les surplus actuels ET les surplus qui apparaîtront après le planning
+      if(tousLesSurplus.includes(p.cotNew)){console.warn('Surplus ignoré (actuel ou après planning):',p.cotNew);return false;}
       cordesVues.add(p.corde);
       return true;
     });
