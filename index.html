@@ -1254,15 +1254,33 @@ async function genPlanFull(){
       showLoad('Complétion de '+slotsRestants+' slot(s) manquant(s)...');
       // Prendre les vieilles non encore planifiées, sur des cordes libres
       const cordesPlanifiees=new Set(V.filter(v=>v.s==='A ouvrir').map(v=>v.c));
-      const candidats=vieilles.filter(v=>!cordesPlanifiees.has(v.c)).slice(0,slotsRestants+3);
+      // Prioriser les vieilles EN SURPLUS (leur remplacement aide à réduire le surplus)
+      const surplusCotsList=COT.filter(c=>{
+        const ctV={};V.filter(v=>v.s==='Actuelle').forEach(v=>{ctV[v.cot]=(ctV[v.cot]||0)+1;});
+        V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctV[v.cot]=(ctV[v.cot]||0)+1;});
+        return (ctV[c]||0)>(IDEAL_G[c]||0);
+      });
+      const vieillesLibres=vieilles.filter(v=>!cordesPlanifiees.has(v.c));
+      const vieillesEnSurplusD=vieillesLibres.filter(v=>surplusCotsList.includes(v.cot));
+      const vieillesAutres=vieillesLibres.filter(v=>!surplusCotsList.includes(v.cot));
+      const candidats=[...vieillesEnSurplusD,...vieillesAutres].slice(0,Math.max(slotsRestants*4,12));
       if(candidats.length>0){
         const NL2=String.fromCharCode(10);
         const ctNow=ac();const ctNowPlan={...ctNow};
         V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctNowPlan[v.cot]=(ctNowPlan[v.cot]||0)+1;});
         const manquesNow=COT.filter(c=>(ctNowPlan[c]||0)<(IDEAL_G[c]||0)).map(c=>c+':-'+((IDEAL_G[c]||0)-(ctNowPlan[c]||0))).join(', ');
         const surplusNow=COT.filter(c=>(ctNowPlan[c]||0)>(IDEAL_G[c]||0)).map(c=>c+':+'+((ctNowPlan[c]||0)-(IDEAL_G[c]||0))).join(', ');
-        const promptCompl='Propose une cotation pour chaque voie. MANQUES:'+( manquesNow||'aucun')+' SURPLUS_INTERDITS:'+(surplusNow||'aucun')+NL2
-          +'VOIES:'+NL2+candidats.map(v=>buildVoieCtx(v.c,v.col,'',{cot:v.cot,age:v.age})+' | ANCIENNETE:'+Math.round(gr(v)*100)+'%').join(NL2);
+        const promptCompl='Tu dois proposer UNE cotation pour chaque voie ci-dessous pour completer le planning a 12 voies.'+NL2
+          +'MANQUES: '+(manquesNow||'aucun')+NL2
+          +'SURPLUS_INTERDITS (ne jamais proposer): '+(surplusNow||'aucun')+NL2
+          +'REGLES_SECTEUR: respecter les limites par corde. Ecart min 2 grades.'+NL2
+          +'VOIES_A_COTER:'+NL2
+          +candidats.map(v=>{
+            const enSurplus=surplusCotsList.includes(v.cot);
+            return buildVoieCtx(v.c,v.col,'',{cot:v.cot,age:v.age})
+              +' | ANCIENNETE:'+Math.round(gr(v)*100)+'%'
+              +(enSurplus?' | VIEILLE_EN_SURPLUS_A_REMPLACER_EN_PRIORITE':'');
+          }).join(NL2);
         try{
           const replyCompl=await callAnthropicAPI(planSys(),[{role:'user',content:promptCompl}],1000);
           const planCompl=parsePlan(replyCompl);
@@ -1273,14 +1291,17 @@ async function genPlanFull(){
               if(!p.corde||!p.couleur||!p.cotNew)return;
               if(cordesPlanifiees.has(p.corde)){console.warn('Compl: doublon corde',p.corde);return;}
               // Vérifier surplus APRÈS le planning actuel
-              const ctVerif={};V.filter(v=>v.s==='Actuelle').forEach(v=>{ctVerif[v.cot]=(ctVerif[v.cot]||0)+1;});
+              // Calculer surplus de la NOUVELLE cotation après planning
+              const ctVerif={};
+              V.filter(v=>v.s==='Actuelle').forEach(v=>{ctVerif[v.cot]=(ctVerif[v.cot]||0)+1;});
               V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctVerif[v.cot]=(ctVerif[v.cot]||0)+1;});
-              const surplusApres=(ctVerif[p.cotNew]||0)-(IDEAL_G[p.cotNew]||0);
-              // Exception sectorielle: absent de zone C-5/C+5 et surplus <= 1
-              const nbZone=V.filter(x=>Math.abs(x.c-p.corde)<=5&&x.s==='Actuelle'&&x.cot===p.cotNew).length;
-              if(surplusApres>0&&!(nbZone===0&&surplusApres<=1)){
-                console.warn('Compl: surplus',p.cotNew,'surplusApres='+surplusApres);return;
+              const surplusApresNew=(ctVerif[p.cotNew]||0)-(IDEAL_G[p.cotNew]||0);
+              // Exception sectorielle: cotation absente de zone C-5/C+5 et surplus <= 1
+              const nbZoneNew=V.filter(x=>Math.abs(x.c-p.corde)<=5&&x.s==='Actuelle'&&x.cot===p.cotNew).length;
+              if(surplusApresNew>1||(surplusApresNew===1&&nbZoneNew>0)){
+                console.warn('Compl: nouvelle cotation en surplus',p.cotNew,'surplusApres='+surplusApresNew);return;
               }
+              // Note: la vieille (ancienne cotation) peut être en surplus — c'est justement pourquoi on la démoonte
               if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Compl: hors secteur',p.corde,p.cotNew);return;}
               V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});
               cordesPlanifiees.add(p.corde);
