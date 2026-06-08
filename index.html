@@ -1227,6 +1227,15 @@ async function genPlanFull(){
         violations.push({p,raison:'ADJACENT_SATURE_'+p.cotNew});return false;
       }
 
+      // R6: couleur interdite sur C-1 ou C+1 (même couleur sur corde voisine)
+      const colBase=p.couleur.split(' ')[0];
+      const couleurVoisine=[-1,1].some(d=>{
+        return V.filter(x=>x.c===p.corde+d&&x.s!=='Démontée').some(x=>x.col.includes(colBase));
+      });
+      if(couleurVoisine){
+        violations.push({p,raison:'COULEUR_VOISINE_'+p.couleur+'_C'+p.corde});return false;
+      }
+
       cordesVues.add(p.corde);
       return true;
     });
