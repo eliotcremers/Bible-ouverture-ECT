@@ -1264,16 +1264,27 @@ async function genPlanFull(){
         const promptCompl='Propose une cotation pour chaque voie. MANQUES:'+( manquesNow||'aucun')+' SURPLUS_INTERDITS:'+(surplusNow||'aucun')+NL2
           +'VOIES:'+NL2+candidats.map(v=>buildVoieCtx(v.c,v.col,'',{cot:v.cot,age:v.age})+' | ANCIENNETE:'+Math.round(gr(v)*100)+'%').join(NL2);
         try{
-          const replyCompl=await callAnthropicAPI(planSys(),[{role:'user',content:promptCompl}],800);
+          const replyCompl=await callAnthropicAPI(planSys(),[{role:'user',content:promptCompl}],1000);
           const planCompl=parsePlan(replyCompl);
+          console.log('Complétion IA reply:',replyCompl.slice(0,300));
+          console.log('Complétion plan parsé:',planCompl);
           if(planCompl){
             planCompl.forEach(p=>{
               if(!p.corde||!p.couleur||!p.cotNew)return;
-              if(cordesPlanifiees.has(p.corde))return;
-              if(tousLesSurplus.includes(p.cotNew))return;
-              if(!cotValidePourCorde(p.corde,p.cotNew))return;
+              if(cordesPlanifiees.has(p.corde)){console.warn('Compl: doublon corde',p.corde);return;}
+              // Vérifier surplus APRÈS le planning actuel
+              const ctVerif={};V.filter(v=>v.s==='Actuelle').forEach(v=>{ctVerif[v.cot]=(ctVerif[v.cot]||0)+1;});
+              V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctVerif[v.cot]=(ctVerif[v.cot]||0)+1;});
+              const surplusApres=(ctVerif[p.cotNew]||0)-(IDEAL_G[p.cotNew]||0);
+              // Exception sectorielle: absent de zone C-5/C+5 et surplus <= 1
+              const nbZone=V.filter(x=>Math.abs(x.c-p.corde)<=5&&x.s==='Actuelle'&&x.cot===p.cotNew).length;
+              if(surplusApres>0&&!(nbZone===0&&surplusApres<=1)){
+                console.warn('Compl: surplus',p.cotNew,'surplusApres='+surplusApres);return;
+              }
+              if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Compl: hors secteur',p.corde,p.cotNew);return;}
               V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});
               cordesPlanifiees.add(p.corde);
+              console.log('Compl: ajouté C'+p.corde+' '+p.couleur+' '+p.cotNew);
             });
           }
         }catch(e){console.warn('Complétion auto échouée:',e.message);}
