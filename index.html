@@ -778,10 +778,86 @@ function rPlan(){
       await saveV();all();rPlan();
       toast('C'+v.c+' '+v.col+' retiré du planning');
     });
-    if(v.cot){const footer=card.querySelector('.plan-footer'),btn=document.createElement('button');btn.className='btn btnp';btn.style.cssText='font-size:11px;padding:4px 10px';btn.textContent='Appliquer ✓';btn.addEventListener('click',()=>showApplyPopup(v.id));footer.appendChild(btn);}
+    const footer=card.querySelector('.plan-footer');
+    // Bouton Déplacer — changer la corde
+    const btnMv=document.createElement('button');
+    btnMv.className='btn';btnMv.style.cssText='font-size:11px;padding:4px 10px';
+    btnMv.textContent='↔ Déplacer';
+    btnMv.addEventListener('click',()=>showMovePopup(v.id));
+    footer.appendChild(btnMv);
+    // Bouton Appliquer
+    if(v.cot){
+      const btnA=document.createElement('button');
+      btnA.className='btn btnp';btnA.style.cssText='font-size:11px;padding:4px 10px';
+      btnA.textContent='Appliquer ✓';
+      btnA.addEventListener('click',()=>showApplyPopup(v.id));
+      footer.appendChild(btnA);
+    }
     cont.appendChild(card);
   });
 }
+
+
+// ── POPUP DÉPLACER UNE VOIE VERS UNE AUTRE CORDE ─────────────────────────────
+function showMovePopup(voieId){
+  const v=V.find(x=>x.id===voieId);if(!v)return;
+
+  const modal=document.createElement('div');
+  modal.id='move-modal';
+  modal.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:12px';
+
+  // Générer les options de cordes valides pour la couleur+cotation de cette voie
+  const cordesOpts=[];
+  for(let c=1;c<=33;c++){
+    if(c===v.c)continue; // pas la même corde
+    // Vérifier règle par corde si cotation définie
+    if(v.cot&&!cotValidePourCorde(c,v.cot))continue;
+    // Pas de voie À ouvrir déjà sur cette corde
+    const dejaOuv=V.find(x=>x.c===c&&x.s==='A ouvrir'&&x.id!==v.id);
+    if(dejaOuv)continue;
+    cordesOpts.push('<option value="'+c+'">C'+c+(v.cot?' ('+v.cot+' autorisé)':'')+'</option>');
+  }
+
+  modal.innerHTML='<div style="background:#fff;border-radius:12px;padding:22px;width:360px;max-width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)">'
+    +'<div style="font-size:15px;font-weight:600;margin-bottom:6px">'
+    +'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+getCC(v.col)+';margin-right:6px;vertical-align:middle"></span>'
+    +'Déplacer — '+v.col+' '+(v.cot||'?')+'</div>'
+    +'<div style="font-size:11px;color:#888;margin-bottom:14px">Corde actuelle : <b>C'+v.c+'</b></div>'
+    +'<div style="margin-bottom:14px">'
+    +'<label style="font-size:10px;color:#666;font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:4px">Nouvelle corde</label>'
+    +'<select id="mv-corde" style="width:100%;border:1px solid #ccc;border-radius:5px;padding:6px 8px;font-size:13px;font-family:monospace">'
+    +'<option value="">— Choisir une corde</option>'+cordesOpts.join('')
+    +'</select></div>'
+    +'<div style="font-size:10px;color:#888;margin-bottom:14px">Seules les cordes compatibles avec la cotation et sans voie planifiée sont affichées.</div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end">'
+    +'<button onclick="document.getElementById(\"move-modal\").remove()" style="border:1px solid #ccc;border-radius:6px;padding:7px 14px;background:none;cursor:pointer;font-size:12px">Annuler</button>'
+    +'<button id="mv-confirm" style="background:#111;color:white;border:none;border-radius:6px;padding:7px 18px;cursor:pointer;font-size:12px;font-weight:500">Déplacer ✓</button>'
+    +'</div></div>';
+
+  document.body.appendChild(modal);
+
+  document.getElementById('mv-confirm').addEventListener('click',async()=>{
+    const newCorde=parseInt(document.getElementById('mv-corde').value);
+    if(!newCorde){toast('Choisis une corde');return;}
+
+    const ancienneCorde=v.c;
+    v.c=newCorde;
+
+    // Réinitialiser la cotation si elle n est plus valide sur la nouvelle corde
+    if(v.cot&&!cotValidePourCorde(newCorde,v.cot)){
+      v.cot='';
+      toast('C'+ancienneCorde+' → C'+newCorde+' ✓ — cotation réinitialisée (hors règles)');
+    } else {
+      toast('C'+ancienneCorde+' '+v.col+' déplacé → C'+newCorde+' ✓');
+    }
+
+    await saveV();all();rPlan();
+    modal.remove();
+  });
+
+  modal.addEventListener('click',e=>{if(e.target===modal)modal.remove();});
+}
+
 
 function showApplyPopup(voieId){
   const v=V.find(x=>x.id===voieId);if(!v)return;
@@ -999,9 +1075,15 @@ async function genPlanFull(){
   const aTraiter=aOuvrir.filter(v=>!v.fige);
   // Vieilles : >100% en priorité, puis 80-100% pour compléter
   // Triées par âge décroissant = les plus vieilles d'abord
+  // Sélection progressive des vieilles — prend ce qu'il faut pour avoir assez de candidats
   const vieillesOver=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1).sort((a,b)=>b.age-a.age);
   const vieillesNear=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&gr(v)<1).sort((a,b)=>b.age-a.age);
-  const vieilles=[...vieillesOver,...vieillesNear];
+  const vieillesFallback=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.5&&gr(v)<0.8).sort((a,b)=>b.age-a.age);
+  // Construire la liste par priorité — s'arrêter dès qu'on a assez de candidats
+  let vieilles=[...vieillesOver];
+  const cibles=Math.max(12,12+6); // on veut au moins 12 candidats distincts
+  if(vieilles.length<cibles)vieilles=[...vieilles,...vieillesNear];
+  if(vieilles.length<cibles)vieilles=[...vieilles,...vieillesFallback];
   const ct=ac();
   const ctPlan={...ct};V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctPlan[v.cot]=(ctPlan[v.cot]||0)+1;});
   const manquesCritiques=COT.filter(c=>(ctPlan[c]||0)<(IDEAL_G[c]||0)&&((IDEAL_G[c]||0)-(ctPlan[c]||0))>=2).map(c=>c+':-'+((IDEAL_G[c]||0)-(ctPlan[c]||0)));
@@ -1019,7 +1101,7 @@ async function genPlanFull(){
   const lignes=[];
   if(aOuvrir.length){lignes.push('=== VOIES A OUVRIR (encodees par le chef ouvreur) ===');aOuvrir.forEach(v=>{const actuelle=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));lignes.push(buildVoieCtx(v.c,v.col,v.cot,actuelle));});}
   const nbVieilles=Math.max(0,12-aOuvrir.length); // inclut figées + à traiter
-  if(nbVieilles>0&&vieilles.length){lignes.push('');lignes.push('=== VIEILLES A REMPLACER (choisir '+nbVieilles+' parmi cette liste, de preference sur des cordes differentes de CORDES_DEJA_A_OUVRIR) ===');vieilles.slice(0,Math.min(nbVieilles+6,vieilles.length)).forEach(v=>{const pct=Math.round(gr(v)*100);const actuelle={cot:v.cot,age:v.age};let l=buildVoieCtx(v.c,v.col,'',actuelle);l+=' | ANCIENNETE:'+pct+'%'+(pct>=100?' DEPASSE':'');lignes.push(l);});}
+  if(nbVieilles>0&&vieilles.length){lignes.push('');lignes.push('=== VIEILLES A REMPLACER (choisir '+nbVieilles+' parmi cette liste, de preference sur des cordes differentes de CORDES_DEJA_A_OUVRIR) ===');vieilles.slice(0,Math.min(nbVieilles+10,vieilles.length)).forEach(v=>{const pct=Math.round(gr(v)*100);const actuelle={cot:v.cot,age:v.age};let l=buildVoieCtx(v.c,v.col,'',actuelle);l+=' | ANCIENNETE:'+pct+'%'+(pct>=100?' DEPASSE':'');lignes.push(l);});}
   // Tableau complet cotation vs ideal — avec voies planifiées
   const ctAvec={...ct};
   V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctAvec[v.cot]=(ctAvec[v.cot]||0)+1;});
@@ -1160,8 +1242,41 @@ async function genPlanFull(){
     if(violations.length>0){
       await saveV();
       showLoad('Correction de '+violations.length+' ligne(s) invalide(s)...');
-      for(const v of violations){
-        await regenLigneAuto(v.p, v.raison, ct, tousLesSurplus);
+      for(const viol of violations){
+        await regenLigneAuto(viol.p, viol.raison, ct, tousLesSurplus);
+      }
+    }
+
+    // Compléter les slots restants si l'IA n'a pas proposé 12 voies
+    const slotsRestants=Math.max(0,12-V.filter(v=>v.s==='A ouvrir').length);
+    if(slotsRestants>0){
+      await saveV();
+      showLoad('Complétion de '+slotsRestants+' slot(s) manquant(s)...');
+      // Prendre les vieilles non encore planifiées, sur des cordes libres
+      const cordesPlanifiees=new Set(V.filter(v=>v.s==='A ouvrir').map(v=>v.c));
+      const candidats=vieilles.filter(v=>!cordesPlanifiees.has(v.c)).slice(0,slotsRestants+3);
+      if(candidats.length>0){
+        const NL2=String.fromCharCode(10);
+        const ctNow=ac();const ctNowPlan={...ctNow};
+        V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctNowPlan[v.cot]=(ctNowPlan[v.cot]||0)+1;});
+        const manquesNow=COT.filter(c=>(ctNowPlan[c]||0)<(IDEAL_G[c]||0)).map(c=>c+':-'+((IDEAL_G[c]||0)-(ctNowPlan[c]||0))).join(', ');
+        const surplusNow=COT.filter(c=>(ctNowPlan[c]||0)>(IDEAL_G[c]||0)).map(c=>c+':+'+((ctNowPlan[c]||0)-(IDEAL_G[c]||0))).join(', ');
+        const promptCompl='Propose une cotation pour chaque voie. MANQUES:'+( manquesNow||'aucun')+' SURPLUS_INTERDITS:'+(surplusNow||'aucun')+NL2
+          +'VOIES:'+NL2+candidats.map(v=>buildVoieCtx(v.c,v.col,'',{cot:v.cot,age:v.age})+' | ANCIENNETE:'+Math.round(gr(v)*100)+'%').join(NL2);
+        try{
+          const replyCompl=await callAnthropicAPI(planSys(),[{role:'user',content:promptCompl}],800);
+          const planCompl=parsePlan(replyCompl);
+          if(planCompl){
+            planCompl.forEach(p=>{
+              if(!p.corde||!p.couleur||!p.cotNew)return;
+              if(cordesPlanifiees.has(p.corde))return;
+              if(tousLesSurplus.includes(p.cotNew))return;
+              if(!cotValidePourCorde(p.corde,p.cotNew))return;
+              V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});
+              cordesPlanifiees.add(p.corde);
+            });
+          }
+        }catch(e){console.warn('Complétion auto échouée:',e.message);}
       }
     }
 
