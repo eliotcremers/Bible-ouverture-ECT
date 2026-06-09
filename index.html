@@ -1554,11 +1554,60 @@ function rStats(){
           +'</div>';
       }
 
-      // Voies À ouvrir dans ce secteur
-      if(voiesOuv.length){
-        h+='<div style="font-size:10px;color:var(--ouv);margin-top:4px">↗ À ouvrir: '
-          +voiesOuv.map(v=>'<span style="font-family:var(--mono)">'+(v.cot||'?')+'</span>').join(' ')
-          +'</div>';
+      // Voies À démonter dans ce secteur (ce qu'on perd)
+      const voiesDem=V.filter(v=>sec.c.includes(v.c)&&(v.s==='A démonter'));
+      // Voies À ouvrir avec cotation (ce qu'on gagne)
+      const voiesOuvCot=voiesOuv.filter(v=>v.cot);
+      // Voies À ouvrir sans cotation (en attente)
+      const voiesOuvSansCot=voiesOuv.filter(v=>!v.cot);
+
+      if(voiesDem.length||voiesOuvCot.length||voiesOuvSansCot.length){
+        h+='<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--b1)">';
+
+        // Ce qui part (À démonter)
+        if(voiesDem.length){
+          h+='<div style="font-size:10px;margin-bottom:2px">'
+            +'<span style="color:var(--dem);font-weight:600">↓ Démonter: </span>'
+            +voiesDem.map(v=>'<span style="font-family:var(--mono);background:var(--deml);color:var(--dem);padding:1px 4px;border-radius:3px;margin-right:2px">'+v.col.slice(0,3)+' '+v.cot+'</span>').join('')
+            +'</div>';
+        }
+
+        // Ce qui arrive (À ouvrir avec cotation)
+        if(voiesOuvCot.length){
+          h+='<div style="font-size:10px;margin-bottom:2px">'
+            +'<span style="color:var(--acc);font-weight:600">↑ Ouvrir: </span>'
+            +voiesOuvCot.map(v=>{
+              // Vérifier si c'est une cotation qui comble un manque
+              const estManque=manquesSec.includes(v.cot);
+              const estSurplus=surplusSec.some(s=>s.startsWith(v.cot));
+              const bg=estManque?'var(--accl)':estSurplus?'var(--warnl)':'var(--ouvl)';
+              const col=estManque?'var(--acc)':estSurplus?'var(--warn)':'var(--ouv)';
+              return '<span style="font-family:var(--mono);background:'+bg+';color:'+col+';padding:1px 4px;border-radius:3px;margin-right:2px">'
+                +v.col.slice(0,3)+' '+v.cot+(estManque?' ✓':'')
+                +'</span>';
+            }).join('')
+            +'</div>';
+        }
+
+        // En attente de cotation
+        if(voiesOuvSansCot.length){
+          h+='<div style="font-size:10px;color:var(--t3)">'
+            +'<span>⏳ En attente: </span>'
+            +voiesOuvSansCot.map(v=>'<span style="font-family:var(--mono)">'+v.col.slice(0,3)+'</span>').join(' ')
+            +'</div>';
+        }
+
+        // Impact sur les manques: ce que le planning comble
+        const manquesCombles=manquesSec.filter(cot=>voiesOuvCot.some(v=>v.cot===cot));
+        const manquesRestants=manquesSec.filter(cot=>!voiesOuvCot.some(v=>v.cot===cot));
+        if(manquesCombles.length){
+          h+='<div style="font-size:9px;color:var(--acc);margin-top:2px">✓ Planning comble: '+manquesCombles.join(', ')+'</div>';
+        }
+        if(manquesRestants.length&&voiesOuv.length){
+          h+='<div style="font-size:9px;color:var(--dem);margin-top:1px">Encore absent après: '+manquesRestants.join(', ')+'</div>';
+        }
+
+        h+='</div>';
       }
 
       card.innerHTML=h;
