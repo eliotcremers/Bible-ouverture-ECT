@@ -272,9 +272,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
     <div><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Gammes</div><div class="fc" style="padding:10px 12px" id="gammes"></div></div>
   </div>
   <div style="margin-bottom:12px"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Heatmap par corde</div><div class="fc" style="padding:10px 12px;overflow-x:auto" id="heatmap"></div></div>
+  <div style="margin-bottom:12px">
+    <div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Ouvertures par mois (12 derniers mois)</div>
+    <div class="fc" style="padding:10px 12px" id="ouv-chart"></div>
+  </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
     <div><div style="font-size:10px;font-weight:600;color:var(--dem);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Manques</div><div class="fc" style="padding:10px 12px" id="mql"></div></div>
     <div><div style="font-size:10px;font-weight:600;color:var(--warn);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Surplus</div><div class="fc" style="padding:10px 12px" id="surpl"></div></div>
+  </div>
   </div>
 </div>
 <!-- OUVREURS -->
@@ -1451,7 +1456,14 @@ function rStats(){
     ct=ac();
   }
   const mx=9;
-  const GAM=[{l:'Débutant',r:['3','4','5a','5b','5c','5c+'],col:'#22c55e'},{l:'Inter.',r:['6a','6a+','6b','6b+'],col:'#3b82f6'},{l:'Avancé',r:['6c','6c+','7a','7a+'],col:'#f97316'},{l:'Expert',r:['7b','7b+','7c','7c+'],col:'#ef4444'},{l:'Élite',r:['8a','8a+','8b','8b+','8c'],col:'#7c3aed'}];
+  const GAM=[
+    {l:'Très facile',r:['3','4'],col:'#f97316'},
+    {l:'Facile',r:['5a','5b'],col:'#a855f7'},
+    {l:'Moyen',r:['5c','5c+','6a','6a+','6b'],col:'#3b82f6'},
+    {l:'Difficile',r:['6b+','6c','6c+','7a'],col:'#ef4444'},
+    {l:'Très difficile',r:['7a+','7b','7b+','7c'],col:'#1a1814'},
+    {l:'Extrême',r:['7c+','8a','8a+','8b','8b+','8c','9a'],col:'#166534'},
+  ];
   document.getElementById('cch').innerHTML=COT.map(cot=>{if(!IDEAL_G[cot]&&!ct[cot])return'';const id=IDEAL_G[cot]||0,ac2=ct[cot]||0,df=ac2-id;const cl=df>0?'#f97316':df<0?'#ef4444':'#22c55e',ds=df>0?'+'+df:df<0?''+df:'=';return'<div class="cr"><span class="clbl">'+cot+'</span><div class="ctr"><div class="ci" style="width:'+id/mx*100+'%"></div><div class="ca" style="width:'+ac2/mx*100+'%;background:'+cl+'"></div></div><span class="cn2">'+ac2+'/'+id+'</span><span class="cdiff" style="color:'+cl+'">'+ds+'</span></div>';}).join('');
   const tot=Object.values(ct).reduce((a,b)=>a+b,0)||1;
   const gD=GAM.map(g=>({...g,n:g.r.reduce((a,c)=>a+(ct[c]||0),0)}));
@@ -1467,7 +1479,59 @@ function rStats(){
   document.getElementById('mql').innerHTML=manques.map(m=>'<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--b1);font-size:12px"><span class="ck">'+m.c+'</span><span style="color:var(--dem);font-family:var(--mono);font-weight:600">'+m.d+'</span></div>').join('')||'<span style="color:var(--acc);font-size:12px">✓ Aucun manque</span>';
   document.getElementById('surpl').innerHTML=surplus.map(s=>'<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--b1);font-size:12px"><span class="ck">'+s.c+'</span><span style="color:var(--warn);font-family:var(--mono);font-weight:600">+'+s.d+'</span></div>').join('')||'<span style="color:var(--acc);font-size:12px">✓ Aucun surplus</span>';
   const act2=V.filter(v=>v.s==='Actuelle').length,old2=V.filter(v=>gr(v)>=1&&v.s==='Actuelle').length;
-  document.getElementById('sc2').innerHTML=[{v:act2,l:'Actives',c:'ok'},{v:manques.length,l:'En manque',c:'w'},{v:surplus.length,l:'En surplus',c:'w'},{v:old2,l:'Dépassées',c:'dem'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
+  // Stats ouvertures
+  const now=new Date(TODAY);
+  const semDebut=new Date(now);semDebut.setDate(now.getDate()-now.getDay()+1);
+  const moisDebut=new Date(now.getFullYear(),now.getMonth(),1);
+  const anneeDebut=new Date(now.getFullYear(),0,1);
+  const parse=d=>d?new Date(d):null;
+
+  const ouverturesSemaine=V.filter(v=>{
+    const d=parse(v.date);return d&&d>=semDebut&&d<=now&&(v.s==='Actuelle'||v.s==='A démonter'||v.s==='Démontée');
+  }).length;
+  const ouverturesMois=V.filter(v=>{
+    const d=parse(v.date);return d&&d>=moisDebut&&d<=now&&(v.s==='Actuelle'||v.s==='A démonter'||v.s==='Démontée');
+  }).length;
+  const ouverturesAnnee=V.filter(v=>{
+    const d=parse(v.date);return d&&d>=anneeDebut&&d<=now&&(v.s==='Actuelle'||v.s==='A démonter'||v.s==='Démontée');
+  }).length;
+
+  document.getElementById('sc2').innerHTML=[
+    {v:act2,l:'Actives',c:'ok'},
+    {v:manques.length,l:'En manque',c:'w'},
+    {v:surplus.length,l:'En surplus',c:'w'},
+    {v:old2,l:'Dépassées',c:'dem'},
+    {v:ouverturesSemaine,l:'Cette semaine',c:'ouv'},
+    {v:ouverturesMois,l:'Ce mois',c:'ouv'},
+    {v:ouverturesAnnee,l:'Cette année',c:'ouv'},
+  ].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
+
+  // Graphique ouvertures par mois (12 derniers mois)
+  const moisLabels=[];const moisCounts=[];
+  for(let i=11;i>=0;i--){
+    const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+    const fin=new Date(now.getFullYear(),now.getMonth()-i+1,0);
+    const label=d.toLocaleDateString('fr-BE',{month:'short',year:'2-digit'});
+    const count=V.filter(v=>{
+      const vd=parse(v.date);
+      return vd&&vd>=d&&vd<=fin&&(v.s==='Actuelle'||v.s==='A démonter'||v.s==='Démontée');
+    }).length;
+    moisLabels.push(label);moisCounts.push(count);
+  }
+  const maxMois=Math.max(...moisCounts,1);
+  const moisChart=moisLabels.map((l,i)=>{
+    const h=Math.round(moisCounts[i]/maxMois*60);
+    const isNow=i===11;
+    return '<div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:1">'
+      +'<div style="font-size:9px;font-family:var(--mono);color:var(--t2);font-weight:'+(isNow?'700':'400')+'">'+(moisCounts[i]||''  )+'</div>'
+      +'<div style="width:100%;background:'+(isNow?'var(--ouv)':'var(--b2)')+';border-radius:2px 2px 0 0;height:'+h+'px;min-height:'+(moisCounts[i]?'3':'0')+'px"></div>'
+      +'<div style="font-size:8px;color:var(--t3);white-space:nowrap;transform:rotate(-45deg);transform-origin:top left;margin-top:4px;height:24px">'+l+'</div>'
+      +'</div>';
+  }).join('');
+
+  // Ajouter le graphique dans la page stats
+  const chartEl=document.getElementById('ouv-chart');
+  if(chartEl)chartEl.innerHTML='<div style="display:flex;align-items:flex-end;gap:2px;height:80px;padding-bottom:28px">'+moisChart+'</div>';
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -1510,7 +1574,14 @@ function rOus(sel=null){
   if(sel){rOuDetail(sel);return;}
   const act=V.filter(v=>v.s==='Actuelle'),ouStats={};act.forEach(v=>{if(v.ou&&v.ou!=='Invité')ouStats[v.ou]=(ouStats[v.ou]||0)+1;});
   const top3=Object.entries(ouStats).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  const GAM=[{l:'Débutant',r:['3','4','5a','5b','5c','5c+'],col:'#22c55e'},{l:'Inter.',r:['6a','6a+','6b','6b+'],col:'#3b82f6'},{l:'Avancé',r:['6c','6c+','7a','7a+'],col:'#f97316'},{l:'Expert',r:['7b','7b+','7c','7c+'],col:'#ef4444'},{l:'Élite',r:['8a','8a+','8b','8b+','8c'],col:'#7c3aed'}];
+  const GAM=[
+    {l:'Très facile',r:['3','4'],col:'#f97316'},
+    {l:'Facile',r:['5a','5b'],col:'#a855f7'},
+    {l:'Moyen',r:['5c','5c+','6a','6a+','6b'],col:'#3b82f6'},
+    {l:'Difficile',r:['6b+','6c','6c+','7a'],col:'#ef4444'},
+    {l:'Très difficile',r:['7a+','7b','7b+','7c'],col:'#1a1814'},
+    {l:'Extrême',r:['7c+','8a','8a+','8b','8b+','8c','9a'],col:'#166534'},
+  ];
   const tot2=act.length||1;const gD=GAM.map(g=>({...g,n:act.filter(v=>g.r.includes(v.cot)).length}));
   document.getElementById('ou-global').innerHTML='<div class="g4" style="margin-bottom:12px"><div class="mc"><div class="mv ok">'+act.length+'</div><div class="ml">Voies actives</div></div><div class="mc"><div class="mv" style="color:var(--t1)">'+OUS.length+'</div><div class="ml">Ouvreurs</div></div><div class="mc"><div class="mv ouv">'+(top3[0]?top3[0][1]:0)+'</div><div class="ml">Max / ouvreur</div></div><div class="mc"><div class="mv" style="color:var(--t1)">'+(OUS.length?Math.round(act.length/OUS.length*10)/10:0)+'</div><div class="ml">Moy. / ouvreur</div></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px"><div class="fc" style="padding:11px"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Répartition</div><div style="display:flex;height:16px;border-radius:4px;overflow:hidden;margin-bottom:7px">'+gD.map(g=>'<div style="width:'+g.n/tot2*100+'%;background:'+g.col+'"></div>').join('')+'</div>'+gD.map(g=>'<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:'+g.col+';display:inline-block"></span>'+g.l+'</span><span style="font-family:var(--mono);font-weight:600">'+g.n+'</span></div>').join('')+'</div><div class="fc" style="padding:11px"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Top ouvreurs</div>'+top3.map(([n,c])=>{const ou=OUS.find(o=>o.name===n);return'<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--b1)"><span style="width:18px;height:18px;border-radius:50%;background:'+(ou?.color||'#888')+';display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:white;flex-shrink:0">'+n[0]+'</span><span style="font-size:12px;font-weight:500;flex:1">'+n+'</span><span style="font-family:var(--mono);font-size:12px;font-weight:600">'+c+'</span></div>';}).join('')+'</div></div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase">Ouvreurs ('+OUS.length+')</div><button class="btn btnp" style="font-size:11px;padding:4px 10px" onclick="showAddOu()">+ Ajouter</button></div><div id="add-ou-form" style="display:none;margin-bottom:10px" class="fc"><div style="display:flex;gap:7px;align-items:flex-end;flex-wrap:wrap"><div><label>Prénom *</label><input type="text" id="ou-name" placeholder="Thomas" style="width:120px"></div><div><label>Rôle</label><input type="text" id="ou-role" placeholder="Ouvreur" style="width:100px"></div><div><label>Couleur</label><input type="color" id="ou-color" value="#3b82f6" style="width:36px;height:28px;padding:1px;border-radius:4px;border:1px solid var(--b2);cursor:pointer"></div><button class="btn btnp" onclick="addOu()" style="font-size:11px;padding:5px 10px">Ajouter ✓</button><button class="btn" onclick="showHideAddOu()" style="font-size:11px;padding:5px 10px">Annuler</button></div></div><div class="ou-grid" id="ou-cards"></div>';
   const cards=document.getElementById('ou-cards');
@@ -1524,7 +1595,14 @@ function rOuDetail(name){
   const total=V.filter(v=>v.ou===name&&(v.s==='Actuelle'||v.s==='Démontée')).length;
   const avgAge=voiesAct.length?Math.round(voiesAct.reduce((a,v)=>a+v.age,0)/voiesAct.length):0;
   const last=V.filter(v=>v.ou===name&&v.date).sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
-  const GAM=[{l:'Débutant',r:['3','4','5a','5b','5c','5c+'],col:'#22c55e'},{l:'Inter.',r:['6a','6a+','6b','6b+'],col:'#3b82f6'},{l:'Avancé',r:['6c','6c+','7a','7a+'],col:'#f97316'},{l:'Expert',r:['7b','7b+','7c','7c+'],col:'#ef4444'},{l:'Élite',r:['8a','8a+','8b','8b+','8c'],col:'#7c3aed'}];
+  const GAM=[
+    {l:'Très facile',r:['3','4'],col:'#f97316'},
+    {l:'Facile',r:['5a','5b'],col:'#a855f7'},
+    {l:'Moyen',r:['5c','5c+','6a','6a+','6b'],col:'#3b82f6'},
+    {l:'Difficile',r:['6b+','6c','6c+','7a'],col:'#ef4444'},
+    {l:'Très difficile',r:['7a+','7b','7b+','7c'],col:'#1a1814'},
+    {l:'Extrême',r:['7c+','8a','8a+','8b','8b+','8c','9a'],col:'#166534'},
+  ];
   const gD=GAM.map(g=>({...g,n:V.filter(v=>v.ou===name&&(v.s==='Actuelle'||v.s==='Démontée')&&g.r.includes(v.cot)).length}));
   const tot2=gD.reduce((a,b)=>a+b.n,0)||1;
   const cotCount={};V.filter(v=>v.ou===name&&(v.s==='Actuelle'||v.s==='Démontée')).forEach(v=>{if(v.cot)cotCount[v.cot]=(cotCount[v.cot]||0)+1;});
