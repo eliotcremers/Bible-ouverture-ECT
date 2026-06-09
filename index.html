@@ -271,7 +271,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
     <div><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Cotations vs idéal</div><div class="fc" style="padding:10px 12px" id="cch"></div></div>
     <div><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Gammes</div><div class="fc" style="padding:10px 12px" id="gammes"></div></div>
   </div>
-  <div style="margin-bottom:12px"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Heatmap par corde</div><div class="fc" style="padding:10px 12px;overflow-x:auto" id="heatmap"></div></div>
+  <div style="margin-bottom:12px"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Vue par secteur — manques et équilibre</div><div id="secteurs-vue"></div></div>
   <div style="margin-bottom:12px">
     <div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Ouvertures par mois (12 derniers mois)</div>
     <div class="fc" style="padding:10px 12px" id="ouv-chart"></div>
@@ -1471,9 +1471,102 @@ function rStats(){
   gD.forEach(g=>gH+='<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:11px;border-bottom:1px solid var(--b1)"><span style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:2px;background:'+g.col+';display:inline-block"></span>'+g.l+'</span><span style="font-family:var(--mono);font-weight:500">'+g.n+' <span style="color:var(--t3)">('+Math.round(g.n/tot*100)+'%)</span></span></div>');
   document.getElementById('gammes').innerHTML=gH;
   const parC={};V.filter(v=>v.s==='Actuelle').forEach(v=>{if(!parC[v.c])parC[v.c]=[];parC[v.c].push(ci(v.cot));});
-  let hm='<div style="display:flex;gap:2px;align-items:flex-end;min-width:580px">';
-  for(let c=1;c<=33;c++){const cots=(parC[c]||[]).filter(x=>x>=0),avg=cots.length?cots.reduce((a,b)=>a+b,0)/cots.length:-1,hc=avg<0?'var(--s2)':avg<4?'#86efac':avg<8?'#fbbf24':avg<12?'#f97316':'#ef4444',iT=TETE.includes(c),mn=cots.length?Math.min(...cots):-1,mxc=cots.length?Math.max(...cots):-1;hm+='<div style="display:flex;flex-direction:column;align-items:center;gap:1px;flex:1"><div style="font-size:6px;color:var(--t3);white-space:nowrap">'+(mn>=0?COT[mn]:'')+'</div><div style="width:100%;background:'+hc+';border-radius:3px 3px 0 0;height:'+Math.max(8,cots.length*12)+'px;min-height:8px;position:relative">'+(iT?'<div style="position:absolute;bottom:0;left:0;right:0;height:3px;background:#534AB7"></div>':'')+'</div><div style="font-size:8px;color:var(--t2);font-family:var(--mono)">'+c+'</div><div style="font-size:6px;color:var(--t3);white-space:nowrap">'+(mxc>=0?COT[mxc]:'')+'</div></div>';}
-  hm+='</div>';document.getElementById('heatmap').innerHTML=hm;
+  // Vue par secteur — manques et équilibre
+  const SECS_STATS=[
+    {l:'C1-3',c:[1,2,3],col:'#185FA5',note:'Mix 5b-8a'},
+    {l:'C4-5',c:[4,5],col:'#185FA5',note:'Mix 5a-7c'},
+    {l:'C6-7',c:[6,7],col:'#0F6E56',note:'Dalle/Vertic 3-7b'},
+    {l:'C8-11',c:[8,9,10,11],col:'#854F0B',note:'Léger dévers 5a-7c'},
+    {l:'C12-13',c:[12,13],col:'#3B6D11',note:'Dièdre 3-7a'},
+    {l:'C14-15',c:[14,15],col:'#D85A30',note:'Vertic→Dévers'},
+    {l:'C16-18',c:[16,17,18],col:'#534AB7',note:'Vertical/Dièdre 3-7b'},
+    {l:'C19-20',c:[19,20],col:'#7F77DD',note:'Dévers moul/tête'},
+    {l:'C21-26',c:[21,22,23,24,25,26],col:'#993C1D',note:'Grand dévers TÊTE'},
+    {l:'C27-31',c:[27,28,29,30,31],col:'#993C1D',note:'Dévers tête'},
+    {l:'C32-33',c:[32,33],col:'#185FA5',note:'Moul. dévers 4-7c'},
+  ];
+
+  const svEl=document.getElementById('secteurs-vue');
+  if(svEl){
+    svEl.innerHTML='';
+    const grid=document.createElement('div');
+    grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px';
+
+    SECS_STATS.forEach(sec=>{
+      const voiesActives=V.filter(v=>sec.c.includes(v.c)&&(v.s==='Actuelle'||(svMode==='apr'&&v.s==='A ouvrir')));
+      const voiesOuv=V.filter(v=>sec.c.includes(v.c)&&v.s==='A ouvrir');
+
+      // Cotations présentes dans ce secteur
+      const ctSec={};
+      voiesActives.forEach(v=>{ctSec[v.cot]=(ctSec[v.cot]||0)+1;});
+      if(svMode==='apr')voiesOuv.filter(v=>v.cot).forEach(v=>{ctSec[v.cot]=(ctSec[v.cot]||0)+1;});
+
+      // Manques dans ce secteur (cotations autorisées absentes)
+      const manquesSec=[];
+      const surplusSec=[];
+      COT.forEach(cot=>{
+        // Vérifier si cette cotation est autorisée dans au moins une corde du secteur
+        const autorise=sec.c.some(c=>{const r=REGLES[c];if(!r)return false;return COT.indexOf(cot)>=COT.indexOf(r.min)&&COT.indexOf(cot)<=COT.indexOf(r.max);});
+        if(!autorise)return;
+        const n=ctSec[cot]||0;
+        // Manque si 0 voies de cette cotation dans le secteur (et autorisée)
+        if(n===0)manquesSec.push(cot);
+        if(n>=3)surplusSec.push(cot+'(x'+n+')');
+      });
+
+      // Gammes représentées
+      const gammesSec=GAM.map(g=>({
+        ...g,
+        n:g.r.reduce((a,c)=>a+(ctSec[c]||0),0)
+      }));
+
+      const card=document.createElement('div');
+      card.style.cssText='background:var(--s1);border:1px solid var(--b1);border-radius:8px;padding:10px 12px;border-top:3px solid '+sec.col;
+
+      // Header
+      let h='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">'
+        +'<span style="font-size:12px;font-weight:600;color:'+sec.col+'">'+sec.l+'</span>'
+        +'<span style="font-size:10px;color:var(--t2)">'+voiesActives.length+' voies</span>'
+        +'</div>'
+        +'<div style="font-size:10px;color:var(--t3);margin-bottom:7px">'+sec.note+'</div>';
+
+      // Barre gammes
+      const tot=gammesSec.reduce((a,g)=>a+g.n,0)||1;
+      h+='<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin-bottom:6px">'
+        +gammesSec.map(g=>g.n?'<div style="width:'+g.n/tot*100+'%;background:'+g.col+'"></div>':'').join('')
+        +'</div>';
+
+      // Manques
+      if(manquesSec.length){
+        h+='<div style="font-size:10px;margin-bottom:4px">'
+          +'<span style="color:var(--dem);font-weight:600">Absent: </span>'
+          +'<span style="font-family:var(--mono);color:var(--dem)">'+manquesSec.join(', ')+'</span>'
+          +'</div>';
+      } else {
+        h+='<div style="font-size:10px;color:var(--acc);margin-bottom:4px">✓ Gamme complète</div>';
+      }
+
+      // Surplus locaux
+      if(surplusSec.length){
+        h+='<div style="font-size:10px">'
+          +'<span style="color:var(--warn);font-weight:600">Dense: </span>'
+          +'<span style="font-family:var(--mono);color:var(--warn)">'+surplusSec.join(', ')+'</span>'
+          +'</div>';
+      }
+
+      // Voies À ouvrir dans ce secteur
+      if(voiesOuv.length){
+        h+='<div style="font-size:10px;color:var(--ouv);margin-top:4px">↗ À ouvrir: '
+          +voiesOuv.map(v=>'<span style="font-family:var(--mono)">'+(v.cot||'?')+'</span>').join(' ')
+          +'</div>';
+      }
+
+      card.innerHTML=h;
+      grid.appendChild(card);
+    });
+
+    svEl.appendChild(grid);
+  }
   const manques=COT.map(c=>({c,d:(ct[c]||0)-(IDEAL_G[c]||0)})).filter(x=>x.d<0).sort((a,b)=>a.d-b.d);
   const surplus=COT.map(c=>({c,d:(ct[c]||0)-(IDEAL_G[c]||0)})).filter(x=>x.d>0).sort((a,b)=>b.d-a.d);
   document.getElementById('mql').innerHTML=manques.map(m=>'<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--b1);font-size:12px"><span class="ck">'+m.c+'</span><span style="color:var(--dem);font-family:var(--mono);font-weight:600">'+m.d+'</span></div>').join('')||'<span style="color:var(--acc);font-size:12px">✓ Aucun manque</span>';
