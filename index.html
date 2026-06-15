@@ -160,6 +160,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <button class="nb" onclick="gv('stats',this)">Stats</button>
   <button class="nb" onclick="gv('ouvreurs',this)">Ouvreurs</button>
   <button class="nb" onclick="gv('regles',this)">⚙ Règles</button>
+  <button class="nb" onclick="gv('simulation',this)">📈 Simulation</button>
   <button class="nb" onclick="gv('corbeille',this)" style="color:var(--dem)">🗑</button>
   <button class="nb" onclick="gv('agent',this)">Agent IA</button>
   <button class="nb" onclick="showApiKeyModal()" style="margin-left:auto;color:var(--t2);font-size:11px">🔑 API</button>
@@ -295,6 +296,20 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   </div>
   <div style="font-size:11px;color:var(--t2);margin-bottom:12px">Ces règles définissent les cotations autorisées par corde. Elles sont utilisées par l'IA lors de la génération du planning.</div>
   <div id="regles-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px"></div>
+</div>
+
+<!-- SIMULATION -->
+<div class="view" id="view-simulation">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+    <div style="font-size:14px;font-weight:600">📈 Simulation — état futur de la salle</div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <label style="font-size:11px;color:var(--t2)">Dans</label>
+      <input type="range" id="sim-weeks" min="1" max="26" value="4" style="width:120px" oninput="rSim()">
+      <span id="sim-weeks-label" style="font-size:12px;font-family:var(--mono);font-weight:600;min-width:60px">4 sem.</span>
+    </div>
+    <div style="font-size:11px;color:var(--t3)">Projection basée sur les durées de vie actuelles</div>
+  </div>
+  <div id="sim-content"></div>
 </div>
 
 <!-- CORBEILLE -->
@@ -551,6 +566,133 @@ async function resetRegles(){
   toast('Règles réinitialisées ✓');
 }
 
+
+// ═══════════════════════════════════════════════════════════════════
+// SIMULATION TEMPORELLE
+// ═══════════════════════════════════════════════════════════════════
+function rSim(){
+  const weeksEl=document.getElementById('sim-weeks');
+  const labelEl=document.getElementById('sim-weeks-label');
+  const contentEl=document.getElementById('sim-content');
+  if(!weeksEl||!contentEl)return;
+
+  const weeks=parseInt(weeksEl.value)||4;
+  const days=weeks*7;
+  labelEl.textContent=weeks+' sem. ('+days+' j)';
+
+  // Simuler l'état dans X jours
+  // Une voie "dépassera" si son age+days >= dur
+  const depasseront=V.filter(v=>v.s==='Actuelle'&&v.dur>0&&(v.age+days)>=v.dur&&v.age<v.dur)
+    .sort((a,b)=>(a.dur-a.age)-(b.dur-b.age)); // les plus proches d'abord
+  const dejaDepassees=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1)
+    .sort((a,b)=>b.age-a.age);
+  const resterontOk=V.filter(v=>v.s==='Actuelle'&&v.dur>0&&(v.age+days)<v.dur);
+
+  // Calculer l'état simulé des cotations (en retirant les dépassées)
+  // Les voies qui dépassent dans X semaines seront à démonter
+  const voiesADemonterDans=new Set([...depasseront,...dejaDepassees].map(v=>v.id));
+  const ctFutur={};
+  V.filter(v=>v.s==='Actuelle'&&!voiesADemonterDans.has(v.id)).forEach(v=>{
+    ctFutur[v.cot]=(ctFutur[v.cot]||0)+1;
+  });
+  // Ajouter les À ouvrir planifiées
+  V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{
+    ctFutur[v.cot]=(ctFutur[v.cot]||0)+1;
+  });
+
+  const manquesFuturs=COT.filter(c=>(ctFutur[c]||0)<(IDEAL_G[c]||0))
+    .map(c=>({cot:c,actuel:ctFutur[c]||0,ideal:IDEAL_G[c],manque:(IDEAL_G[c]||0)-(ctFutur[c]||0)}))
+    .sort((a,b)=>b.manque-a.manque);
+  const surplusFuturs=COT.filter(c=>(ctFutur[c]||0)>(IDEAL_G[c]||0))
+    .map(c=>({cot:c,actuel:ctFutur[c]||0,ideal:IDEAL_G[c],surplus:(ctFutur[c]||0)-(IDEAL_G[c]||0)}))
+    .sort((a,b)=>b.surplus-a.surplus);
+
+  const ct=ac();
+  const manquesActuels=new Set(COT.filter(c=>(ct[c]||0)<(IDEAL_G[c]||0)));
+  const surplusActuels=new Set(COT.filter(c=>(ct[c]||0)>(IDEAL_G[c]||0)));
+
+  let h='';
+
+  // Résumé
+  h+='<div class="g4" style="margin-bottom:14px">'
+    +'<div class="mc"><div class="mv dem">'+( depasseront.length+dejaDepassees.length)+'</div><div class="ml">Voies à renouveler</div></div>'
+    +'<div class="mc"><div class="mv ok">'+resterontOk.length+'</div><div class="ml">Voies stables</div></div>'
+    +'<div class="mc"><div class="mv w">'+manquesFuturs.length+'</div><div class="ml">Manques dans '+weeks+'sem</div></div>'
+    +'<div class="mc"><div class="mv w">'+surplusFuturs.length+'</div><div class="ml">Surplus dans '+weeks+'sem</div></div>'
+    +'</div>';
+
+  // Voies qui vont dépasser (timeline)
+  if(depasseront.length||dejaDepassees.length){
+    h+='<div style="margin-bottom:14px"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Voies à renouveler dans '+weeks+' semaines</div>';
+    h+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px">';
+
+    [...dejaDepassees,...depasseront].slice(0,24).forEach(v=>{
+      const daysLeft=Math.max(0,v.dur-v.age);
+      const isDejaDepassee=gr(v)>=1;
+      const pct=Math.min(100,Math.round(gr(v)*100));
+      const col=isDejaDepassee?'var(--dem)':'var(--warn)';
+      const bg=isDejaDepassee?'var(--deml)':'var(--warnl)';
+      h+='<div style="background:'+bg+';border:1px solid;border-color:'+(isDejaDepassee?'var(--demb)':'var(--warnb)')+';border-radius:6px;padding:7px 10px;display:flex;align-items:center;gap:8px">'
+        +'<span class="dot" style="background:'+getCC(v.col)+';flex-shrink:0"></span>'
+        +'<span style="font-family:var(--mono);font-size:11px;font-weight:600">C'+v.c+'</span>'
+        +'<span style="font-size:11px">'+v.col+'</span>'
+        +'<span class="ck" style="font-size:10px">'+v.cot+'</span>'
+        +'<span style="flex:1"></span>'
+        +'<span style="font-size:10px;color:'+col+';font-weight:600">'+(isDejaDepassee?pct+'%':'+'+daysLeft+'j')+'</span>'
+        +'</div>';
+    });
+    h+='</div></div>';
+  }
+
+  // Manques et surplus futurs
+  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">';
+
+  // Manques futurs
+  h+='<div class="fc" style="padding:11px"><div style="font-size:10px;font-weight:600;color:var(--dem);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Manques dans '+weeks+' semaines</div>';
+  if(manquesFuturs.length){
+    manquesFuturs.forEach(m=>{
+      const isNew=!manquesActuels.has(m.cot);
+      h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--b1);font-size:12px">'
+        +'<span class="ck">'+m.cot+'</span>'
+        +'<span style="color:var(--t2);font-size:11px">'+m.actuel+'/'+m.ideal+'</span>'
+        +'<span style="font-family:var(--mono);font-weight:600;color:var(--dem)">-'+m.manque+'</span>'
+        +(isNew?'<span style="font-size:9px;background:var(--deml);color:var(--dem);padding:1px 5px;border-radius:10px">NOUVEAU</span>':'')
+        +'</div>';
+    });
+  } else {
+    h+='<div style="color:var(--acc);font-size:12px">✓ Aucun manque prévu</div>';
+  }
+  h+='</div>';
+
+  // Surplus futurs
+  h+='<div class="fc" style="padding:11px"><div style="font-size:10px;font-weight:600;color:var(--warn);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Surplus dans '+weeks+' semaines</div>';
+  if(surplusFuturs.length){
+    surplusFuturs.forEach(s=>{
+      const isNew=!surplusActuels.has(s.cot);
+      h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--b1);font-size:12px">'
+        +'<span class="ck">'+s.cot+'</span>'
+        +'<span style="color:var(--t2);font-size:11px">'+s.actuel+'/'+s.ideal+'</span>'
+        +'<span style="font-family:var(--mono);font-weight:600;color:var(--warn)">+'+s.surplus+'</span>'
+        +(isNew?'<span style="font-size:9px;background:var(--warnl);color:var(--warn);padding:1px 5px;border-radius:10px">NOUVEAU</span>':'')
+        +'</div>';
+    });
+  } else {
+    h+='<div style="color:var(--acc);font-size:12px">✓ Aucun surplus prévu</div>';
+  }
+  h+='</div>';
+
+  h+='</div>'; // fin grid
+
+  // Message de conseil
+  if(depasseront.length+dejaDepassees.length>0){
+    const conseil='Dans '+weeks+' semaine'+(weeks>1?'s':'')+', '+(depasseront.length+dejaDepassees.length)+' voie'+(depasseront.length+dejaDepassees.length>1?'s seront':'  sera')+' à renouveler.'
+      +(manquesFuturs.filter(m=>!manquesActuels.has(m.cot)).length?' Attention: '+ manquesFuturs.filter(m=>!manquesActuels.has(m.cot)).map(m=>m.cot).join(', ')+' apparaîtront en manque.':'');
+    h+='<div style="margin-top:12px;background:var(--ouvl);border:1px solid var(--ouvb);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--ouv)">💡 '+conseil+'</div>';
+  }
+
+  contentEl.innerHTML=h;
+}
+
 async function loadAll(){
   document.getElementById('loading-screen').style.display='flex';
   try{const r=await window.storage.get(SK);V=r&&r.value?JSON.parse(r.value):[];}catch{V=[];}
@@ -603,6 +745,7 @@ function gv(id,el){
   else if(id==='planning')rPlan();
   else if(id==='ouvreurs')rOus();
   else if(id==='corbeille')rCorbeille();
+  else if(id==='simulation'){rSim();}
   else if(id==='regles')rRegles();
   else if(id==='agent'&&!hist.length)bootMsg();
 }
@@ -1375,7 +1518,7 @@ function printPlan(){
   let frame=document.getElementById('print-frame');if(frame)frame.remove();
   frame=document.createElement('iframe');frame.id='print-frame';frame.style.cssText='position:fixed;top:0;left:0;width:100%;height:100%;border:none;z-index:9999;background:white';
   document.body.appendChild(frame);
-  const css='body{font-family:Arial,sans-serif;font-size:13px;padding:24px;color:#111}h1{font-size:18px;font-weight:bold;margin-bottom:3px}.sub{font-size:11px;color:#666;margin-bottom:16px;padding-bottom:10px;border-bottom:2px solid #222}table{width:100%;border-collapse:collapse;margin-top:6px}th{background:#f0f0f0;border:1px solid #ccc;padding:7px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em}td{border:1px solid #e0e0e0;padding:7px 10px;vertical-align:middle}tr:nth-child(even) td{background:#fafafa}.close{position:fixed;top:10px;right:10px;background:#222;color:white;border:none;border-radius:5px;padding:7px 16px;cursor:pointer;font-size:12px}.sig{margin-top:24px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.sig-box{border:1px solid #ccc;border-radius:4px;padding:10px;min-height:55px}.sig-label{font-size:10px;color:#888;text-transform:uppercase;margin-bottom:4px}@media print{.close,.print-btn{display:none}@page{margin:15mm}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;}span{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}}';
+  const css='body{font-family:Arial,sans-serif;font-size:14px;padding:12px 16px;color:#111;max-width:100%}h1{font-size:20px;font-weight:bold;margin-bottom:3px}.sub{font-size:12px;color:#666;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #222}table{width:100%;border-collapse:collapse;margin-top:6px;table-layout:fixed}th{background:#f0f0f0;border:1px solid #ccc;padding:8px 12px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em}td{border:1px solid #e0e0e0;padding:8px 12px;vertical-align:middle;font-size:14px}tr:nth-child(even) td{background:#fafafa}.close{position:fixed;top:10px;right:10px;background:#222;color:white;border:none;border-radius:5px;padding:7px 16px;cursor:pointer;font-size:12px}.remarques{margin-top:20px;border:1.5px solid #ccc;border-radius:4px;padding:12px;min-height:100px}.sig-label{font-size:11px;color:#888;text-transform:uppercase;font-weight:600;margin-bottom:6px}@media print{@page{size:A4 landscape;margin:8mm}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}}@media print{.close,.print-btn{display:none}@page{size:A4 landscape;margin:8mm}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;}span{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}}';
   const emptyRow='<tr><td colspan="6" style="text-align:center;color:#999;padding:16px">Aucune voie planifiée</td></tr>';
   const closePrintFn='window.parent.document.getElementById(&quot;print-frame&quot;).remove()';
   const html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Planning ECT GS</title><style>'+css+'</style></head><body>'
@@ -1384,7 +1527,7 @@ function printPlan(){
     +'<div class="sub">'+TODAY+' &nbsp;·&nbsp; '+aOuvrir.length+' voies &nbsp;·&nbsp; <button class="print-btn" onclick="window.print()" style="background:#222;color:white;border:none;border-radius:3px;padding:3px 12px;cursor:pointer;font-size:11px">🖨 Imprimer</button></div>'
     +'<table><thead><tr><th>Corde</th><th>Couleur</th><th>Démonter</th><th></th><th>Ouvrir</th><th>Ouvert le</th></tr></thead>'
     +'<tbody>'+(rows||emptyRow)+'</tbody></table>'
-    +'<div class="sig"><div class="sig-box"><div class="sig-label">Remarques</div></div><div class="sig-box"><div class="sig-label">Validé par / Date</div></div></div>'
+    +'<div class="remarques"><div class="sig-label">Remarques</div></div>'
     +'</body></html>';
   frame.srcdoc=html;
 }
