@@ -113,16 +113,6 @@ header{display:flex;align-items:center;justify-content:space-between;margin-bott
   </header>
 
   <div class="legend">
-    <div class="leg-item"><span class="leg-dot" style="background:#378ADD"></span>Blue</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#E24B4A"></span>Red</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#9ca3af"></span>White</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#22c55e"></span>Green</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#ca8a04"></span>Yellow</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#374151"></span>Black</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#f97316"></span>Orange</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#ec4899"></span>Pink</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#a855f7"></span>Purple</div>
-    <div class="leg-sep"></div>
     <div class="leg-item"><span class="leg-dot" style="border:2px dashed #3b82f6;background:transparent"></span>Bientôt ouverte</div>
     <div class="leg-item"><span class="leg-dot" style="background:#666;opacity:.6;border:2px solid var(--dem);background-image:repeating-linear-gradient(45deg,rgba(239,68,68,.5) 0 3px,transparent 3px 6px)"></span>Bientôt démontée</div>
   </div>
@@ -163,9 +153,20 @@ const GAMME_COL=cot=>{
 };
 const getCC=col=>{
   if(!col)return'#888';
-  // Cas "Bico X&Y" -> prendre la première couleur reconnue dans le nom
   const k=Object.keys(CC).find(k=>col.includes(k));
   return k?CC[k]:'#888';
+};
+
+// Détecte si une voie est bicolore (ex: "Bico Pink&Yellow") et renvoie
+// soit une couleur unie, soit un dégradé CSS diagonal entre les 2 couleurs
+const getCCBackground=col=>{
+  if(!col)return'#888';
+  const found=Object.keys(CC).filter(k=>col.includes(k));
+  if(found.length>=2){
+    const c1=CC[found[0]],c2=CC[found[1]];
+    return 'linear-gradient(135deg, '+c1+' 0%, '+c1+' 47%, '+c2+' 53%, '+c2+' 100%)';
+  }
+  return getCC(col);
 };
 
 async function fetchVoies(){
@@ -228,11 +229,13 @@ function render(V){
       const box=document.createElement('div');
       const estDem=v.s==='A démonter';
       box.className='voie'+(estDem?' demonter':'');
-      const bg=getCC(v.col);
+      const bg=getCCBackground(v.col);
       box.style.background=bg;
       // Contraste: texte sombre sur fonds clairs (White, Yellow, Orange)
+      // Pour les dégradés bicolores, on vérifie si une des 2 couleurs est claire
       const fondsClairs=['#9ca3af','#ca8a04','#f97316'];
-      if(fondsClairs.includes(bg)){
+      const estClair=fondsClairs.some(fc=>bg.includes(fc));
+      if(estClair){
         box.style.color='#1a1814';
         box.style.textShadow='none';
       }
@@ -250,11 +253,18 @@ function render(V){
     aOuvrir.forEach(v=>{
       const box=document.createElement('div');
       box.className='voie ouvrir';
-      const bc=getCC(v.col)||'#888';
+      const foundOuv=Object.keys(CC).filter(k=>(v.col||'').includes(k));
+      const bc=foundOuv.length?CC[foundOuv[0]]:'#888';
       box.style.setProperty('border-color',bc,'important');
-      // Texte de la cotation dans la couleur de la prise aussi, pour cohérence visuelle
       box.style.setProperty('color',bc,'important');
       box.innerHTML=(v.cot||'?')+'<span class="pulse"></span>';
+      // Si bicolore, ajouter un petit indicateur de la 2e couleur (coin en haut à gauche)
+      if(foundOuv.length>=2){
+        const bc2=CC[foundOuv[1]];
+        const corner=document.createElement('span');
+        corner.style.cssText='position:absolute;top:-3px;left:-3px;width:10px;height:10px;border-radius:50%;background:'+bc2+';border:2px solid var(--bg)';
+        box.appendChild(corner);
+      }
       body.appendChild(box);
     });
 
