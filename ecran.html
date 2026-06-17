@@ -93,14 +93,17 @@ header{display:flex;align-items:center;justify-content:space-between;margin-bott
   </header>
 
   <div class="legend">
-    <div class="leg-item"><span class="leg-dot" style="background:#f97316"></span>Très facile</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#a855f7"></span>Facile</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#3b82f6"></span>Moyen</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#ef4444"></span>Difficile</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#1a1814;border:1px solid #444"></span>Très difficile</div>
-    <div class="leg-item"><span class="leg-dot" style="background:#166534"></span>Extrême</div>
+    <div class="leg-item"><span class="leg-dot" style="background:#378ADD"></span>Blue</div>
+    <div class="leg-item"><span class="leg-dot" style="background:#E24B4A"></span>Red</div>
+    <div class="leg-item"><span class="leg-dot" style="background:#9ca3af"></span>White</div>
+    <div class="leg-item"><span class="leg-dot" style="background:#22c55e"></span>Green</div>
+    <div class="leg-item"><span class="leg-dot" style="background:#ca8a04"></span>Yellow</div>
+    <div class="leg-item"><span class="leg-dot" style="background:#374151"></span>Black</div>
+    <div class="leg-item"><span class="leg-dot" style="background:#f97316"></span>Orange</div>
+    <div class="leg-item"><span class="leg-dot" style="background:#ec4899"></span>Pink</div>
+    <div class="leg-item"><span class="leg-dot" style="background:#a855f7"></span>Purple</div>
     <div class="leg-sep"></div>
-    <div class="leg-item"><span class="leg-dot" style="border:2px dashed var(--ouv);background:transparent"></span>Bientôt ouverte</div>
+    <div class="leg-item"><span class="leg-dot" style="border:2px dashed #3b82f6;background:transparent"></span>Bientôt ouverte</div>
     <div class="leg-item"><span class="leg-dot" style="background:#666;opacity:.4;background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.4) 0 4px,transparent 4px 8px)"></span>Bientôt démontée</div>
   </div>
 
@@ -199,16 +202,23 @@ function render(V){
     [...actives,...aDemonter].forEach(v=>{
       const box=document.createElement('div');
       box.className='voie'+(v.s==='A démonter'?' demonter':'');
-      box.style.background=GAMME_COL(v.cot);
+      const bg=getCC(v.col);
+      box.style.background=bg;
+      // Contraste: texte sombre sur fonds clairs (White, Yellow, Orange)
+      const fondsClairs=['#9ca3af','#ca8a04','#f97316'];
+      if(fondsClairs.includes(bg)){
+        box.style.color='#1a1814';
+        box.style.textShadow='none';
+      }
       box.textContent=v.cot||'';
       body.appendChild(box);
     });
 
-    // Voies à ouvrir (contour pointillé, couleur de la gamme si connue)
+    // Voies à ouvrir (contour pointillé, couleur de la prise prévue)
     aOuvrir.forEach(v=>{
       const box=document.createElement('div');
       box.className='voie ouvrir';
-      const bc=v.cot?GAMME_COL(v.cot):'#3b82f6';
+      const bc=getCC(v.col);
       box.style.borderColor=bc;
       box.innerHTML=(v.cot||'?')+'<span class="pulse"></span>';
       body.appendChild(box);
