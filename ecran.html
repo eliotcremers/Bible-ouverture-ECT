@@ -50,7 +50,7 @@ header{display:flex;align-items:center;justify-content:space-between;margin-bott
 }
 .voie.demonter{opacity:.4;background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.25) 0 6px,transparent 6px 12px)}
 .voie.ouvrir{
-  background:transparent!important;border:2.5px dashed;
+  background:transparent!important;border:2.5px dashed #888;
   color:var(--t1);text-shadow:none;
 }
 .voie.ouvrir .pulse{
@@ -141,7 +141,12 @@ const GAMME_COL=cot=>{
   if(i<=16)return '#1a1814';      // 7a+-7c Très difficile
   return '#166534';               // 7c+-9a Extrême
 };
-const getCC=col=>{if(!col)return'#888';const k=Object.keys(CC).find(k=>col.includes(k));return k?CC[k]:'#888';};
+const getCC=col=>{
+  if(!col)return'#888';
+  // Cas "Bico X&Y" -> prendre la première couleur reconnue dans le nom
+  const k=Object.keys(CC).find(k=>col.includes(k));
+  return k?CC[k]:'#888';
+};
 
 async function fetchVoies(){
   try{
@@ -218,8 +223,10 @@ function render(V){
     aOuvrir.forEach(v=>{
       const box=document.createElement('div');
       box.className='voie ouvrir';
-      const bc=getCC(v.col);
-      box.style.borderColor=bc;
+      const bc=getCC(v.col)||'#888';
+      box.style.setProperty('border-color',bc,'important');
+      // Texte de la cotation dans la couleur de la prise aussi, pour cohérence visuelle
+      box.style.setProperty('color',bc,'important');
       box.innerHTML=(v.cot||'?')+'<span class="pulse"></span>';
       body.appendChild(box);
     });
