@@ -920,11 +920,16 @@ function rPlan(){
       regenLigne(v.id);
     });
     card.querySelector('.plan-action-btn.del').addEventListener('click',async()=>{
-      // Retirer du planning : supprimer la voie À ouvrir de V (sans corbeille)
-      // Si elle avait une voie Actuelle correspondante, rien ne change pour celle-ci
+      // Retirer du planning : supprimer la voie À ouvrir de V
+      // Si elle avait une vieille voie correspondante passée en "A démonter" pour ce remplacement,
+      // celle-ci doit redevenir "Actuelle" puisque le remplacement est annulé.
+      const vieilleADemonter=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
+      if(vieilleADemonter){
+        vieilleADemonter.s='Actuelle';
+      }
       V=V.filter(x=>x.id!==v.id);
       await saveV();all();rPlan();
-      toast('C'+v.c+' '+v.col+' retiré du planning');
+      toast('C'+v.c+' '+v.col+' retiré du planning'+(vieilleADemonter?' — ancienne voie restaurée':''));
     });
     const footer=card.querySelector('.plan-footer');
     // Bouton Déplacer — changer la corde
@@ -1401,8 +1406,18 @@ async function genPlanFull(){
     // Appliquer les voies valides
     planFiltre.forEach(p=>{
       const ex=V.find(x=>x.c===p.corde&&x.col===p.couleur&&x.s==='A ouvrir');
-      if(ex){if(!ex.fige)ex.cot=p.cotNew;}
-      else{V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});}
+      if(ex){
+        if(!ex.fige)ex.cot=p.cotNew;
+      } else {
+        V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});
+      }
+      // Si cette proposition remplace une vieille voie (même corde+couleur, statut Actuelle),
+      // la faire passer automatiquement en "A démonter" pour que le planning reste cohérent
+      // avec les données réelles (l'IA raisonne sur un remplacement, les données doivent suivre).
+      const vieilleCorrespondante=V.find(a=>a.c===p.corde&&a.col===p.couleur&&a.s==='Actuelle');
+      if(vieilleCorrespondante){
+        vieilleCorrespondante.s='A démonter';
+      }
     });
 
     // Regénérer automatiquement les lignes invalides (si violations)
@@ -1469,6 +1484,11 @@ async function genPlanFull(){
               if(surpR>1||(surpR===1&&nbZR>0)){console.warn('Compl surplus:',p.cotNew,surpR);return;}
               if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Compl secteur:',p.corde,p.cotNew);return;}
               V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});
+              // Même règle qu'à la génération principale: la vieille voie remplacée passe en A démonter
+              const vieilleComplCorrespondante=V.find(a=>a.c===p.corde&&a.col===p.couleur&&a.s==='Actuelle');
+              if(vieilleComplCorrespondante){
+                vieilleComplCorrespondante.s='A démonter';
+              }
               cordesPlanifieesCompl.add(p.corde);
               console.log('Compl OK: C'+p.corde+' '+p.couleur+' '+p.cotNew);
             });
