@@ -1391,12 +1391,20 @@ async function genPlanFull(){
       }
 
       // R6: couleur interdite sur C-1 ou C+1 (même couleur sur corde voisine)
-      const colBase=p.couleur.split(' ')[0];
+      const colBase=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/)[0];
       const couleurVoisine=[-1,1].some(d=>{
         return V.filter(x=>x.c===p.corde+d&&x.s!=='Démontée').some(x=>x.col.includes(colBase));
       });
       if(couleurVoisine){
         violations.push({p,raison:'COULEUR_VOISINE_'+p.couleur+'_C'+p.corde});return false;
+      }
+
+      // R7: même cotation interdite sur C-1 ou C+1 (deux voies identiques côte à côte)
+      const cotVoisine=[-1,1].some(d=>{
+        return V.filter(x=>x.c===p.corde+d&&(x.s==='Actuelle'||x.s==='A ouvrir')).some(x=>x.cot===p.cotNew);
+      });
+      if(cotVoisine){
+        violations.push({p,raison:'COTATION_VOISINE_'+p.cotNew+'_C'+p.corde});return false;
       }
 
       cordesVues.add(p.corde);
@@ -1483,6 +1491,13 @@ async function genPlanFull(){
               // Tolérer surplus +1 si cotation absente de la zone
               if(surpR>1||(surpR===1&&nbZR>0)){console.warn('Compl surplus:',p.cotNew,surpR);return;}
               if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Compl secteur:',p.corde,p.cotNew);return;}
+              // Couleur identique déjà présente sur une corde voisine (C-1/C+1) → refuser
+              const colBaseC=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/)[0];
+              const conflitCoulVoisine=V.some(a=>(a.c===p.corde-1||a.c===p.corde+1)&&a.s!=='Démontée'&&a.col.includes(colBaseC));
+              if(conflitCoulVoisine){console.warn('Compl couleur voisine:',p.corde,p.couleur);return;}
+              // Même cotation déjà présente sur une corde voisine (C-1/C+1) → refuser
+              const conflitCotVoisine=V.some(a=>(a.c===p.corde-1||a.c===p.corde+1)&&(a.s==='Actuelle'||a.s==='A ouvrir')&&a.cot===p.cotNew);
+              if(conflitCotVoisine){console.warn('Compl cotation voisine:',p.corde,p.cotNew);return;}
               V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:130,date:''});
               // Même règle qu'à la génération principale: la vieille voie remplacée passe en A démonter
               const vieilleComplCorrespondante=V.find(a=>a.c===p.corde&&a.col===p.couleur&&a.s==='Actuelle');
