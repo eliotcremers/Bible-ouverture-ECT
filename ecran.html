@@ -184,6 +184,16 @@ const getCCBackground=col=>{
   return getCC(col);
 };
 
+// Âge réel calculé depuis la date d'ouverture (le champ v.age stocké peut être périmé).
+// Renvoie le nombre de jours écoulés, ou null si pas de date valide.
+const ageReel=v=>{
+  if(!v.date)return null;
+  const d=new Date(v.date);
+  if(isNaN(d.getTime()))return null;
+  const diff=Math.floor((Date.now()-d.getTime())/(1000*60*60*24));
+  return diff>=0?diff:null;
+};
+
 async function fetchVoies(){
   try{
     const r=await fetch(SUPA_URL+'/rest/v1/ect_storage?key=eq.'+encodeURIComponent(SK)+'&select=value',{
@@ -262,7 +272,8 @@ function render(V){
         box.appendChild(badge);
       }
       // Badge NEW pour les voies actives ouvertes depuis moins de 2 semaines (14 jours)
-      if(!estDem && typeof v.age==='number' && v.age<14){
+      const ageJours=ageReel(v);
+      if(!estDem && ageJours!==null && ageJours<14){
         const badgeNew=document.createElement('span');
         badgeNew.className='badge-new';
         badgeNew.textContent='NEW';
