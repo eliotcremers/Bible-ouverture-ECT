@@ -1240,9 +1240,15 @@ async function genPlanFull(){
   const dedup=new Map();
   aOuvrirRaw.forEach(v=>{const k=v.c+'/'+v.col;const ex=dedup.get(k);if(!ex||((!ex.cot||ex.cot==='?')&&v.cot&&v.cot!=='?'))dedup.set(k,v);});
   const aOuvrir=[...dedup.values()];
-  // Séparer figées (à exclure du prompt) et non figées (à soumettre à l'IA)
-  const figees=aOuvrir.filter(v=>v.fige&&v.cot);
-  const aTraiter=aOuvrir.filter(v=>!v.fige);
+  // Une "ouverture pure" = voie A ouvrir sans aucune voie Actuelle/A démonter de même couleur
+  // sur la corde (typiquement parce que l'ancienne a déjà été descendue pour récupérer les prises).
+  // Ces voies sont PROTÉGÉES : jamais recotées ni supprimées par l'IA, comme les figées.
+  const estOuverturePure=v=>!V.some(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
+  // Séparer: figées + ouvertures pures (protégées) vs à traiter par l'IA
+  // Ouvertures pures AVEC cotation = protégées comme les figées (jamais modifiées).
+  // Ouvertures pures SANS cotation = à coter par l'IA, mais corde+couleur préservées (jamais supprimées).
+  const figees=aOuvrir.filter(v=>(v.fige||(estOuverturePure(v)&&v.cot))&&v.cot);
+  const aTraiter=aOuvrir.filter(v=>!v.fige&&!(estOuverturePure(v)&&v.cot));
   // Vieilles : >100% en priorité, puis 80-100% pour compléter
   // Triées par âge décroissant = les plus vieilles d'abord
   // Calcul des surplus pour prioriser les vieilles à démonter
@@ -1478,7 +1484,8 @@ async function genPlanFull(){
     // On ne garde qu'une seule voie dure (la plus prioritaire), les slots libérés
     // seront ensuite remplis par la complétion avec des voies normales.
     const SEUIL8b=COT.indexOf('8b');
-    const voiesDures=V.filter(v=>v.s==='A ouvrir'&&v.cot&&COT.indexOf(v.cot)>=SEUIL8b);
+    // Ne jamais toucher aux voies figées ni aux ouvertures pures protégées
+    const voiesDures=V.filter(v=>v.s==='A ouvrir'&&v.cot&&COT.indexOf(v.cot)>=SEUIL8b&&!v.fige&&!estOuverturePure(v));
     if(voiesDures.length>1){
       // Score de priorité: plus la vieille remplacée est ancienne, plus on garde
       const scored=voiesDures.map(v=>{
@@ -1566,13 +1573,16 @@ async function genPlanFull(){
                 if(nbDur>=1){console.warn('Compl max 1 voie 8b+:',p.cotNew);return;}
               }
               if(cordesPlanifieesCompl.has(p.corde)){console.warn('Compl doublon:',p.corde);return;}
-              // Recalculer surplus en temps réel
+              // Surplus: on déduit la vieille voie de cette corde qui va partir (remplacement neutre).
+              const vieilleRemplacee=V.find(a=>a.c===p.corde&&(a.s==='Actuelle')&&a.col===p.couleur);
               const ctR={};V.filter(v=>v.s==='Actuelle').forEach(v=>{ctR[v.cot]=(ctR[v.cot]||0)+1;});
               V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctR[v.cot]=(ctR[v.cot]||0)+1;});
-              const surpR=(ctR[p.cotNew]||0)-(IDEAL_G[p.cotNew]||0);
+              // Retirer la vieille remplacée du compte (elle part)
+              if(vieilleRemplacee&&ctR[vieilleRemplacee.cot])ctR[vieilleRemplacee.cot]--;
+              const surpR=(ctR[p.cotNew]||0)+1-(IDEAL_G[p.cotNew]||0); // +1 pour la nouvelle voie
               const nbZR=V.filter(x=>Math.abs(x.c-p.corde)<=5&&x.s==='Actuelle'&&x.cot===p.cotNew).length;
-              // Tolérer surplus +1 si cotation absente de la zone
-              if(surpR>1||(surpR===1&&nbZR>0)){console.warn('Compl surplus:',p.cotNew,surpR);return;}
+              // Tolérer surplus +1 (souple pour permettre de compléter à 12)
+              if(surpR>1){console.warn('Compl surplus:',p.cotNew,surpR);return;}
               if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Compl secteur:',p.corde,p.cotNew);return;}
               // Couleur identique déjà présente sur une corde voisine (C-1/C+1) → refuser
               const colBaseC=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/)[0];
