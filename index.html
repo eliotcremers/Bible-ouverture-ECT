@@ -1257,13 +1257,18 @@ async function genPlanFull(){
   // 2. Dépassées (>100%) — priorité normale
   // 3. 80-100% — si pas assez
   // 4. 50-80% — dernier recours SEULEMENT si aucune autre option
-  // Minimum 80% — pas de voies sous ce seuil
-  // Ordre: en surplus d'abord (pour réduire les surplus), puis dépassées, puis 80-100%
+  // Priorité 80%+ : en surplus d'abord (réduit les surplus), puis dépassées, puis 80-100%.
+  // Fallback progressif sous 80% seulement si pas assez de candidates pour viser 12 voies.
   const vieillesTriSurplus=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&surplusCotsVieilles.includes(v.cot)).sort((a,b)=>b.age-a.age);
   const vieillesOver=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1&&!surplusCotsVieilles.includes(v.cot)).sort((a,b)=>b.age-a.age);
   const vieillesNear=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&gr(v)<1&&!surplusCotsVieilles.includes(v.cot)).sort((a,b)=>b.age-a.age);
-  // Pas de fallback sous 80%
-  const vieilles=[...vieillesTriSurplus,...vieillesOver,...vieillesNear];
+  let vieilles=[...vieillesTriSurplus,...vieillesOver,...vieillesNear];
+  // Si moins de 12 candidates à 80%+, compléter la réserve avec des voies plus jeunes (75%, 70%...)
+  if(vieilles.length<12){
+    const dejaSel=new Set(vieilles.map(v=>v.id));
+    const sous80=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.5&&gr(v)<0.8&&!dejaSel.has(v.id)).sort((a,b)=>b.age-a.age);
+    vieilles=[...vieilles,...sous80];
+  }
   const ct=ac();
   const ctPlan={...ct};V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctPlan[v.cot]=(ctPlan[v.cot]||0)+1;});
   const manquesCritiques=COT.filter(c=>(ctPlan[c]||0)<(IDEAL_G[c]||0)&&((IDEAL_G[c]||0)-(ctPlan[c]||0))>=2).map(c=>c+':-'+((IDEAL_G[c]||0)-(ctPlan[c]||0)));
@@ -1469,6 +1474,28 @@ async function genPlanFull(){
       }
     }
 
+    // ── LIMITE MAX 1 VOIE >=8b (avant complétion, pour libérer les slots) ──────
+    // On ne garde qu'une seule voie dure (la plus prioritaire), les slots libérés
+    // seront ensuite remplis par la complétion avec des voies normales.
+    const SEUIL8b=COT.indexOf('8b');
+    const voiesDures=V.filter(v=>v.s==='A ouvrir'&&v.cot&&COT.indexOf(v.cot)>=SEUIL8b);
+    if(voiesDures.length>1){
+      // Score de priorité: plus la vieille remplacée est ancienne, plus on garde
+      const scored=voiesDures.map(v=>{
+        const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='A démonter'||a.s==='Actuelle'));
+        return {v, prio: vieille?gr(vieille):0};
+      }).sort((a,b)=>b.prio-a.prio);
+      // Garder la 1ère, retirer les autres
+      const aRetirer=scored.slice(1);
+      aRetirer.forEach(({v})=>{
+        // Si cette voie dure remplaçait une vieille passée en "A démonter", la restaurer en Actuelle
+        const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
+        if(vieille)vieille.s='Actuelle';
+        V=V.filter(x=>x.id!==v.id);
+      });
+      console.log('Nettoyage 8b+: '+aRetirer.length+' voie(s) dure(s) en trop retirée(s)');
+    }
+
     // Compléter les slots restants si l'IA n'a pas proposé 12 voies
     const slotsRestants=Math.max(0,12-V.filter(v=>v.s==='A ouvrir').length);
     if(slotsRestants>0){
@@ -1484,13 +1511,25 @@ async function genPlanFull(){
       const manquesCompl=COT.filter(c=>(ctPlanCompl[c]||0)<(IDEAL_G[c]||0))
         .map(c=>c+':-'+((IDEAL_G[c]||0)-(ctPlanCompl[c]||0))).join(', ');
 
-      // Même logique de tri: surplus d'abord, puis dépassées, puis par âge
-      // Minimum 80% — même règle pour la complétion
-      const vieillesComplSurplus=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&surplusCotsCompl.includes(v.cot)&&!cordesPlanifieesCompl.has(v.c)).sort((a,b)=>b.age-a.age);
-      const vieillesComplOver=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1&&!surplusCotsCompl.includes(v.cot)&&!cordesPlanifieesCompl.has(v.c)).sort((a,b)=>b.age-a.age);
-      const vieillesComplNear=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&gr(v)<1&&!surplusCotsCompl.includes(v.cot)&&!cordesPlanifieesCompl.has(v.c)).sort((a,b)=>b.age-a.age);
-      // Pas de fallback sous 80%
-      const candidatsCompl=[...vieillesComplSurplus,...vieillesComplOver,...vieillesComplNear].slice(0,slotsRestants*5);
+      // Tri par priorité: surplus d'abord (réduit les surplus), puis dépassées, puis par âge décroissant.
+      // On vise 80%+ en priorité, mais on descend progressivement si pas assez de candidates
+      // pour atteindre 12 voies (fallback jusqu'à 50%).
+      const libre=v=>!cordesPlanifieesCompl.has(v.c);
+      const vieillesComplSurplus=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&surplusCotsCompl.includes(v.cot)&&libre(v)).sort((a,b)=>b.age-a.age);
+      const vieillesComplOver=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1&&!surplusCotsCompl.includes(v.cot)&&libre(v)).sort((a,b)=>b.age-a.age);
+      const vieillesComplNear=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&gr(v)<1&&!surplusCotsCompl.includes(v.cot)&&libre(v)).sort((a,b)=>b.age-a.age);
+      // Fallback progressif sous 80% (uniquement si pas assez de candidates au-dessus)
+      const dejaListees=new Set();
+      [...vieillesComplSurplus,...vieillesComplOver,...vieillesComplNear].forEach(v=>dejaListees.add(v.id));
+      const vieillesCompl70=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.7&&gr(v)<0.8&&libre(v)&&!dejaListees.has(v.id)).sort((a,b)=>b.age-a.age);
+      const vieillesCompl60=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.6&&gr(v)<0.7&&libre(v)&&!dejaListees.has(v.id)).sort((a,b)=>b.age-a.age);
+      const vieillesCompl50=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.5&&gr(v)<0.6&&libre(v)&&!dejaListees.has(v.id)).sort((a,b)=>b.age-a.age);
+      // Construire la liste en s'arrêtant dès qu'on a assez de candidates pour les slots
+      let candidatsCompl=[...vieillesComplSurplus,...vieillesComplOver,...vieillesComplNear];
+      if(candidatsCompl.length<slotsRestants)candidatsCompl=[...candidatsCompl,...vieillesCompl70];
+      if(candidatsCompl.length<slotsRestants)candidatsCompl=[...candidatsCompl,...vieillesCompl60];
+      if(candidatsCompl.length<slotsRestants)candidatsCompl=[...candidatsCompl,...vieillesCompl50];
+      candidatsCompl=candidatsCompl.slice(0,slotsRestants*5);
 
       if(candidatsCompl.length>0){
         const NL2=String.fromCharCode(10);
