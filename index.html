@@ -1383,7 +1383,7 @@ async function genPlanFull(){
       if(!p.corde||!p.couleur||!p.cotNew)return false;
       // Couleur doit être une couleur réelle connue (CC) — pas une couleur inventée par l'IA
       const colBaseValide=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/).filter(Boolean);
-      const couleurConnue=colBaseValide.every(cb=>Object.keys(CC).some(k=>cb.includes(k)||k.includes(cb)));
+      const couleurConnue=colBaseValide.every(cb=>{const cbL=cb.toLowerCase();return Object.keys(CC).some(k=>{const kL=k.toLowerCase();return cbL.includes(kL)||kL.includes(cbL);});});
       if(!couleurConnue){violations.push({p,raison:'COULEUR_INCONNUE_'+p.couleur});return false;}
 
       // R1: max 1 voie par corde
@@ -1456,8 +1456,15 @@ async function genPlanFull(){
     if(violations.length)console.warn('Violations:',violations.map(v=>v.raison+'(C'+v.p.corde+'/'+v.p.cotNew+')'));
     // Appliquer les voies valides
     planFiltre.forEach(p=>{
+      // Priorité: si une ouverture pure SANS cotation existe déjà sur cette corde,
+      // on lui applique la cotation en gardant SA couleur d'origine (l'IA a pu proposer
+      // une autre couleur, mais la voie physique existe déjà avec sa couleur).
+      const ouverturePureSansCot=V.find(x=>x.c===p.corde&&x.s==='A ouvrir'&&!x.cot&&!x.fige);
       const ex=V.find(x=>x.c===p.corde&&x.col===p.couleur&&x.s==='A ouvrir');
-      if(ex){
+      if(ouverturePureSansCot&&!ex){
+        // Coter l'ouverture pure existante en conservant sa couleur
+        ouverturePureSansCot.cot=p.cotNew;
+      } else if(ex){
         if(!ex.fige)ex.cot=p.cotNew;
       } else {
         V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
@@ -1565,7 +1572,7 @@ async function genPlanFull(){
               if(!p.corde||!p.couleur||!p.cotNew)return;
               // Couleur réelle uniquement (jamais une couleur inventée)
               const cbVal=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/).filter(Boolean);
-              const colOk=cbVal.every(cb=>Object.keys(CC).some(k=>cb.includes(k)||k.includes(cb)));
+              const colOk=cbVal.every(cb=>{const cbL=cb.toLowerCase();return Object.keys(CC).some(k=>{const kL=k.toLowerCase();return cbL.includes(kL)||kL.includes(cbL);});});
               if(!colOk){console.warn('Compl couleur inconnue:',p.couleur);return;}
               // Max 1 voie >=8b sur tout le planning (règle voies très dures)
               if(COT.indexOf(p.cotNew)>=COT.indexOf('8b')){
