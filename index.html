@@ -1099,7 +1099,7 @@ COHERENCE LOCALE: Evite les concentrations — pas 3 fois la meme cotation dans 
 
 GESTION DES SURPLUS: Si une cotation est tres en surplus (+3 ou plus), cherche activement des voies de cette cotation a inclure dans le planning pour reduire le surplus via remplacement.
 
-ELITE: Maximum 2 voies en 8b ou plus dans la salle en meme temps.
+ELITE: Maximum 2 voies en 8b ou plus dans la salle en meme temps. IMPORTANT: ne jamais proposer plus d'UNE seule voie en 8b ou plus dur (8b, 8b+, 8c, 9a) par planification — ces voies tres dures tournent beaucoup moins car peu grimpees.
 
 PRIORITES: En cas de conflit entre plusieurs principes, priorise dans cet ordre:
 1. Respecter les limites physiques par corde (non negociable)
@@ -1365,6 +1365,7 @@ async function genPlanFull(){
     // Validation: une seule voie par corde, pas de surplus
     // ── VALIDATION JS STRICTE ─────────────────────────────────────────
     const cordesVues=new Set();
+    let cordesVues8b=V.filter(x=>x.s==='A ouvrir'&&x.cot&&COT.indexOf(x.cot)>=COT.indexOf('8b')).length; // inclut voies >=8b déjà planifiées/figées
     const violations=[];
 
     const planFiltre=plan.filter(p=>{
@@ -1426,6 +1427,16 @@ async function genPlanFull(){
       });
       if(cotVoisine){
         violations.push({p,raison:'COTATION_VOISINE_'+p.cotNew+'_C'+p.corde});return false;
+      }
+
+      // R8: maximum 1 voie de 8b ou plus dur par planning (ces voies tournent peu)
+      const SEUIL_DUR=COT.indexOf('8b');
+      if(COT.indexOf(p.cotNew)>=SEUIL_DUR){
+        const dejaDurPlan=cordesVues8b||0;
+        if(dejaDurPlan>=1){
+          violations.push({p,raison:'MAX_1_VOIE_8b+_PAR_PLANNING_'+p.cotNew});return false;
+        }
+        cordesVues8b=dejaDurPlan+1;
       }
 
       cordesVues.add(p.corde);
@@ -1510,6 +1521,11 @@ async function genPlanFull(){
               const cbVal=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/).filter(Boolean);
               const colOk=cbVal.every(cb=>Object.keys(CC).some(k=>cb.includes(k)||k.includes(cb)));
               if(!colOk){console.warn('Compl couleur inconnue:',p.couleur);return;}
+              // Max 1 voie >=8b sur tout le planning (règle voies très dures)
+              if(COT.indexOf(p.cotNew)>=COT.indexOf('8b')){
+                const nbDur=V.filter(x=>x.s==='A ouvrir'&&x.cot&&COT.indexOf(x.cot)>=COT.indexOf('8b')).length;
+                if(nbDur>=1){console.warn('Compl max 1 voie 8b+:',p.cotNew);return;}
+              }
               if(cordesPlanifieesCompl.has(p.corde)){console.warn('Compl doublon:',p.corde);return;}
               // Recalculer surplus en temps réel
               const ctR={};V.filter(v=>v.s==='Actuelle').forEach(v=>{ctR[v.cot]=(ctR[v.cot]||0)+1;});
