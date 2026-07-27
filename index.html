@@ -696,6 +696,18 @@ function rSim(){
 async function loadAll(){
   document.getElementById('loading-screen').style.display='flex';
   try{const r=await window.storage.get(SK);V=r&&r.value?JSON.parse(r.value):[];}catch{V=[];}
+  // Recalculer l'âge réel depuis la date d'ouverture à chaque chargement.
+  // Le champ v.age stocké peut être périmé (figé lors d'une ancienne sauvegarde) ;
+  // on le rafraîchit ici pour que toute l'app (planning, %, stats) utilise l'âge exact.
+  V.forEach(v=>{
+    if(v.date && (v.s==='Actuelle'||v.s==='A démonter')){
+      const d=new Date(v.date);
+      if(!isNaN(d.getTime())){
+        const j=Math.floor((new Date(TODAY)-d)/86400000);
+        if(j>=0)v.age=j;
+      }
+    }
+  });
   try{const r=await window.storage.get(OK);OUS=r&&r.value?JSON.parse(r.value):DEFAULT_OUS;if(!OUS.length)OUS=DEFAULT_OUS;}catch{OUS=DEFAULT_OUS;}
   try{const r=await window.storage.get(CK);CORBEILLE=r&&r.value?JSON.parse(r.value):[];}catch{CORBEILLE=[];}
   try{const r=await window.storage.get(IK);if(r&&r.value)IDEAL_G=JSON.parse(r.value);}catch{}
