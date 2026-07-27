@@ -1369,6 +1369,10 @@ async function genPlanFull(){
 
     const planFiltre=plan.filter(p=>{
       if(!p.corde||!p.couleur||!p.cotNew)return false;
+      // Couleur doit être une couleur réelle connue (CC) — pas une couleur inventée par l'IA
+      const colBaseValide=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/).filter(Boolean);
+      const couleurConnue=colBaseValide.every(cb=>Object.keys(CC).some(k=>cb.includes(k)||k.includes(cb)));
+      if(!couleurConnue){violations.push({p,raison:'COULEUR_INCONNUE_'+p.couleur});return false;}
 
       // R1: max 1 voie par corde
       if(cordesVues.has(p.corde)){
@@ -1479,18 +1483,21 @@ async function genPlanFull(){
 
       if(candidatsCompl.length>0){
         const NL2=String.fromCharCode(10);
+        const listeCandidats=candidatsCompl.map((v,i)=>{
+          const enSurplus=surplusCotsCompl.includes(v.cot);
+          return '#'+(i+1)+' corde='+v.c+' couleur="'+v.col+'" (remplace '+v.cot+', '+Math.round(gr(v)*100)+'%)'
+            +(enSurplus?' ★PRIORITE':'');
+        }).join(NL2);
         const promptCompl=
           'Complète le planning avec '+slotsRestants+' voie(s) supplémentaire(s).'+NL2
+          +'REGLE ABSOLUE: tu DOIS choisir uniquement parmi la liste de candidats ci-dessous.'+NL2
+          +'Recopie EXACTEMENT le numero de corde et la couleur du candidat choisi. N\'invente JAMAIS de couleur.'+NL2
+          +'Les seules couleurs qui existent sont: '+Object.keys(CC).join(', ')+'.'+NL2
           +'MANQUES_A_COMBLER: '+(manquesCompl||'aucun')+NL2
           +'COTATIONS_INTERDITES: '+surplusCotsCompl.join(', ')+NL2
-          +'REGLES: respecter min/max par corde, ecart min 2 grades vs REMPLACE.'+NL2
-          +'CHOISIS '+slotsRestants+' voie(s) parmi ces candidats et propose une cotation valide:'+NL2
-          +candidatsCompl.map(v=>{
-            const enSurplus=surplusCotsCompl.includes(v.cot);
-            return buildVoieCtx(v.c,v.col,'',{cot:v.cot,age:v.age})
-              +' | '+Math.round(gr(v)*100)+'%'
-              +(enSurplus?' ★REMPLACER_EN_PRIORITE':'');
-          }).join(NL2);
+          +'REGLE cotation: respecter min/max par corde, ecart min 2 grades vs la cotation remplacee.'+NL2
+          +'CANDIDATS (choisis-en '+slotsRestants+', reprends corde+couleur a l\'identique):'+NL2
+          +listeCandidats;
 
         try{
           const replyCompl=await callAnthropicAPI(planSys(),[{role:'user',content:promptCompl}],1000);
@@ -1499,6 +1506,10 @@ async function genPlanFull(){
           if(planCompl){
             planCompl.forEach(p=>{
               if(!p.corde||!p.couleur||!p.cotNew)return;
+              // Couleur réelle uniquement (jamais une couleur inventée)
+              const cbVal=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/).filter(Boolean);
+              const colOk=cbVal.every(cb=>Object.keys(CC).some(k=>cb.includes(k)||k.includes(cb)));
+              if(!colOk){console.warn('Compl couleur inconnue:',p.couleur);return;}
               if(cordesPlanifieesCompl.has(p.corde)){console.warn('Compl doublon:',p.corde);return;}
               // Recalculer surplus en temps réel
               const ctR={};V.filter(v=>v.s==='Actuelle').forEach(v=>{ctR[v.cot]=(ctR[v.cot]||0)+1;});
