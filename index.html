@@ -189,9 +189,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
     <button class="btn btnp" id="btn-gen" onclick="genPlanFull()">🗓 Générer planning</button>
     <button class="btn" id="btn-regen" onclick="regenAll()" style="display:none">🔄 Regénérer tout</button>
     <button class="btn" onclick="printPlan()">🖨 Imprimer</button>
-    <span style="display:inline-flex;gap:4px;align-items:center;margin-left:auto">
-      <select id="add-voie-sel" style="padding:7px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--c);color:var(--t);font-size:12px;max-width:260px"></select>
-      <button class="btn" onclick="ajouterVoiePlanning()">➕ Ajouter au planning</button>
+    <span style="position:relative;margin-left:auto">
+      <button class="btn" onclick="toggleAddVoiePanel()">➕ Ajouter une voie</button>
+      <div id="add-voie-panel" style="display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:50;width:280px;background:var(--c);border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden">
+        <div style="display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--bd);font-size:11px;align-items:center">
+          <span style="color:var(--t2)">Trier:</span>
+          <button class="btn-tri" data-tri="age" onclick="setTriAddVoie('age')" style="padding:3px 7px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--t);cursor:pointer;font-size:11px">Âge</button>
+          <button class="btn-tri" data-tri="corde" onclick="setTriAddVoie('corde')" style="padding:3px 7px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--t);cursor:pointer;font-size:11px">Corde</button>
+          <button class="btn-tri" data-tri="cot" onclick="setTriAddVoie('cot')" style="padding:3px 7px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--t);cursor:pointer;font-size:11px">Cotation</button>
+        </div>
+        <div id="add-voie-list" style="max-height:320px;overflow-y:auto"></div>
+      </div>
     </span>
     <span id="plan-load" style="display:none;font-size:11px;color:var(--t2);align-items:center;gap:4px">
       <span class="d2"></span><span class="d2"></span><span class="d2"></span>
@@ -921,38 +929,59 @@ function rCorbeille(){
 // ═══════════════════════════════════════════════════════════════════
 // PLANNING
 // ═══════════════════════════════════════════════════════════════════
-// Remplit le sélecteur d'ajout manuel: voies Actuelle triées de la plus
-// vieille (haut) à la plus jeune (bas), en excluant celles déjà au planning.
-function fillAddVoieSelect(){
-  const sel=document.getElementById('add-voie-sel');
-  if(!sel)return;
-  // Cordes déjà dans le planning (ont une voie A ouvrir ou A démonter)
+// Tri courant du panneau d'ajout ('age' = plus vieille en haut par défaut)
+let triAddVoie='age';
+function setTriAddVoie(t){triAddVoie=t;fillAddVoieList();
+  // mettre en évidence le bouton actif
+  document.querySelectorAll('#add-voie-panel .btn-tri').forEach(b=>{
+    b.style.background=b.dataset.tri===t?'var(--ac)':'var(--bg)';
+    b.style.color=b.dataset.tri===t?'#fff':'var(--t)';
+  });
+}
+function toggleAddVoiePanel(){
+  const p=document.getElementById('add-voie-panel');
+  if(!p)return;
+  const show=p.style.display==='none';
+  p.style.display=show?'block':'none';
+  if(show){fillAddVoieList();setTriAddVoie(triAddVoie);}
+}
+// Remplit la liste du panneau: voies Actuelle (hors planning) selon le tri choisi.
+// Affiche: pastille couleur + corde + cotation + date d'ouverture.
+function fillAddVoieList(){
+  const box=document.getElementById('add-voie-list');
+  if(!box)return;
   const cordesPlan=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c+'/'+v.col));
-  const dispo=V.filter(v=>v.s==='Actuelle'&&!cordesPlan.has(v.c+'/'+v.col))
-    .sort((a,b)=>gr(b)-gr(a)); // plus usée (vieille) en premier
-  sel.innerHTML='<option value="">➕ Choisir une voie à ajouter…</option>'+
-    dispo.map(v=>'<option value="'+v.id+'">C'+v.c+' '+v.col+' '+(v.cot||'?')+' — '+Math.round(gr(v)*100)+'% ('+v.age+'j)</option>').join('');
+  let dispo=V.filter(v=>v.s==='Actuelle'&&!cordesPlan.has(v.c+'/'+v.col));
+  if(triAddVoie==='age')dispo.sort((a,b)=>gr(b)-gr(a)); // plus vieille en haut
+  else if(triAddVoie==='corde')dispo.sort((a,b)=>a.c-b.c);
+  else if(triAddVoie==='cot')dispo.sort((a,b)=>ci(b.cot)-ci(a.cot)); // plus dure en haut
+  if(!dispo.length){box.innerHTML='<div style="padding:14px;font-size:12px;color:var(--t2);text-align:center">Aucune voie disponible</div>';return;}
+  box.innerHTML=dispo.map(v=>{
+    const d=v.date?new Date(v.date).toLocaleDateString('fr-BE',{day:'2-digit',month:'2-digit',year:'2-digit'}):'—';
+    return '<div onclick="ajouterVoiePlanning(\''+v.id+'\')" style="display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--bd);font-size:12px" onmouseover="this.style.background=\'var(--bg)\'" onmouseout="this.style.background=\'transparent\'">'
+      +'<span style="width:14px;height:14px;border-radius:50%;flex-shrink:0;background:'+getCC(v.col)+';border:1px solid rgba(0,0,0,.2)"></span>'
+      +'<span style="font-weight:600;min-width:34px">C'+v.c+'</span>'
+      +'<span style="min-width:38px">'+(v.cot||'?')+'</span>'
+      +'<span style="color:var(--t2);margin-left:auto;font-size:11px">'+d+'</span>'
+      +'</div>';
+  }).join('');
 }
 
-// Ajoute la voie sélectionnée au planning: elle passe en "À démonter" et une
-// ouverture pure (même corde+couleur, sans cotation) est créée pour l'IA.
-async function ajouterVoiePlanning(){
-  const sel=document.getElementById('add-voie-sel');
-  const id=sel?sel.value:'';
-  if(!id){toast('Choisis une voie dans la liste');return;}
+// Ajoute une voie au planning: elle passe en "À démonter" et une ouverture pure
+// (même corde+couleur, sans cotation) est créée pour l'IA.
+async function ajouterVoiePlanning(id){
   const v=V.find(x=>x.id===id);
   if(!v){toast('Voie introuvable');return;}
   v.s='A démonter';
-  // Créer l'ouverture pure associée si elle n'existe pas déjà
   if(!V.some(a=>a.c===v.c&&a.col===v.col&&a.s==='A ouvrir')){
     V.push({id:uid(),c:v.c,col:v.col,cot:'',s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
   }
+  const panel=document.getElementById('add-voie-panel');if(panel)panel.style.display='none';
   await saveV();all();
-  toast('C'+v.c+' '+v.col+' ajoutée au planning (à démonter + à ouvrir)');
+  toast('C'+v.c+' '+v.col+' ajoutée au planning');
 }
 
 function rPlan(){
-  fillAddVoieSelect();
   const aOuvrir=V.filter(v=>v.s==='A ouvrir').sort((a,b)=>a.c-b.c),nb=aOuvrir.length;
   document.getElementById('plan-sc').innerHTML=[{v:nb,l:'À ouvrir',c:'ouv'},{v:aOuvrir.filter(v=>v.cot).length,l:'Cotation définie',c:'ok'},{v:aOuvrir.filter(v=>!v.cot).length,l:'À définir',c:aOuvrir.filter(v=>!v.cot).length>0?'w':'ok'},{v:Math.max(0,12-nb),l:'Slots libres',c:nb<12?'dem':'ok'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
   const btnRegen=document.getElementById('btn-regen');if(btnRegen)btnRegen.style.display=nb>0?'':'none';
