@@ -191,14 +191,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
     <button class="btn" onclick="printPlan()">🖨 Imprimer</button>
     <span style="position:relative;margin-left:auto">
       <button class="btn" onclick="toggleAddVoiePanel()">➕ Ajouter une voie</button>
-      <div id="add-voie-panel" style="display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:50;width:280px;background:var(--c);border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden">
-        <div style="display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--bd);font-size:11px;align-items:center">
+      <div id="add-voie-panel" style="display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:50;width:280px;background:#ffffff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden">
+        <div style="display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--bd);font-size:11px;align-items:center;background:#ffffff;color:#1a1814">
           <span style="color:var(--t2)">Trier:</span>
           <button class="btn-tri" data-tri="age" onclick="setTriAddVoie('age')" style="padding:3px 7px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--t);cursor:pointer;font-size:11px">Âge</button>
           <button class="btn-tri" data-tri="corde" onclick="setTriAddVoie('corde')" style="padding:3px 7px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--t);cursor:pointer;font-size:11px">Corde</button>
           <button class="btn-tri" data-tri="cot" onclick="setTriAddVoie('cot')" style="padding:3px 7px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--t);cursor:pointer;font-size:11px">Cotation</button>
         </div>
-        <div id="add-voie-list" style="max-height:320px;overflow-y:auto"></div>
+        <div id="add-voie-list" style="max-height:320px;overflow-y:auto;color:#1a1814"></div>
       </div>
     </span>
     <span id="plan-load" style="display:none;font-size:11px;color:var(--t2);align-items:center;gap:4px">
@@ -958,7 +958,7 @@ function fillAddVoieList(){
   if(!dispo.length){box.innerHTML='<div style="padding:14px;font-size:12px;color:var(--t2);text-align:center">Aucune voie disponible</div>';return;}
   box.innerHTML=dispo.map(v=>{
     const d=v.date?new Date(v.date).toLocaleDateString('fr-BE',{day:'2-digit',month:'2-digit',year:'2-digit'}):'—';
-    return '<div onclick="ajouterVoiePlanning(\''+v.id+'\')" style="display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--bd);font-size:12px" onmouseover="this.style.background=\'var(--bg)\'" onmouseout="this.style.background=\'transparent\'">'
+    return '<div onclick="ajouterVoiePlanning(\''+v.id+'\')" style="display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--bd);font-size:12px;background:#ffffff" onmouseover="this.style.background=\'#f0ede8\'" onmouseout="this.style.background=\'#ffffff\'">'
       +'<span style="width:14px;height:14px;border-radius:50%;flex-shrink:0;background:'+getCC(v.col)+';border:1px solid rgba(0,0,0,.2)"></span>'
       +'<span style="font-weight:600;min-width:34px">C'+v.c+'</span>'
       +'<span style="min-width:38px">'+(v.cot||'?')+'</span>'
