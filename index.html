@@ -1466,26 +1466,37 @@ async function genPlanFull(){
   // Nombre de voies à coter par l'IA (les non figées)
   let slotsABudgeter=aTraiter.length;
 
-  // Construire le budget: combler les manques par ordre d'ampleur décroissante,
-  // sans jamais dépasser l'idéal (strict), puis souplesse sectorielle sur le reste.
+  // Construire le budget par GAMME pour garantir la VARIÉTÉ ("de tout tout le temps").
+  // Au lieu de vider tous les slots sur le plus gros manque (ce qui concentrait le
+  // planning sur une seule zone), on répartit entre les gammes proportionnellement
+  // à leur manque, en garantissant qu'une gamme en manque reçoive au moins 1 slot.
   const budget={}; // cotation -> nombre de voies à créer
   const manqueDe=c=>(IDEAL_G[c]||0)-((ctRestant[c]||0)+(budget[c]||0));
-  // Phase 1: combler tous les manques réels, les plus gros d'abord
+  // Manque total par gamme (somme des manques positifs de ses cotations)
+  const manqueGamme=g=>g.r.reduce((s,c)=>s+Math.max(0,manqueDe(c)),0);
+  // Allouer 1 slot à une gamme: on le met sur la cotation la plus en manque de cette gamme
+  const allouerDansGamme=g=>{
+    let bestC=null,bestM=0;
+    g.r.forEach(c=>{const m=manqueDe(c);if(m>bestM){bestM=m;bestC=c;}});
+    if(bestC){budget[bestC]=(budget[bestC]||0)+1;return true;}
+    return false;
+  };
   let securite=0;
+  // Tour par tour: tant qu'il reste des slots ET des manques, on donne 1 slot à CHAQUE
+  // gamme encore en manque (round-robin pondéré). Ça garantit que toutes les gammes
+  // avec un manque réel sont servies avant d'en resservir une deux fois.
   while(slotsABudgeter>0&&securite<500){
     securite++;
-    // Trouver la cotation avec le plus grand manque actuel (en tenant compte du budget déjà alloué)
-    let meilleureCot=null,meilleurManque=0;
-    COT.forEach(c=>{
-      const m=manqueDe(c);
-      if(m>meilleurManque){meilleurManque=m;meilleureCot=c;}
-    });
-    if(!meilleureCot)break; // plus aucun manque → phase 2
-    budget[meilleureCot]=(budget[meilleureCot]||0)+1;
-    slotsABudgeter--;
+    // Gammes encore en manque, triées par ampleur de manque décroissante
+    const gammesEnManque=GAMMES.map(g=>({g,m:manqueGamme(g)})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m);
+    if(!gammesEnManque.length)break; // plus aucun manque nulle part
+    // Un tour: donner 1 slot à chaque gamme en manque (la plus en manque d'abord)
+    for(const {g} of gammesEnManque){
+      if(slotsABudgeter<=0)break;
+      if(allouerDansGamme(g))slotsABudgeter--;
+    }
   }
-  // Phase 2 (souplesse): s'il reste des slots après avoir comblé tous les manques,
-  // les laisser libres pour l'équilibre sectoriel (l'IA choisira selon les zones vides).
+  // S'il reste des slots après avoir comblé tous les manques → souplesse sectorielle
   const slotsLibresSecteur=slotsABudgeter;
 
   // Formater le budget pour le prompt
