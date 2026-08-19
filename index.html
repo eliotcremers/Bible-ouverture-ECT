@@ -496,7 +496,11 @@ const GAMMES=[
 const gammeDe=cot=>{const g=GAMMES.find(g=>g.r.includes(cot));return g?g.l:null;};
 const CC={Blue:'#378ADD',Red:'#E24B4A',White:'#9ca3af',Green:'#22c55e',Yellow:'#ca8a04',Black:'#374151',Orange:'#f97316',Pink:'#ec4899',Purple:'#a855f7'};
 const SK='ect_voies_v3',PK='ect_plan_v1',OK='ect_ouvreurs_v1',CK='ect_corbeille_v1',IK='ect_ideal_v1',AK='ect_api_key_v1';
-const TODAY='2026-05-29';
+const TODAY=(()=>{const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());})();
+// Cible de génération: l'IA vise ce nombre de voies au total (ajouts manuels inclus)
+const CIBLE_PLANNING=12;
+// Plafond absolu: la génération ne dépasse jamais ce total (laisse ~6 slots pour ajouts manuels après coup)
+const PLAFOND_PLANNING=18;
 const DEFAULT_OUS=[
   {name:'SimonVW',color:'#3b82f6',role:'Ouvreur'},{name:'Did',color:'#ef4444',role:'Ouvreur'},
   {name:'Arnaud',color:'#22c55e',role:'Ouvreur'},{name:'Gil',color:'#f97316',role:'Ouvreur'},
@@ -731,6 +735,9 @@ async function loadAll(){
       }
     }
   });
+  // Mettre le champ "Semaine du" (résidu agent IA) sur le lundi de la semaine courante
+  const pdEl=document.getElementById('pd');
+  if(pdEl){const t=new Date();const jour=(t.getDay()+6)%7;t.setDate(t.getDate()-jour);const p=n=>String(n).padStart(2,'0');pdEl.value=t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate());}
   try{const r=await window.storage.get(OK);OUS=r&&r.value?JSON.parse(r.value):DEFAULT_OUS;if(!OUS.length)OUS=DEFAULT_OUS;}catch{OUS=DEFAULT_OUS;}
   try{const r=await window.storage.get(CK);CORBEILLE=r&&r.value?JSON.parse(r.value):[];}catch{CORBEILLE=[];}
   try{const r=await window.storage.get(IK);if(r&&r.value)IDEAL_G=JSON.parse(r.value);}catch{}
@@ -972,6 +979,9 @@ function fillAddVoieList(){
 async function ajouterVoiePlanning(id){
   const v=V.find(x=>x.id===id);
   if(!v){toast('Voie introuvable');return;}
+  // Garde-fou: ne pas dépasser le plafond de voies au planning
+  const nbActuel=V.filter(x=>x.s==='A ouvrir').length;
+  if(nbActuel>=PLAFOND_PLANNING){toast('Plafond de '+PLAFOND_PLANNING+' voies atteint — retire une voie d abord');return;}
   v.s='A démonter';
   if(!V.some(a=>a.c===v.c&&a.col===v.col&&a.s==='A ouvrir')){
     V.push({id:uid(),c:v.c,col:v.col,cot:'',s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
@@ -983,7 +993,7 @@ async function ajouterVoiePlanning(id){
 
 function rPlan(){
   const aOuvrir=V.filter(v=>v.s==='A ouvrir').sort((a,b)=>a.c-b.c),nb=aOuvrir.length;
-  document.getElementById('plan-sc').innerHTML=[{v:nb,l:'À ouvrir',c:'ouv'},{v:aOuvrir.filter(v=>v.cot).length,l:'Cotation définie',c:'ok'},{v:aOuvrir.filter(v=>!v.cot).length,l:'À définir',c:aOuvrir.filter(v=>!v.cot).length>0?'w':'ok'},{v:Math.max(0,12-nb),l:'Slots libres',c:nb<12?'dem':'ok'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
+  document.getElementById('plan-sc').innerHTML=[{v:nb,l:'À ouvrir',c:'ouv'},{v:aOuvrir.filter(v=>v.cot).length,l:'Cotation définie',c:'ok'},{v:aOuvrir.filter(v=>!v.cot).length,l:'À définir',c:aOuvrir.filter(v=>!v.cot).length>0?'w':'ok'},{v:Math.max(0,CIBLE_PLANNING-nb),l:'Slots libres',c:nb<CIBLE_PLANNING?'dem':'ok'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
   const btnRegen=document.getElementById('btn-regen');if(btnRegen)btnRegen.style.display=nb>0?'':'none';
   const cont=document.getElementById('plan-cards');if(!cont)return;cont.innerHTML='';
   if(!nb){cont.innerHTML='<div class="plan-empty"><div class="plan-empty-icon">🗓</div><div class="plan-empty-title">Aucune voie à ouvrir</div><div style="font-size:12px;margin-top:4px">Encode des voies "À ouvrir" dans Encoder<br>puis clique "Générer planning" pour les cotations</div></div>';return;}
@@ -1343,13 +1353,13 @@ async function genPlanFull(){
   // 3. 80-100% — si pas assez
   // 4. 50-80% — dernier recours SEULEMENT si aucune autre option
   // Priorité 80%+ : en surplus d'abord (réduit les surplus), puis dépassées, puis 80-100%.
-  // Fallback progressif sous 80% seulement si pas assez de candidates pour viser 12 voies.
+  // Fallback progressif sous 80% seulement si pas assez de candidates pour viser CIBLE_PLANNING voies.
   const vieillesTriSurplus=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&surplusCotsVieilles.includes(v.cot)).sort((a,b)=>b.age-a.age);
   const vieillesOver=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1&&!surplusCotsVieilles.includes(v.cot)).sort((a,b)=>b.age-a.age);
   const vieillesNear=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&gr(v)<1&&!surplusCotsVieilles.includes(v.cot)).sort((a,b)=>b.age-a.age);
   let vieilles=[...vieillesTriSurplus,...vieillesOver,...vieillesNear];
   // Si moins de 12 candidates à 80%+, compléter la réserve avec des voies plus jeunes (75%, 70%...)
-  if(vieilles.length<12){
+  if(vieilles.length<CIBLE_PLANNING){
     const dejaSel=new Set(vieilles.map(v=>v.id));
     const sous80=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.5&&gr(v)<0.8&&!dejaSel.has(v.id)).sort((a,b)=>b.age-a.age);
     vieilles=[...vieilles,...sous80];
@@ -1370,7 +1380,7 @@ async function genPlanFull(){
   const eliteN=V.filter(v=>v.s==='Actuelle'&&['8b','8b+','8c','9a'].includes(v.cot)).length;
   const lignes=[];
   if(aOuvrir.length){lignes.push('=== VOIES A OUVRIR (encodees par le chef ouvreur) ===');aOuvrir.forEach(v=>{const actuelle=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));lignes.push(buildVoieCtx(v.c,v.col,v.cot,actuelle));});}
-  const nbVieilles=Math.max(0,12-aOuvrir.length); // inclut figées + à traiter
+  const nbVieilles=Math.max(0,CIBLE_PLANNING-aOuvrir.length); // inclut figées + à traiter
   if(nbVieilles>0&&vieilles.length){lignes.push('');lignes.push('=== VIEILLES A REMPLACER (choisir '+nbVieilles+' parmi cette liste, de preference sur des cordes differentes de CORDES_DEJA_A_OUVRIR) ===');vieilles.slice(0,Math.min(nbVieilles+10,vieilles.length)).forEach(v=>{const pct=Math.round(gr(v)*100);const actuelle={cot:v.cot,age:v.age};let l=buildVoieCtx(v.c,v.col,'',actuelle);l+=' | ANCIENNETE:'+pct+'%'+(pct>=100?' DEPASSE':'');lignes.push(l);});}
   // Tableau complet cotation vs ideal — avec voies planifiées
   const ctAvec={...ct};
@@ -1691,8 +1701,8 @@ async function genPlanFull(){
       console.log('Nettoyage 8b+: '+aRetirer.length+' voie(s) dure(s) en trop retirée(s)');
     }
 
-    // Compléter les slots restants si l'IA n'a pas proposé 12 voies
-    const slotsRestants=Math.max(0,12-V.filter(v=>v.s==='A ouvrir').length);
+    // Compléter les slots restants si l'IA n'a pas proposé assez de voies
+    const slotsRestants=Math.max(0,CIBLE_PLANNING-V.filter(v=>v.s==='A ouvrir').length);
     if(slotsRestants>0){
       await saveV();
       showLoad('Complétion '+slotsRestants+' slot(s)...');
@@ -1708,7 +1718,7 @@ async function genPlanFull(){
 
       // Tri par priorité: surplus d'abord (réduit les surplus), puis dépassées, puis par âge décroissant.
       // On vise 80%+ en priorité, mais on descend progressivement si pas assez de candidates
-      // pour atteindre 12 voies (fallback jusqu'à 50%).
+      // pour atteindre CIBLE_PLANNING voies (fallback jusqu'à 50%).
       const libre=v=>!cordesPlanifieesCompl.has(v.c);
       const vieillesComplSurplus=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&surplusCotsCompl.includes(v.cot)&&libre(v)).sort((a,b)=>b.age-a.age);
       const vieillesComplOver=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1&&!surplusCotsCompl.includes(v.cot)&&libre(v)).sort((a,b)=>b.age-a.age);
@@ -1769,7 +1779,7 @@ async function genPlanFull(){
               if(vieilleRemplacee&&ctR[vieilleRemplacee.cot])ctR[vieilleRemplacee.cot]--;
               const surpR=(ctR[p.cotNew]||0)+1-(IDEAL_G[p.cotNew]||0); // +1 pour la nouvelle voie
               const nbZR=V.filter(x=>Math.abs(x.c-p.corde)<=5&&x.s==='Actuelle'&&x.cot===p.cotNew).length;
-              // Tolérer surplus +1 (souple pour permettre de compléter à 12)
+              // Tolérer surplus +1 (souple pour permettre de compléter le planning)
               if(surpR>1){console.warn('Compl surplus:',p.cotNew,surpR);return;}
               if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Compl secteur:',p.corde,p.cotNew);return;}
               // Couleur identique déjà présente sur une corde voisine (C-1/C+1) → refuser
