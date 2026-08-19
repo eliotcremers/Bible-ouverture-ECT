@@ -189,6 +189,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
     <button class="btn btnp" id="btn-gen" onclick="genPlanFull()">🗓 Générer planning</button>
     <button class="btn" id="btn-regen" onclick="regenAll()" style="display:none">🔄 Regénérer tout</button>
     <button class="btn" onclick="printPlan()">🖨 Imprimer</button>
+    <span style="display:inline-flex;gap:4px;align-items:center;margin-left:auto">
+      <select id="add-voie-sel" style="padding:7px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--c);color:var(--t);font-size:12px;max-width:260px"></select>
+      <button class="btn" onclick="ajouterVoiePlanning()">➕ Ajouter au planning</button>
+    </span>
     <span id="plan-load" style="display:none;font-size:11px;color:var(--t2);align-items:center;gap:4px">
       <span class="d2"></span><span class="d2"></span><span class="d2"></span>
       <span id="plan-load-txt">Génération…</span>
@@ -471,6 +475,17 @@ function reglesToPrompt(){
 
 
 const COT=['3','4','5a','5b','5c','5c+','6a','6a+','6b','6b+','6c','6c+','7a','7a+','7b','7b+','7c','7c+','8a','8a+','8b','8b+','8c','9a'];
+// Gammes globales (regroupement des cotations par niveau) — utilisées pour détecter
+// les manques par profil physique de corde (dalle/dévers/tête/etc.)
+const GAMMES=[
+  {l:'Très facile',r:['3','4']},
+  {l:'Facile',r:['5a','5b']},
+  {l:'Moyen',r:['5c','5c+','6a','6a+','6b']},
+  {l:'Difficile',r:['6b+','6c','6c+','7a']},
+  {l:'Très difficile',r:['7a+','7b','7b+','7c']},
+  {l:'Extrême',r:['7c+','8a','8a+','8b','8b+','8c','9a']},
+];
+const gammeDe=cot=>{const g=GAMMES.find(g=>g.r.includes(cot));return g?g.l:null;};
 const CC={Blue:'#378ADD',Red:'#E24B4A',White:'#9ca3af',Green:'#22c55e',Yellow:'#ca8a04',Black:'#374151',Orange:'#f97316',Pink:'#ec4899',Purple:'#a855f7'};
 const SK='ect_voies_v3',PK='ect_plan_v1',OK='ect_ouvreurs_v1',CK='ect_corbeille_v1',IK='ect_ideal_v1',AK='ect_api_key_v1';
 const TODAY='2026-05-29';
@@ -906,7 +921,38 @@ function rCorbeille(){
 // ═══════════════════════════════════════════════════════════════════
 // PLANNING
 // ═══════════════════════════════════════════════════════════════════
+// Remplit le sélecteur d'ajout manuel: voies Actuelle triées de la plus
+// vieille (haut) à la plus jeune (bas), en excluant celles déjà au planning.
+function fillAddVoieSelect(){
+  const sel=document.getElementById('add-voie-sel');
+  if(!sel)return;
+  // Cordes déjà dans le planning (ont une voie A ouvrir ou A démonter)
+  const cordesPlan=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c+'/'+v.col));
+  const dispo=V.filter(v=>v.s==='Actuelle'&&!cordesPlan.has(v.c+'/'+v.col))
+    .sort((a,b)=>gr(b)-gr(a)); // plus usée (vieille) en premier
+  sel.innerHTML='<option value="">➕ Choisir une voie à ajouter…</option>'+
+    dispo.map(v=>'<option value="'+v.id+'">C'+v.c+' '+v.col+' '+(v.cot||'?')+' — '+Math.round(gr(v)*100)+'% ('+v.age+'j)</option>').join('');
+}
+
+// Ajoute la voie sélectionnée au planning: elle passe en "À démonter" et une
+// ouverture pure (même corde+couleur, sans cotation) est créée pour l'IA.
+async function ajouterVoiePlanning(){
+  const sel=document.getElementById('add-voie-sel');
+  const id=sel?sel.value:'';
+  if(!id){toast('Choisis une voie dans la liste');return;}
+  const v=V.find(x=>x.id===id);
+  if(!v){toast('Voie introuvable');return;}
+  v.s='A démonter';
+  // Créer l'ouverture pure associée si elle n'existe pas déjà
+  if(!V.some(a=>a.c===v.c&&a.col===v.col&&a.s==='A ouvrir')){
+    V.push({id:uid(),c:v.c,col:v.col,cot:'',s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
+  }
+  await saveV();all();
+  toast('C'+v.c+' '+v.col+' ajoutée au planning (à démonter + à ouvrir)');
+}
+
 function rPlan(){
+  fillAddVoieSelect();
   const aOuvrir=V.filter(v=>v.s==='A ouvrir').sort((a,b)=>a.c-b.c),nb=aOuvrir.length;
   document.getElementById('plan-sc').innerHTML=[{v:nb,l:'À ouvrir',c:'ouv'},{v:aOuvrir.filter(v=>v.cot).length,l:'Cotation définie',c:'ok'},{v:aOuvrir.filter(v=>!v.cot).length,l:'À définir',c:aOuvrir.filter(v=>!v.cot).length>0?'w':'ok'},{v:Math.max(0,12-nb),l:'Slots libres',c:nb<12?'dem':'ok'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
   const btnRegen=document.getElementById('btn-regen');if(btnRegen)btnRegen.style.display=nb>0?'':'none';
@@ -1079,11 +1125,15 @@ ${tableauCot}
 ${reglesStr}
 
 === TA MISSION ===
-Tu dois proposer UNE cotation pour chaque voie listee. Ton objectif est que la salle soit equilibree et que tous les niveaux de grimpeurs trouvent des voies adaptees dans chaque zone.
+Tu dois proposer UNE cotation pour chaque voie listee. Ton objectif est que l ETAT FINAL de la salle (apres application de TOUTES tes propositions) soit le plus proche possible de l ideal, et que tous les niveaux trouvent des voies adaptees dans chaque zone.
+
+CRUCIAL: Tu ne cotes pas les voies isolement. Tu raisonnes sur l ENSEMBLE de tes propositions comme un tout. Chaque cotation que tu ajoutes modifie l equilibre global — tiens compte de tes propres choix precedents. Ex: si tu as deja mis un 7c, n en remets pas un autre sauf si l ideal le demande vraiment.
+
+Un BUDGET_COTATIONS_CIBLE t est fourni: c est la repartition exacte des cotations a creer pour combler les manques REELS de la salle. Suis-le au maximum. C est ta reference principale.
 
 Raisonne en deux temps:
-1. ETAT GLOBAL: Quelles cotations manquent? Lesquelles sont en surplus? Quelles zones de la salle sont sous-representees ou sur-representees?
-2. AFFECTATION: Pour chaque voie a coter, quelle cotation sert le mieux l equilibre global ET l equilibre de la zone locale?
+1. VERIFIE LE BUDGET: la repartition cible te dit combien de chaque cotation creer. Ces cotations comblent des manques reels — priorite absolue.
+2. AFFECTATION: place chaque cotation du budget sur une corde compatible (regles min/max respectees, pas de concentration locale, couleur libre). Si une cotation du budget ne rentre nulle part, choisis la cotation valide la plus proche.
 
 === PRINCIPES ===
 
@@ -1360,6 +1410,108 @@ async function genPlanFull(){
   lignes.push('CORDES_DEJA_A_OUVRIR: '+cordesDejaOuv.join(', '));
   lignes.push('ELITE_>=8b: '+eliteN+(eliteN>=2?' → NE PAS proposer >=8b':''));
   if(!lignes.length){hideLoad();btn.disabled=false;btn.textContent='Générer planning';toast('Encode des voies À ouvrir d abord');return;}
+
+  // ═══════════════════════════════════════════════════════════════════
+  // BUDGET DE COTATIONS — calcul déterministe de la répartition CIBLE
+  // On raisonne sur l'état FINAL de la salle: quelles cotations créer sur
+  // les N voies à ouvrir pour se rapprocher au maximum de l'idéal ?
+  // ═══════════════════════════════════════════════════════════════════
+  const nbVoiesAOuvrir=aTraiter.length+figees.length;
+  // État de départ = voies qui RESTENT (Actuelle non remplacées) + figées déjà cotées
+  // Les voies à traiter (aTraiter) vont être recotées, on part donc de la salle SANS elles.
+  const cordesTraitees=new Set(aTraiter.map(v=>v.c+'/'+v.col));
+  const ctRestant={};
+  V.filter(v=>v.s==='Actuelle'&&!cordesTraitees.has(v.c+'/'+v.col)).forEach(v=>{ctRestant[v.cot]=(ctRestant[v.cot]||0)+1;});
+  // Ajouter les figées (déjà cotées, comptent dans le résultat final)
+  figees.forEach(v=>{if(v.cot)ctRestant[v.cot]=(ctRestant[v.cot]||0)+1;});
+  // Nombre de voies à coter par l'IA (les non figées)
+  let slotsABudgeter=aTraiter.length;
+
+  // Construire le budget: combler les manques par ordre d'ampleur décroissante,
+  // sans jamais dépasser l'idéal (strict), puis souplesse sectorielle sur le reste.
+  const budget={}; // cotation -> nombre de voies à créer
+  const manqueDe=c=>(IDEAL_G[c]||0)-((ctRestant[c]||0)+(budget[c]||0));
+  // Phase 1: combler tous les manques réels, les plus gros d'abord
+  let securite=0;
+  while(slotsABudgeter>0&&securite<500){
+    securite++;
+    // Trouver la cotation avec le plus grand manque actuel (en tenant compte du budget déjà alloué)
+    let meilleureCot=null,meilleurManque=0;
+    COT.forEach(c=>{
+      const m=manqueDe(c);
+      if(m>meilleurManque){meilleurManque=m;meilleureCot=c;}
+    });
+    if(!meilleureCot)break; // plus aucun manque → phase 2
+    budget[meilleureCot]=(budget[meilleureCot]||0)+1;
+    slotsABudgeter--;
+  }
+  // Phase 2 (souplesse): s'il reste des slots après avoir comblé tous les manques,
+  // les laisser libres pour l'équilibre sectoriel (l'IA choisira selon les zones vides).
+  const slotsLibresSecteur=slotsABudgeter;
+
+  // Formater le budget pour le prompt
+  const budgetStr=Object.entries(budget).filter(([,n])=>n>0).sort((a,b)=>COT.indexOf(a[0])-COT.indexOf(b[0])).map(([c,n])=>c+'×'+n).join(', ');
+  const budgetLignes=[
+    '=== BUDGET_COTATIONS_CIBLE (répartition optimale pour combler les manques réels) ===',
+    'Tu vas ouvrir '+aTraiter.length+' voies (hors figées). Pour rapprocher la salle de l\'idéal, la répartition CIBLE est:',
+    '  '+(budgetStr||'aucun manque — équilibre déjà atteint'),
+  ];
+  if(slotsLibresSecteur>0){
+    budgetLignes.push('  + '+slotsLibresSecteur+' voie(s) LIBRE(S): tous les manques réels sont comblés, utilise ces voies pour l\'équilibre sectoriel (combler une gamme absente d\'une zone), en évitant de créer des surplus.');
+  }
+  budgetLignes.push('RÈGLE: respecte ce budget au maximum. Les cotations du budget comblent des manques RÉELS de la salle — priorité absolue. Place-les sur les cordes compatibles en évitant les concentrations locales (2 fois la même cotation sur des cordes proches).');
+  budgetLignes.push('PLAN B (budget élargi): si une cotation du budget ne rentre sur AUCUNE corde disponible (règle min/max incompatible, ou toutes les cordes compatibles sont saturées/occupées), ne laisse pas de trou: choisis la cotation valide la PLUS PROCHE (±1 ou ±2 grades) qui reste dans le même manque ou un manque voisin. Mieux vaut une cotation proche qu\'une voie non attribuée.');
+  // Injecter le budget EN TÊTE du prompt (avant les détails par voie)
+  lignes.unshift('');
+  lignes.unshift(...budgetLignes);
+  console.log('=== BUDGET ===\n'+budgetLignes.join('\n'));
+
+  // ═══════════════════════════════════════════════════════════════════
+  // MANQUES PAR PROFIL PHYSIQUE — éviter qu'une gamme soit absente d'un profil
+  // (dalle, dévers, tête, vertical, dièdre, moulinette, mix)
+  // On regarde l'état FINAL (voies qui restent + budget appliqué) et on repère
+  // les couples profil×gamme totalement vides alors qu'une corde de ce profil
+  // pourrait les accueillir.
+  // ═══════════════════════════════════════════════════════════════════
+  const profilDe=c=>{const r=REGLES[c];return r&&r.type?r.type:'?';};
+  // Recenser les cordes par profil
+  const cordesParProfil={};
+  Object.keys(REGLES).forEach(c=>{const p=profilDe(Number(c));if(!cordesParProfil[p])cordesParProfil[p]=[];cordesParProfil[p].push(Number(c));});
+  // État final simulé: voies Actuelle qui restent + figées + budget (on ne connaît pas encore les cordes du budget,
+  // donc on regarde ce qui EXISTE déjà par profil×gamme pour détecter les absences)
+  const profilGammePresent={}; // "profil|gamme" -> count
+  V.filter(v=>v.s==='Actuelle'||(v.s==='A ouvrir'&&v.cot)).forEach(v=>{
+    const p=profilDe(v.c),g=gammeDe(v.cot);
+    if(p&&g){const k=p+'|'+g;profilGammePresent[k]=(profilGammePresent[k]||0)+1;}
+  });
+  // Pour chaque profil, quelles gammes sont ABSENTES alors qu'une corde du profil pourrait les accueillir ?
+  const manquesProfil=[];
+  Object.entries(cordesParProfil).forEach(([profil,cordes])=>{
+    if(profil==='?')return;
+    GAMMES.forEach(g=>{
+      const k=profil+'|'+g.l;
+      if((profilGammePresent[k]||0)===0){
+        // Une corde de ce profil peut-elle accueillir cette gamme (règle min/max compatible) ?
+        const cordeCompatible=cordes.find(c=>{
+          const r=REGLES[c];if(!r)return false;
+          const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
+          return g.r.some(cot=>{const i=COT.indexOf(cot);return i>=iMin&&i<=iMax;});
+        });
+        if(cordeCompatible){
+          manquesProfil.push(profil+' → gamme "'+g.l+'" ABSENTE (ex: corde C'+cordeCompatible+' compatible)');
+        }
+      }
+    });
+  });
+  if(manquesProfil.length){
+    lignes.push('');
+    lignes.push('=== MANQUES PAR PROFIL PHYSIQUE (gammes absentes d\'un profil — à combler si possible) ===');
+    lignes.push('Chaque profil (dalle, dévers, tête...) devrait offrir de la variété. Ces couples profil/gamme sont VIDES:');
+    manquesProfil.forEach(m=>lignes.push('  '+m));
+    lignes.push('Si une voie de ton budget peut combler un de ces manques (bonne gamme + corde du bon profil), privilégie-le.');
+    console.log('=== MANQUES PROFIL ===\n'+manquesProfil.join('\n'));
+  }
+
   const prompt=lignes.join(NL);
   console.log('=== PROMPT ===\n'+prompt);
   try{
