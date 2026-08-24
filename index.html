@@ -828,9 +828,13 @@ function rv(){
     const vb=sk==='c'?b.c:sk==='age'?gr(b):sk==='cot'?ci(b.cot):String(b[sk]||'');
     return typeof va==='string'?va.localeCompare(vb)*sd:(va-vb)*sd;
   });
-  const act=V.filter(v=>v.s==='Actuelle').length,dem=V.filter(v=>v.s==='A démonter').length;
-  const ouv=V.filter(v=>v.s==='A ouvrir').length,old=V.filter(v=>gr(v)>=1&&v.s==='Actuelle').length;
-  document.getElementById('sc').innerHTML=[{v:act,l:'Actives',c:'ok'},{v:dem,l:'À démonter',c:'dem'},{v:ouv,l:'À ouvrir',c:'ouv'},{v:old,l:'Dépassées',c:'w'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
+  const dem=V.filter(v=>v.s==='A démonter').length;
+  // "Actives" = voies physiquement sur le mur = Actuelle + À démonter (encore présentes tant que non descendues)
+  const act=V.filter(v=>v.s==='Actuelle'||v.s==='A démonter').length;
+  const ouv=V.filter(v=>v.s==='A ouvrir').length;
+  // "Total voies" = toutes les voies physiquement sur le mur (Actuelle + À démonter)
+  const totalMur=V.filter(v=>v.s==='Actuelle'||v.s==='A démonter').length;
+  document.getElementById('sc').innerHTML=[{v:act,l:'Actives',c:'ok'},{v:dem,l:'À démonter',c:'dem'},{v:ouv,l:'À ouvrir',c:'ouv'},{v:totalMur,l:'Total voies',c:'ok'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
   const tbody=document.getElementById('vb');tbody.innerHTML='';
   list.forEach(v=>{
     const r=gr(v),p=Math.round(r*100),co=acol(r),dc=getCC(v.col),prov=isProvisoire(v);
@@ -848,7 +852,7 @@ function rv(){
     bd.textContent=v.s==='A démonter'?'Descendue ✓':'→ Démonter';
     bd.addEventListener('click',()=>{
       if(v.s==='A démonter'){v.s='Démontée';v.dateDem=TODAY;saveV();all();toast('C'+v.c+' '+v.col+' → Démontée ✓');}
-      else{v.s='A démonter';autoAddAOuvrir(v);saveV();all();toast('C'+v.c+' '+v.col+' → À démonter');}
+      else{v.s='A démonter';delete v.demPlan;autoAddAOuvrir(v);saveV();all();toast('C'+v.c+' '+v.col+' → À démonter');}
     });
     ra.appendChild(bd);
     const bt2=document.createElement('button');bt2.className='btn btnd';bt2.style.cssText='padding:2px 7px;font-size:10px';bt2.textContent='🗑';
@@ -879,7 +883,7 @@ function openPopup(id,tr){
 }
 function closePopup(){document.getElementById('popup').style.display='none';document.getElementById('overlay').style.display='none';document.querySelectorAll('tr.editing').forEach(r=>r.classList.remove('editing'));peId=null;}
 function peSave(){const v=V.find(x=>x.id===peId);if(!v)return;v.c=parseInt(document.getElementById('pe-c').value)||v.c;v.col=document.getElementById('pe-col').value||v.col;v.cot=document.getElementById('pe-cot').value||v.cot;v.s=document.getElementById('pe-s').value;v.ou=document.getElementById('pe-ou').value;v.n=document.getElementById('pe-n').value;const d=document.getElementById('pe-date').value;if(d){v.date=d;v.age=cAge(d);}saveV();all();closePopup();toast('C'+v.c+' '+v.col+' mis à jour ✓');}
-function peDem(){const v=V.find(x=>x.id===peId);if(!v)return;if(v.s==='A démonter'){v.s='Démontée';v.dateDem=TODAY;saveV();all();closePopup();toast('C'+v.c+' '+v.col+' → Démontée ✓');}else{v.s='A démonter';autoAddAOuvrir(v);saveV();all();closePopup();toast('C'+v.c+' '+v.col+' → À démonter');}}
+function peDem(){const v=V.find(x=>x.id===peId);if(!v)return;if(v.s==='A démonter'){v.s='Démontée';v.dateDem=TODAY;saveV();all();closePopup();toast('C'+v.c+' '+v.col+' → Démontée ✓');}else{v.s='A démonter';delete v.demPlan;autoAddAOuvrir(v);saveV();all();closePopup();toast('C'+v.c+' '+v.col+' → À démonter');}}
 
 // ═══════════════════════════════════════════════════════════════════
 // ENCODAGE
@@ -910,7 +914,7 @@ function enc_dem(){
   const v=V.find(x=>x.c===c&&x.col===col&&x.cot===cot);
   if(!v){toast('Voie introuvable');return;}
   if(v.s==='A démonter'){v.s='Démontée';v.dateDem=TODAY;saveV();all();toast('C'+c+' '+col+' '+cot+' → Démontée ✓');}
-  else{v.s='A démonter';autoAddAOuvrir(v);saveV();all();toast('C'+c+' '+col+' '+cot+' → À démonter');}
+  else{v.s='A démonter';delete v.demPlan;autoAddAOuvrir(v);saveV();all();toast('C'+c+' '+col+' '+cot+' → À démonter');}
 }
 function enc_clr(){['fc','fcol','fcot','fdt','fn'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});document.getElementById('fst').value='Actuelle';document.getElementById('fdu').value='108';['w-dev','w-col','w-ideal'].forEach(id=>document.getElementById(id).style.display='none');document.getElementById('form-title').textContent='Nouvelle voie';enc_eid=null;}
 function updOuSel(){['fou','pe-ou'].forEach(id=>{const sel=document.getElementById(id);if(!sel)return;const cur=sel.value;sel.innerHTML='<option value="">—</option>'+OUS.map(o=>'<option value="'+o.name+'">'+o.name+'</option>').join('')+'<option value="Invité">Invité</option>';sel.value=cur;});}
@@ -1342,6 +1346,16 @@ async function genPlanFull(){
   // sur la corde (typiquement parce que l'ancienne a déjà été descendue pour récupérer les prises).
   // Ces voies sont PROTÉGÉES : jamais recotées ni supprimées par l'IA, comme les figées.
   const estOuverturePure=v=>!V.some(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
+
+  // ── NETTOYAGE ANTI-ACCUMULATION ─────────────────────────────────────────
+  // Les voies "À démonter" marquées par un PLANNING précédent (demPlan=true) sont
+  // remises en "Actuelle" avant de régénérer: le planning va re-décider quoi démonter.
+  // Les voies que TU as mises à démonter manuellement (sans demPlan) ne sont JAMAIS touchées.
+  V.filter(v=>v.s==='A démonter'&&v.demPlan).forEach(v=>{
+    v.s='Actuelle';
+    delete v.demPlan;
+  });
+
   // Séparer: figées + ouvertures pures (protégées) vs à traiter par l'IA
   // Ouvertures pures AVEC cotation = protégées comme les figées (jamais modifiées).
   // Ouvertures pures SANS cotation = à coter par l'IA, mais corde+couleur préservées (jamais supprimées).
@@ -1399,7 +1413,11 @@ async function genPlanFull(){
   lignes.push('=== TABLEAU_COTATIONS_VS_IDEAL ===');
   lignes.push('Format: cotation | actuel_sur_mur | +planifie | total_apres | ideal | statut');
   COT.forEach(c=>{
-    const ac2=ct[c]||0,pl=V.filter(v=>v.s==='A ouvrir'&&v.cot===c).length,id=IDEAL_G[c]||0;
+    // ac2 = voies Actuelle (les 'À démonter' ont déjà changé de statut, donc PAS comptées ici:
+    // l'état 'Actuelle' représente déjà la salle APRÈS retrait des voies à démonter).
+    const ac2=ct[c]||0;
+    const pl=V.filter(v=>v.s==='A ouvrir'&&v.cot===c).length;
+    const id=IDEAL_G[c]||0;
     if(ac2===0&&pl===0&&id===0)return;
     const apr=ac2+pl,diff=apr-id;
     const statut=diff>0?'SURPLUS+'+diff:diff<0?'MANQUE'+diff:'OK';
@@ -1698,6 +1716,7 @@ async function genPlanFull(){
       const vieilleCorrespondante=V.find(a=>a.c===p.corde&&a.col===p.couleur&&a.s==='Actuelle');
       if(vieilleCorrespondante){
         vieilleCorrespondante.s='A démonter';
+        vieilleCorrespondante.demPlan=true; // marquée par le planning (nettoyable à la prochaine génération)
       }
     });
 
@@ -1830,6 +1849,7 @@ async function genPlanFull(){
               const vieilleComplCorrespondante=V.find(a=>a.c===p.corde&&a.col===p.couleur&&a.s==='Actuelle');
               if(vieilleComplCorrespondante){
                 vieilleComplCorrespondante.s='A démonter';
+                vieilleComplCorrespondante.demPlan=true; // marquée par le planning
               }
               cordesPlanifieesCompl.add(p.corde);
               console.log('Compl OK: C'+p.corde+' '+p.couleur+' '+p.cotNew);
