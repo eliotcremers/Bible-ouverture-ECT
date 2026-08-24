@@ -829,12 +829,13 @@ function rv(){
     return typeof va==='string'?va.localeCompare(vb)*sd:(va-vb)*sd;
   });
   const dem=V.filter(v=>v.s==='A démonter').length;
-  // "Actives" = voies physiquement sur le mur = Actuelle + À démonter (encore présentes tant que non descendues)
-  const act=V.filter(v=>v.s==='Actuelle'||v.s==='A démonter').length;
-  const ouv=V.filter(v=>v.s==='A ouvrir').length;
+  // "Actives" = voies actuellement en service (Actuelle seule)
+  const act=V.filter(v=>v.s==='Actuelle').length;
+  // "Dépassées" = voies à 100%+ de leur durée de vie (mûres à démonter), sur le mur
+  const old=V.filter(v=>gr(v)>=1&&(v.s==='Actuelle'||v.s==='A démonter')).length;
   // "Total voies" = toutes les voies physiquement sur le mur (Actuelle + À démonter)
   const totalMur=V.filter(v=>v.s==='Actuelle'||v.s==='A démonter').length;
-  document.getElementById('sc').innerHTML=[{v:act,l:'Actives',c:'ok'},{v:dem,l:'À démonter',c:'dem'},{v:ouv,l:'À ouvrir',c:'ouv'},{v:totalMur,l:'Total voies',c:'ok'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
+  document.getElementById('sc').innerHTML=[{v:act,l:'Actives',c:'ok'},{v:dem,l:'À démonter',c:'dem'},{v:old,l:'Dépassées',c:'w'},{v:totalMur,l:'Total voies',c:'ok'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
   const tbody=document.getElementById('vb');tbody.innerHTML='';
   list.forEach(v=>{
     const r=gr(v),p=Math.round(r*100),co=acol(r),dc=getCC(v.col),prov=isProvisoire(v);
