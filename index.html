@@ -1154,8 +1154,9 @@ const planSys=()=>{
 
   return `Tu es chef ouvreur de la salle ECT Grande Salle LLN. Tu planifies les rotations de voies.
 
-Reponds UNIQUEMENT avec un tableau JSON valide, sans texte avant ou apres:
-[{"corde":12,"couleur":"Pink","cotNew":"3","raison":"..."},{"corde":9,"couleur":"Blue","cotNew":"7c","raison":"..."}]
+Reponds UNIQUEMENT avec un tableau JSON valide, sans texte avant ou apres.
+IMPORTANT: la "raison" doit etre TRES COURTE (max 8 mots) pour ne pas alourdir la reponse. Exemple:
+[{"corde":12,"couleur":"Pink","cotNew":"3","raison":"comble manque 3"},{"corde":9,"couleur":"Blue","cotNew":"7c","raison":"manque 7c zone"}]
 
 === ETAT ACTUEL DE LA SALLE ===
 ${tableauCot}
@@ -1185,6 +1186,8 @@ CONTRAINTES PHYSIQUES: Respecte absolument les limites min/max par corde (REGLES
 RENOUVELLEMENT: Ecart minimum 2 grades entre l ancienne cotation (REMPLACE) et la nouvelle. Une voie qui se remplace doit apporter quelque chose de different aux grimpeurs.
 
 COHERENCE LOCALE: Evite les concentrations — pas 3 fois la meme cotation dans un rayon de 5 cordes, pas la meme couleur sur des cordes adjacentes, pas la meme cotation deux fois sur la meme corde.
+VARIETE SUR LA CORDE: si une voie RESTE sur la corde (COTATIONS_QUI_RESTENT_SUR_CORDE), ta cotation doit s'en ecarter d'au moins 2 grades. Ex: si une 5c+ reste, ne propose PAS 5c ni 6a (trop proche) — vise plus loin (ex 6c+, 7a). Deux voies quasi identiques sur une meme corde = mauvais.
+RENOUVELLEMENT: quand tu remplaces une voie (REMPLACE:X), evite de remettre exactement la meme cotation X. Change la gamme pour renouveler l'interet et les prises. Un vrai changement (5c -> 6c, ou 7a -> 6a) est mieux qu'un 5c -> 5c inutile.
 
 GESTION DES SURPLUS: Si une cotation est tres en surplus (+3 ou plus), cherche activement des voies de cette cotation a inclure dans le planning pour reduire le surplus via remplacement.
 
@@ -1252,7 +1255,7 @@ function buildVoieCtx(c,col,cotProp,actuelle){
 
   const parts=['C'+c+' '+col+(cotProp?' COT_PROPOSEE:'+cotProp:' COT_A_DEFINIR')+(actuelle?' REMPLACE:'+actuelle.cot+'_age:'+actuelle.age+'j':' OUVERTURE_PURE')];
   if(voisinesCols.size)parts.push('COULEURS_C-1_C+1_INTERDITES:'+[...voisinesCols].join(','));
-  if(cotSurCorde.length)parts.push('COTATIONS_SUR_CORDE:'+cotSurCorde.join(','));
+  if(cotSurCorde.length)parts.push('COTATIONS_QUI_RESTENT_SUR_CORDE(ecarte-toi de 2+ grades):'+cotSurCorde.join(','));
   if(saturees.length)parts.push('SATUREES_C-2_C+2_EVITER:'+saturees.join(','));
   if(adjUniq.length)parts.push('ADJACENTS_SATUREES_EVITER_AUSSI:'+adjUniq.join(','));
   if(cotVoisinesPlanifiees.length)parts.push('COTATIONS_PLANIFIEES_VOISINES_INTERDITES:'+cotVoisinesPlanifiees.join(','));
@@ -1566,7 +1569,7 @@ async function genPlanFull(){
   console.log('=== PROMPT ===\n'+prompt);
   try{
     showLoad('IA en cours...');
-    const reply=await callAnthropicAPI(planSys(),[{role:'user',content:prompt}],2000);
+    const reply=await callAnthropicAPI(planSys(),[{role:'user',content:prompt}],4000);
     console.log('=== REPONSE ===\n'+reply);
     const plan=parsePlan(reply);
     if(!plan||!plan.length){
@@ -1650,6 +1653,18 @@ async function genPlanFull(){
           violations.push({p,raison:'MAX_1_VOIE_8b+_PAR_PLANNING_'+p.cotNew});return false;
         }
         cordesVues8b=dejaDurPlan+1;
+      }
+
+      // R9: éviter une cotation trop proche (<2 grades) d'une voie qui RESTE sur la même corde.
+      // Ex: proposer 5c alors qu'une 5c+ reste en place = pas de variété. On veut de l'écart.
+      const iNew=COT.indexOf(p.cotNew);
+      const cotsQuiRestent=V.filter(x=>x.c===p.corde&&x.cot&&(
+        (x.s==='Actuelle') ||                          // voie actuelle qui n'est pas démontée
+        (x.s==='A ouvrir'&&x.col!==p.couleur)          // autre ouverture sur la corde
+      )).map(x=>x.cot);
+      const tropProche=cotsQuiRestent.find(c=>Math.abs(COT.indexOf(c)-iNew)<2);
+      if(tropProche){
+        violations.push({p,raison:'COT_TROP_PROCHE_'+p.cotNew+'_vs_'+tropProche+'_C'+p.corde});return false;
       }
 
       cordesVues.add(p.corde);
@@ -1793,6 +1808,10 @@ async function genPlanFull(){
               // Tolérer surplus +1 (souple pour permettre de compléter le planning)
               if(surpR>1){console.warn('Compl surplus:',p.cotNew,surpR);return;}
               if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Compl secteur:',p.corde,p.cotNew);return;}
+              // R9 aussi en complétion: écart 2 grades vs voies qui restent sur la corde
+              const iN=COT.indexOf(p.cotNew);
+              const restentC=V.filter(x=>x.c===p.corde&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==p.couleur))).map(x=>x.cot);
+              if(restentC.find(c=>Math.abs(COT.indexOf(c)-iN)<2)){console.warn('Compl cot trop proche:',p.cotNew);return;}
               // Couleur identique déjà présente sur une corde voisine (C-1/C+1) → refuser
               const colBaseC=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/)[0];
               const conflitCoulVoisine=V.some(a=>(a.c===p.corde-1||a.c===p.corde+1)&&a.s!=='Démontée'&&a.col.includes(colBaseC));
