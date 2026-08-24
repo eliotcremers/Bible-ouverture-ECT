@@ -1865,6 +1865,41 @@ async function genPlanFull(){
       }
     }
 
+    // ── FILET DE SÉCURITÉ: aucune voie ne doit rester sans cotation ──────────
+    // Si l'IA + complétion ont laissé des voies vides, on leur attribue une cotation
+    // valide déterministe: on cherche dans la fourchette de la corde une cotation qui
+    // respecte l'écart de 2 grades avec ce qui reste, en évitant les surplus si possible.
+    const sansCotFinal=V.filter(v=>v.s==='A ouvrir'&&!v.cot&&!v.fige);
+    sansCotFinal.forEach(v=>{
+      const r=REGLES[v.c];
+      if(!r){return;}
+      const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
+      const restent=V.filter(x=>x.c===v.c&&x.id!==v.id&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==v.col))).map(x=>COT.indexOf(x.cot));
+      // Cotations candidates dans la fourchette
+      const candidates=[];
+      for(let i=iMin;i<=iMax;i++)candidates.push(i);
+      // Score: privilégier écart>=2 avec ce qui reste, éviter surplus, préférer les manques
+      const scoreC=i=>{
+        let s=0;
+        const ecartOk=restent.every(ir=>Math.abs(ir-i)>=2);
+        if(ecartOk)s+=100; // priorité absolue à l'écart
+        const cot=COT[i];
+        const surplus=(ct[cot]||0)+V.filter(x=>x.s==='A ouvrir'&&x.cot===cot).length-(IDEAL_G[cot]||0);
+        if(surplus<0)s+=20;         // comble un manque
+        else if(surplus===0)s+=5;   // neutre
+        else s-=surplus*5;          // pénalise le surplus
+        // éviter voisines identiques
+        const voisineIdentique=V.some(x=>(x.c===v.c-1||x.c===v.c+1)&&(x.s==='Actuelle'||x.s==='A ouvrir')&&x.cot===cot);
+        if(voisineIdentique)s-=30;
+        return s;
+      };
+      candidates.sort((a,b)=>scoreC(b)-scoreC(a));
+      if(candidates.length){
+        v.cot=COT[candidates[0]];
+        console.log('Filet sécurité: C'+v.c+' '+v.col+' → '+v.cot);
+      }
+    });
+
     await saveV();all();rPlan();hideLoad();
     const nbTotal=planFiltre.length+violations.length;
     const msg=violations.length>0
