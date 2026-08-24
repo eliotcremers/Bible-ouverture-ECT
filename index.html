@@ -1295,16 +1295,20 @@ async function regenLigneAuto(p, raison, ct, interdits){
 
   const ctx=buildVoieCtx(p.corde,p.couleur,'',actuelle);
 
+  // Cotations qui restent sur la corde (pour imposer un écart de 2+ grades)
+  const restentSurCorde=V.filter(x=>x.c===p.corde&&x.cot&&x.id!==(voie&&voie.id)&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==p.couleur))).map(x=>x.cot);
+
   const prompt=[
     'Voie rejetée: C'+p.corde+' '+p.couleur+' — cotation "'+p.cotNew+'" INVALIDE.',
     'Raison: '+raison.replace(/_/g,' '),
     'Propose une AUTRE cotation valide pour cette voie.',
     ctx,
+    restentSurCorde.length?('COTATIONS_QUI_RESTENT_SUR_CORDE (ecarte-toi de 2+ grades): '+restentSurCorde.join(',')):'',
     'INTERDITES: '+interdits.join(', '),
     'MANQUES_RESTANTS: '+(manquesRestants||'aucun'),
     'REGLE_SECTEUR: min='+( REGLES[p.corde]?.min||'?')+' max='+(REGLES[p.corde]?.max||'?'),
     'Réponds UNIQUEMENT: {"cotNew":"5b","raison":"explication courte"}'
-  ].join(NL);
+  ].filter(Boolean).join(NL);
 
   try{
     const reply=await callAnthropicAPI(
@@ -1313,7 +1317,9 @@ async function regenLigneAuto(p, raison, ct, interdits){
       150
     );
     const m=reply.match(/"cotNew"\s*:\s*"([^"]+)"/);
-    if(m&&m[1]&&cotValidePourCorde(p.corde,m[1])&&!interdits.includes(m[1])){
+    const iNew=m&&m[1]?COT.indexOf(m[1]):-1;
+    const respecteEcart=iNew>=0&&!restentSurCorde.some(c=>Math.abs(COT.indexOf(c)-iNew)<2);
+    if(m&&m[1]&&cotValidePourCorde(p.corde,m[1])&&!interdits.includes(m[1])&&respecteEcart){
       voie.cot=m[1];
       console.log('Auto-corrigé C'+p.corde+' '+p.couleur+': '+p.cotNew+' → '+m[1]);
     } else {
@@ -1830,6 +1836,32 @@ async function genPlanFull(){
             });
           }
         }catch(e){console.warn('Compl échouée:',e.message);}
+      }
+    }
+
+    // ── VÉRIFICATION FINALE R9/R10 sur TOUTES les voies à ouvrir cotées ──────
+    // Certaines voies avaient déjà une cotation (COT_PROPOSEE) et ont pu contourner
+    // la validation. On repasse tout: si une cotation est trop proche (<2 grades) d'une
+    // voie qui reste sur la corde, OU identique à la voie remplacée, on la re-cote.
+    const aReco=[];
+    V.filter(v=>v.s==='A ouvrir'&&v.cot&&!v.fige).forEach(v=>{
+      const iC=COT.indexOf(v.cot);
+      // Voies qui restent sur la même corde (autre couleur, actuelle ou à ouvrir)
+      const restent=V.filter(x=>x.c===v.c&&x.id!==v.id&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==v.col))).map(x=>x.cot);
+      const proche=restent.find(c=>Math.abs(COT.indexOf(c)-iC)<2);
+      // Voie remplacée de même cotation
+      const vieille=V.find(x=>x.c===v.c&&x.col===v.col&&x.s==='A démonter');
+      const memeQueRemplacee=vieille&&vieille.cot===v.cot;
+      if(proche||memeQueRemplacee){
+        aReco.push({v, raison: proche?('COT_TROP_PROCHE_de_'+proche):('MEME_COT_REMPLACEE_'+v.cot)});
+      }
+    });
+    if(aReco.length){
+      showLoad('Amélioration de '+aReco.length+' cotation(s)...');
+      for(const {v,raison} of aReco){
+        try{
+          await regenLigneAuto({corde:v.c,couleur:v.col,cotNew:v.cot},raison,ac(),tousLesSurplus);
+        }catch(e){console.warn('Reco R9 échouée C'+v.c,e.message);}
       }
     }
 
