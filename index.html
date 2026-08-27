@@ -824,6 +824,13 @@ function rv(){
     return v.s!=='A ouvrir'&&v.s!=='Démontée';
   }).filter(v=>!q||String(v.c).includes(q)||v.col.toLowerCase().includes(q)||(v.cot||'').toLowerCase().includes(q)||(v.n||'').toLowerCase().includes(q)||(v.ou||'').toLowerCase().includes(q));
   list.sort((a,b)=>{
+    // Tri par STATUT: "À démonter" en haut, puis à l'intérieur de chaque statut, les plus vieilles d'abord
+    if(sk==='s'){
+      const ordre={'A démonter':0,'Actuelle':1,'A ouvrir':2,'Démontée':3};
+      const oa=ordre[a.s]??9, ob=ordre[b.s]??9;
+      if(oa!==ob)return (oa-ob)*sd;
+      return gr(b)-gr(a); // même statut → plus vieille en premier
+    }
     const va=sk==='c'?a.c:sk==='age'?gr(a):sk==='cot'?ci(a.cot):String(a[sk]||'');
     const vb=sk==='c'?b.c:sk==='age'?gr(b):sk==='cot'?ci(b.cot):String(b[sk]||'');
     return typeof va==='string'?va.localeCompare(vb)*sd:(va-vb)*sd;
