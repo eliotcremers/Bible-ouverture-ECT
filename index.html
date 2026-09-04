@@ -863,6 +863,15 @@ function rv(){
       else{v.s='A démonter';delete v.demPlan;autoAddAOuvrir(v);saveV();all();toast('C'+v.c+' '+v.col+' → À démonter');}
     });
     ra.appendChild(bd);
+    // Bouton "Démonter sans ouverture": passe la voie À démonter SANS créer d'ouverture pure derrière
+    if(v.s!=='A démonter'){
+      const bdo=document.createElement('button');bdo.className='btn btnd';bdo.style.cssText='padding:2px 7px;font-size:10px;opacity:.85';
+      bdo.textContent='⊘ Sans ouv.';bdo.title='Démonter sans créer d\'ouverture derrière';
+      bdo.addEventListener('click',()=>{
+        v.s='A démonter';delete v.demPlan;saveV();all();toast('C'+v.c+' '+v.col+' → À démonter (sans ouverture)');
+      });
+      ra.appendChild(bdo);
+    }
     const bt2=document.createElement('button');bt2.className='btn btnd';bt2.style.cssText='padding:2px 7px;font-size:10px';bt2.textContent='🗑';
     bt2.addEventListener('click',()=>trashVoie(v.id));
     ra.appendChild(bt2);
