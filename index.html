@@ -1043,10 +1043,18 @@ function rPlan(){
     const bordCoul=tresVieille?'#ea580c':'var(--dem)';
     const card=document.createElement('div');card.className='plan-card';card.style.borderLeft='4px solid '+bordCoul;
     const bandeauDem=tresVieille?'<div style="background:#ea580c;color:#fff;font-size:10px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:6px 6px 0 0">⏳ TRÈS VIEILLE ('+Math.round(gr(v)*100)+'%)</div>':'';
-    card.innerHTML=bandeauDem+'<div class="plan-card-h"><div class="plan-prio" style="background:var(--dem)"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px"><span class="dot" style="background:'+getCC(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+' <span class="ck" style="color:var(--dem)">'+(v.cot||'?')+'</span> <span style="color:var(--t3)">→</span> <span style="color:var(--dem);font-weight:700;font-size:12px;letter-spacing:.03em">DÉMONTAGE</span></div><div class="plan-reason" style="margin-top:2px">À démonter sans réouverture'+(tresVieille?'':' · '+Math.round(gr(v)*100)+'%')+'</div></div><div class="plan-actions"><button class="plan-action-btn del-dem" title="Annuler le démontage">🗑</button></div></div>';
+    card.innerHTML=bandeauDem+'<div class="plan-card-h"><div class="plan-prio" style="background:var(--dem)"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px"><span class="dot" style="background:'+getCC(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+' <span class="ck" style="color:var(--dem)">'+(v.cot||'?')+'</span> <span style="color:var(--t3)">→</span> <span style="color:var(--dem);font-weight:700;font-size:12px;letter-spacing:.03em">DÉMONTAGE</span></div><div class="plan-reason" style="margin-top:2px">À démonter sans réouverture'+(tresVieille?'':' · '+Math.round(gr(v)*100)+'%')+'</div></div><div class="plan-actions"><button class="plan-action-btn add-ouv" title="Rajouter une voie à ouvrir derrière">➕</button><button class="plan-action-btn del-dem" title="Annuler le démontage">🗑</button></div></div>';
     card.querySelector('.del-dem').addEventListener('click',async()=>{
       v.s='Actuelle';await saveV();all();rPlan();
       toast('C'+v.c+' '+v.col+' — démontage annulé, remise en Actuelle');
+    });
+    card.querySelector('.add-ouv').addEventListener('click',async()=>{
+      // Rajouter une ouverture pure sur la corde (même couleur, sans cotation) — transforme en remplacement
+      if(!V.some(a=>a.c===v.c&&a.col===v.col&&a.s==='A ouvrir')){
+        V.push({id:uid(),c:v.c,col:v.col,cot:'',s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
+      }
+      await saveV();all();rPlan();
+      toast('C'+v.c+' '+v.col+' — ouverture rajoutée (à coter au prochain planning)');
     });
     cont.appendChild(card);
   });
