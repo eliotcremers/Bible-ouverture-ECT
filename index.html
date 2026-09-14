@@ -1278,7 +1278,7 @@ CONTRAINTES PHYSIQUES: Respecte absolument les limites min/max par corde (REGLES
 RENOUVELLEMENT: Ecart minimum 2 grades entre l ancienne cotation (REMPLACE) et la nouvelle. Une voie qui se remplace doit apporter quelque chose de different aux grimpeurs.
 
 COHERENCE LOCALE: Evite les concentrations — pas 3 fois la meme cotation dans un rayon de 5 cordes, pas la meme couleur sur des cordes adjacentes, pas la meme cotation deux fois sur la meme corde.
-VARIETE SUR LA CORDE: si une voie RESTE sur la corde (COTATIONS_QUI_RESTENT_SUR_CORDE), ta cotation doit s'en ecarter d'au moins 2 grades. Ex: si une 5c+ reste, ne propose PAS 5c ni 6a (trop proche) — vise plus loin (ex 6c+, 7a). Deux voies quasi identiques sur une meme corde = mauvais.
+VARIETE SUR LA CORDE: evite de mettre une cotation trop proche (identique ou a +/-1 grade) d'une voie qui RESTE sur la corde. Ex: si une 6a reste, evite 5c+, 6a, 6a+ (trop proche) — prefere 6b ou plus loin. EXCEPTION: si combler un MANQUE de la salle l'exige et qu'aucune autre corde ne convient, tu peux accepter le +/-1 (combler le manque prime).
 RENOUVELLEMENT: quand tu remplaces une voie (REMPLACE:X), evite de remettre exactement la meme cotation X. Change la gamme pour renouveler l'interet et les prises. Un vrai changement (5c -> 6c, ou 7a -> 6a) est mieux qu'un 5c -> 5c inutile.
 
 GESTION DES SURPLUS: Si une cotation est tres en surplus (+3 ou plus), cherche activement des voies de cette cotation a inclure dans le planning pour reduire le surplus via remplacement.
@@ -1347,7 +1347,7 @@ function buildVoieCtx(c,col,cotProp,actuelle){
 
   const parts=['C'+c+' '+col+(cotProp?' COT_PROPOSEE:'+cotProp:' COT_A_DEFINIR')+(actuelle?' REMPLACE:'+actuelle.cot+'_age:'+actuelle.age+'j':' OUVERTURE_PURE')];
   if(voisinesCols.size)parts.push('COULEURS_C-1_C+1_INTERDITES:'+[...voisinesCols].join(','));
-  if(cotSurCorde.length)parts.push('COTATIONS_QUI_RESTENT_SUR_CORDE(ecarte-toi de 2+ grades):'+cotSurCorde.join(','));
+  if(cotSurCorde.length)parts.push('COTATIONS_QUI_RESTENT_SUR_CORDE(evite identique et +/-1 grade):'+cotSurCorde.join(','));
   if(saturees.length)parts.push('SATUREES_C-2_C+2_EVITER:'+saturees.join(','));
   if(adjUniq.length)parts.push('ADJACENTS_SATUREES_EVITER_AUSSI:'+adjUniq.join(','));
   if(cotVoisinesPlanifiees.length)parts.push('COTATIONS_PLANIFIEES_VOISINES_INTERDITES:'+cotVoisinesPlanifiees.join(','));
@@ -1395,7 +1395,7 @@ async function regenLigneAuto(p, raison, ct, interdits){
     'Raison: '+raison.replace(/_/g,' '),
     'Propose une AUTRE cotation valide pour cette voie.',
     ctx,
-    restentSurCorde.length?('COTATIONS_QUI_RESTENT_SUR_CORDE (ecarte-toi de 2+ grades): '+restentSurCorde.join(',')):'',
+    restentSurCorde.length?('COTATIONS_QUI_RESTENT_SUR_CORDE (evite identique et +/-1 grade): '+restentSurCorde.join(',')):'',
     'INTERDITES: '+interdits.join(', '),
     'MANQUES_RESTANTS: '+(manquesRestants||'aucun'),
     'REGLE_SECTEUR: min='+( REGLES[p.corde]?.min||'?')+' max='+(REGLES[p.corde]?.max||'?'),
@@ -1772,16 +1772,16 @@ async function genPlanFull(){
         cordesVues8b=dejaDurPlan+1;
       }
 
-      // R9: éviter une cotation trop proche (<2 grades) d'une voie qui RESTE sur la même corde.
-      // Ex: proposer 5c alors qu'une 5c+ reste en place = pas de variété. On veut de l'écart.
+      // R9 (assouplie): rejeter UNIQUEMENT si la cotation est identique à une voie qui reste
+      // sur la corde (vraie redondance). L'écart de 2 grades est une préférence gérée au tri,
+      // pas un rejet dur — sinon sur les cordes à plusieurs voies l'espace de solution se vide.
       const iNew=COT.indexOf(p.cotNew);
       const cotsQuiRestent=V.filter(x=>x.c===p.corde&&x.cot&&(
-        (x.s==='Actuelle') ||                          // voie actuelle qui n'est pas démontée
-        (x.s==='A ouvrir'&&x.col!==p.couleur)          // autre ouverture sur la corde
+        (x.s==='Actuelle') ||
+        (x.s==='A ouvrir'&&x.col!==p.couleur)
       )).map(x=>x.cot);
-      const tropProche=cotsQuiRestent.find(c=>Math.abs(COT.indexOf(c)-iNew)<2);
-      if(tropProche){
-        violations.push({p,raison:'COT_TROP_PROCHE_'+p.cotNew+'_vs_'+tropProche+'_C'+p.corde});return false;
+      if(cotsQuiRestent.includes(p.cotNew)){
+        violations.push({p,raison:'COT_IDENTIQUE_SUR_CORDE_'+p.cotNew+'_C'+p.corde});return false;
       }
 
       cordesVues.add(p.corde);
@@ -1923,10 +1923,9 @@ async function genPlanFull(){
               // Tolérer surplus +1 (souple pour permettre de compléter le planning)
               if(surpR>1){console.warn('Compl surplus:',p.cotNew,surpR);return;}
               if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Compl secteur:',p.corde,p.cotNew);return;}
-              // R9 aussi en complétion: écart 2 grades vs voies qui restent sur la corde
-              const iN=COT.indexOf(p.cotNew);
+              // R9 (assouplie) en complétion: rejeter seulement si cotation identique sur la corde
               const restentC=V.filter(x=>x.c===p.corde&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==p.couleur))).map(x=>x.cot);
-              if(restentC.find(c=>Math.abs(COT.indexOf(c)-iN)<2)){console.warn('Compl cot trop proche:',p.cotNew);return;}
+              if(restentC.includes(p.cotNew)){console.warn('Compl cot identique:',p.cotNew);return;}
               // Couleur identique déjà présente sur une corde voisine (C-1/C+1) → refuser
               const colBaseC=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/)[0];
               const conflitCoulVoisine=V.some(a=>(a.c===p.corde-1||a.c===p.corde+1)&&a.s!=='Démontée'&&a.col.includes(colBaseC));
@@ -1949,21 +1948,65 @@ async function genPlanFull(){
       }
     }
 
+    // ── FILET DÉTERMINISTE: créer les voies manquantes si l'IA a bloqué ──────
+    // Si après la complétion IA on n'a toujours pas atteint la cible, on crée nous-mêmes
+    // les remplacements manquants en piochant dans les vieilles dispo (plus vieilles d'abord)
+    // sur cordes libres, avec une cotation valide déterministe. Garantit d'atteindre la cible.
+    let slotsManquants=CIBLE_PLANNING-V.filter(v=>v.s==='A ouvrir').length;
+    if(slotsManquants>0){
+      const cordesOccupees=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c));
+      // Vieilles candidates: 130%+ puis 95%+ puis 85%+, plus vieilles d'abord, sur cordes libres
+      const candidatesFilet=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&!cordesOccupees.has(v.c)).sort((a,b)=>gr(b)-gr(a));
+      for(const vieille of candidatesFilet){
+        if(slotsManquants<=0)break;
+        if(cordesOccupees.has(vieille.c))continue;
+        const r=REGLES[vieille.c];if(!r)continue;
+        const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
+        // Chercher une cotation valide: comble un manque en priorité, respecte écart 2 grades, évite voisines
+        const restent=V.filter(x=>x.c===vieille.c&&x.id!==vieille.id&&x.cot&&x.s==='Actuelle').map(x=>COT.indexOf(x.cot));
+        let best=null,bestScore=-1e9;
+        for(let i=iMin;i<=iMax;i++){
+          const cot=COT[i];
+          if(COT.indexOf(cot)>=COT.indexOf('8b')){ // respecter max 1 voie >=8b
+            const nbDur=V.filter(x=>x.s==='A ouvrir'&&x.cot&&COT.indexOf(x.cot)>=COT.indexOf('8b')).length;
+            if(nbDur>=1)continue;
+          }
+          let s=0;
+          const manque=(IDEAL_G[cot]||0)-(ac()[cot]||0);
+          s+=manque*10; // comble un manque = bon
+          // Éviter identique (pénalité très forte) et ±1 grade (pénalité forte), mais le manque
+          // reste prioritaire (bonus manque *10 peut compenser en dernier recours).
+          if(restent.some(ir=>ir===i))s-=200;               // identique = quasi interdit
+          else if(restent.some(ir=>Math.abs(ir-i)===1))s-=60; // ±1 grade = fortement évité
+          const voisineCot=V.some(x=>(x.c===vieille.c-1||x.c===vieille.c+1)&&(x.s==='Actuelle'||x.s==='A ouvrir')&&x.cot===cot);
+          if(voisineCot)s-=20;
+          // Changer de ce qui était juste avant: éviter identique ou ±1 de la voie démontée
+          const iVieille=COT.indexOf(vieille.cot);
+          if(i===iVieille)s-=40;                    // même cotation que remplacée
+          else if(Math.abs(i-iVieille)===1)s-=20;   // ±1 de la remplacée
+          if(s>bestScore){bestScore=s;best=cot;}
+        }
+        if(best){
+          vieille.s='A démonter';vieille.demPlan=true;
+          V.push({id:uid(),c:vieille.c,col:vieille.col,cot:best,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
+          cordesOccupees.add(vieille.c);
+          slotsManquants--;
+          console.log('Filet déterministe: C'+vieille.c+' '+vieille.col+' → '+best);
+        }
+      }
+    }
+
     // ── VÉRIFICATION FINALE R9/R10 sur TOUTES les voies à ouvrir cotées ──────
     // Certaines voies avaient déjà une cotation (COT_PROPOSEE) et ont pu contourner
     // la validation. On repasse tout: si une cotation est trop proche (<2 grades) d'une
     // voie qui reste sur la corde, OU identique à la voie remplacée, on la re-cote.
     const aReco=[];
     V.filter(v=>v.s==='A ouvrir'&&v.cot&&!v.fige).forEach(v=>{
-      const iC=COT.indexOf(v.cot);
-      // Voies qui restent sur la même corde (autre couleur, actuelle ou à ouvrir)
+      // Re-coter UNIQUEMENT si cotation identique à une voie qui reste sur la corde (vraie redondance)
       const restent=V.filter(x=>x.c===v.c&&x.id!==v.id&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==v.col))).map(x=>x.cot);
-      const proche=restent.find(c=>Math.abs(COT.indexOf(c)-iC)<2);
-      // Voie remplacée de même cotation
-      const vieille=V.find(x=>x.c===v.c&&x.col===v.col&&x.s==='A démonter');
-      const memeQueRemplacee=vieille&&vieille.cot===v.cot;
-      if(proche||memeQueRemplacee){
-        aReco.push({v, raison: proche?('COT_TROP_PROCHE_de_'+proche):('MEME_COT_REMPLACEE_'+v.cot)});
+      const identique=restent.includes(v.cot);
+      if(identique){
+        aReco.push({v, raison:'COT_IDENTIQUE_SUR_CORDE_'+v.cot});
       }
     });
     if(aReco.length){
