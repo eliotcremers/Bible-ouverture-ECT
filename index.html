@@ -2145,11 +2145,15 @@ async function genPlanFull(){
     // voie qui reste sur la corde, OU identique à la voie remplacée, on la re-cote.
     const aReco=[];
     V.filter(v=>v.s==='A ouvrir'&&v.cot&&!v.fige).forEach(v=>{
-      // Re-coter UNIQUEMENT si cotation identique à une voie qui reste sur la corde (vraie redondance)
+      // Re-coter si: cotation identique à une voie qui reste (redondance), OU ±1 en zone fine
+      // (5c+). En zone large (3,4,5a,5b), le ±1 est autorisé donc on ne re-cote pas.
       const restent=V.filter(x=>x.c===v.c&&x.id!==v.id&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==v.col))).map(x=>x.cot);
       const identique=restent.includes(v.cot);
-      if(identique){
-        aReco.push({v, raison:'COT_IDENTIQUE_SUR_CORDE_'+v.cot});
+      const procheZoneFine=restent.find(c=>tropProchesSurCorde(v.cot,c));
+      // Ne pas re-coter si cette cotation comble un manque critique (elle prime)
+      const combleManqueCritique=((IDEAL_G[v.cot]||0)-(ac()[v.cot]||0))>=2;
+      if((identique||procheZoneFine)&&!combleManqueCritique){
+        aReco.push({v, raison: identique?('COT_IDENTIQUE_SUR_CORDE_'+v.cot):('COT_PROCHE_ZONE_FINE_'+v.cot+'_vs_'+procheZoneFine)});
       }
     });
     if(aReco.length){
