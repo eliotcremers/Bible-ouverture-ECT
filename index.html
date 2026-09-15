@@ -1608,6 +1608,7 @@ async function genPlanFull(){
   if(suggestionsManques.length){
     lignes.push('MANQUES_CRITIQUES_AVEC_CORDES_SUGGEREES (PRIORITE ABSOLUE — choisir une de ces cordes):');
     suggestionsManques.forEach(s=>lignes.push('  '+s));
+    lignes.push('  ⚠️ Ces manques critiques PRIMENT sur les règles de saturation/voisinage: tu DOIS les combler même si la cotation est "saturée" ou "adjacente" dans la zone. Ne pas les laisser de côté sous prétexte de saturation locale.');
   } else if(manquesCritiques.length){
     lignes.push('MANQUES_CRITIQUES_PRIORITE_1: '+manquesCritiques.join(', '));
   }
@@ -1842,19 +1843,24 @@ async function genPlanFull(){
       if(!cotValidePourCorde(p.corde,p.cotNew)){
         violations.push({p,raison:'HORS_SECTEUR_C'+p.corde+'_'+p.cotNew});return false;
       }
-      // R4: densité zone C-2/C+2 (max 2 voies identiques)
+      // Une cotation qui comble un MANQUE CRITIQUE (-2 ou plus) outrepasse les règles de
+      // saturation/voisinage locales: sinon les vrais manques ne sont jamais comblés là où
+      // c'est saturé, et le planning retombe toujours sur les mêmes gammes "moyennes".
+      const manqueCritiqueCot=((IDEAL_G[p.cotNew]||0)-(ct[p.cotNew]||0))>=2;
+
+      // R4: densité zone C-2/C+2 (max 2 voies identiques) — sauf manque critique
       const densZone=V.filter(x=>Math.abs(x.c-p.corde)<=2&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot===p.cotNew))&&x.cot===p.cotNew).length;
-      if(densZone>=2){
+      if(densZone>=2&&!manqueCritiqueCot){
         violations.push({p,raison:'DENSITE_'+p.cotNew+'_x'+densZone});return false;
       }
-      // R5: grade adjacent à une cotation x3+ dans la zone
+      // R5: grade adjacent à une cotation x3+ dans la zone — sauf manque critique
       const iCot=COT.indexOf(p.cotNew);
       const adjSature=[iCot-1,iCot+1].some(i=>{
         if(i<0||i>=COT.length)return false;
         const c2=COT[i];
         return V.filter(x=>Math.abs(x.c-p.corde)<=2&&x.cot===c2&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot===c2))).length>=3;
       });
-      if(adjSature){
+      if(adjSature&&!manqueCritiqueCot){
         violations.push({p,raison:'ADJACENT_SATURE_'+p.cotNew});return false;
       }
 
@@ -2087,6 +2093,7 @@ async function genPlanFull(){
           let s=0;
           const manque=(IDEAL_G[cot]||0)-(ac()[cot]||0);
           s+=manque*10; // comble un manque = bon
+          if(manque>=2)s+=100; // manque critique = bonus fort (prime sur saturation/voisinage)
           // Éviter identique (pénalité très forte) et ±1 grade (pénalité forte), mais le manque
           // reste prioritaire (bonus manque *10 peut compenser en dernier recours).
           if(restent.some(ir=>ir===i))s-=200;               // identique = quasi interdit
