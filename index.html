@@ -2062,9 +2062,10 @@ async function genPlanFull(){
               // Tolérer surplus +1 (souple pour permettre de compléter le planning)
               if(surpR>1){console.warn('Compl surplus:',p.cotNew,surpR);return;}
               if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Compl secteur:',p.corde,p.cotNew);return;}
-              // R9 (assouplie) en complétion: rejeter seulement si cotation identique sur la corde
+              // R9 en complétion: rejeter identique ET ±1 en zone fine (5c+) sur la corde
               const restentC=V.filter(x=>x.c===p.corde&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==p.couleur))).map(x=>x.cot);
               if(restentC.includes(p.cotNew)){console.warn('Compl cot identique:',p.cotNew);return;}
+              if(restentC.some(c=>tropProchesSurCorde(p.cotNew,c))){console.warn('Compl ±1 zone fine:',p.cotNew);return;}
               // Couleur identique déjà présente sur une corde voisine (C-1/C+1) → refuser
               const colBaseC=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/)[0];
               const conflitCoulVoisine=V.some(a=>(a.c===p.corde-1||a.c===p.corde+1)&&a.s!=='Démontée'&&a.col.includes(colBaseC));
@@ -2103,6 +2104,7 @@ async function genPlanFull(){
         const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
         // Chercher une cotation valide: comble un manque en priorité, respecte écart 2 grades, évite voisines
         const restent=V.filter(x=>x.c===vieille.c&&x.id!==vieille.id&&x.cot&&x.s==='Actuelle').map(x=>COT.indexOf(x.cot));
+        const restentCots=V.filter(x=>x.c===vieille.c&&x.id!==vieille.id&&x.cot&&x.s==='Actuelle').map(x=>x.cot);
         let best=null,bestScore=-1e9;
         for(let i=iMin;i<=iMax;i++){
           const cot=COT[i];
@@ -2116,8 +2118,9 @@ async function genPlanFull(){
           if(manque>=2)s+=100; // manque critique = bonus fort (prime sur saturation/voisinage)
           // Éviter identique (pénalité très forte) et ±1 grade (pénalité forte), mais le manque
           // reste prioritaire (bonus manque *10 peut compenser en dernier recours).
-          if(restent.some(ir=>ir===i))s-=200;               // identique = quasi interdit
-          else if(restent.some(ir=>Math.abs(ir-i)===1))s-=60; // ±1 grade = fortement évité
+          if(restentCots.includes(cot)){s-=1000;}          // identique = interdit
+          else if(restentCots.some(c=>tropProchesSurCorde(cot,c))){s-=1000;} // ±1 zone fine = interdit
+          else if(restent.some(ir=>Math.abs(ir-i)===1))s-=40; // ±1 zone large = légèrement évité
           const voisineCot=V.some(x=>(x.c===vieille.c-1||x.c===vieille.c+1)&&(x.s==='Actuelle'||x.s==='A ouvrir')&&x.cot===cot);
           if(voisineCot)s-=20;
           // Changer de ce qui était juste avant: éviter identique ou ±1 de la voie démontée
