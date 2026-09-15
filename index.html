@@ -2209,9 +2209,11 @@ async function genPlanFull(){
             .sort((a,b)=>gr(b.vieille)-gr(a.vieille)); // plus vieille d'abord
           if(!cible.length)break; // aucune corde possible
           const {c,vieille}=cible[0];
+          // SÉCURITÉ: ne jamais démonter une voie de moins de 95% (double vérif)
+          if(!vieille||gr(vieille)<0.95){console.warn('Forçage annulé: pas de vieille ≥95% sur C'+c);break;}
           vieille.s='A démonter';vieille.demPlan=true;
           V.push({id:uid(),c,col:vieille.col,cot,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
-          console.log('Forçage manque critique: '+cot+' sur C'+c+' (manque était '+manque+')');
+          console.log('Forçage manque critique: '+cot+' sur C'+c+' démonte '+vieille.col+' '+vieille.cot+' ('+Math.round(gr(vieille)*100)+'%)');
           ctf=ctFinal();manque=(IDEAL_G[cot]||0)-(ctf[cot]||0);
         }
       });
