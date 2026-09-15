@@ -1643,37 +1643,86 @@ async function genPlanFull(){
   // Nombre de voies à coter par l'IA (les non figées)
   let slotsABudgeter=aTraiter.length;
 
-  // Construire le budget par GAMME pour garantir la VARIÉTÉ ("de tout tout le temps").
-  // Au lieu de vider tous les slots sur le plus gros manque (ce qui concentrait le
-  // planning sur une seule zone), on répartit entre les gammes proportionnellement
-  // à leur manque, en garantissant qu'une gamme en manque reçoive au moins 1 slot.
+  // ── BUDGET DE COTATIONS (philosophie Eliot: vrais manques d'abord, puis VARIÉTÉ) ──
+  // 1. Combler les manques CRITIQUES (-2, -3+) en priorité absolue, les plus gros d'abord.
+  // 2. Puis 1 voie par GAMME (variété "de tout"), en SAUTANT les gammes en surplus,
+  //    et en évitant les cotations déjà ouvertes ces 2 dernières semaines.
+  // 3. S'il reste des slots, combler les manques normaux (-1).
   const budget={}; // cotation -> nombre de voies à créer
   const manqueDe=c=>(IDEAL_G[c]||0)-((ctRestant[c]||0)+(budget[c]||0));
-  // Manque total par gamme (somme des manques positifs de ses cotations)
+  const surplusDe=c=>((ctRestant[c]||0)+(budget[c]||0))-(IDEAL_G[c]||0);
+  // Cotations ouvertes ces 14 derniers jours (à éviter pour ne pas se répéter)
+  const nowB=new Date();
+  const cotsRecentes={};
+  V.filter(v=>v.date&&(v.s==='Actuelle'||v.s==='A démonter')).forEach(v=>{
+    const d=new Date(v.date);
+    if(!isNaN(d.getTime())){const j=Math.floor((nowB-d)/86400000);if(j>=0&&j<=14)cotsRecentes[v.cot]=(cotsRecentes[v.cot]||0)+1;}
+  });
+  // Surplus par gamme (une gamme est "en surplus" si la somme de ses surplus > 0)
+  const surplusGamme=g=>g.r.reduce((s,c)=>s+Math.max(0,surplusDe(c)),0);
   const manqueGamme=g=>g.r.reduce((s,c)=>s+Math.max(0,manqueDe(c)),0);
-  // Allouer 1 slot à une gamme: on le met sur la cotation la plus en manque de cette gamme
-  const allouerDansGamme=g=>{
-    let bestC=null,bestM=0;
-    g.r.forEach(c=>{const m=manqueDe(c);if(m>bestM){bestM=m;bestC=c;}});
-    if(bestC){budget[bestC]=(budget[bestC]||0)+1;return true;}
-    return false;
+  // Choisir la meilleure cotation d'une gamme: plus grand manque, en évitant les cotations
+  // récemment ouvertes (pénalité) et les surplus.
+  const meilleureCotDeGamme=(g,exigerManque)=>{
+    let bestC=null,bestScore=-1e9;
+    g.r.forEach(c=>{
+      const m=manqueDe(c);
+      if(exigerManque&&m<=0)return;          // en phase manque: ne prendre que ce qui manque
+      if(surplusDe(c)>0)return;              // ne jamais aggraver un surplus de cotation
+      let sc=m*10;                           // priorité au manque
+      sc-=(cotsRecentes[c]||0)*8;            // éviter ce qui a été ouvert récemment
+      if(sc>bestScore){bestScore=sc;bestC=c;}
+    });
+    return bestC;
   };
+
+  // PHASE 1 — manques critiques (-2 et plus), les plus gros d'abord
   let securite=0;
-  // Tour par tour: tant qu'il reste des slots ET des manques, on donne 1 slot à CHAQUE
-  // gamme encore en manque (round-robin pondéré). Ça garantit que toutes les gammes
-  // avec un manque réel sont servies avant d'en resservir une deux fois.
   while(slotsABudgeter>0&&securite<500){
     securite++;
-    // Gammes encore en manque, triées par ampleur de manque décroissante
-    const gammesEnManque=GAMMES.map(g=>({g,m:manqueGamme(g)})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m);
-    if(!gammesEnManque.length)break; // plus aucun manque nulle part
-    // Un tour: donner 1 slot à chaque gamme en manque (la plus en manque d'abord)
-    for(const {g} of gammesEnManque){
-      if(slotsABudgeter<=0)break;
-      if(allouerDansGamme(g))slotsABudgeter--;
-    }
+    let bestC=null,bestM=1; // on ne traite ici que les manques >=2
+    COT.forEach(c=>{const m=manqueDe(c);if(m>=2&&m>bestM){bestM=m;bestC=c;}});
+    if(!bestC)break;
+    budget[bestC]=(budget[bestC]||0)+1;
+    slotsABudgeter--;
   }
-  // S'il reste des slots après avoir comblé tous les manques → souplesse sectorielle
+
+  // PHASE 2 — 1 voie par gamme pour la variété (saute les gammes en surplus)
+  securite=0;
+  while(slotsABudgeter>0&&securite<50){
+    securite++;
+    let placeUne=false;
+    // Trier les gammes: celles avec un manque d'abord, puis les neutres; jamais celles en surplus
+    const gammesCandidates=GAMMES
+      .filter(g=>surplusGamme(g)===0)                       // sauter gammes en surplus
+      .map(g=>({g,dejaBudget:g.r.reduce((s,c)=>s+(budget[c]||0),0),m:manqueGamme(g)}))
+      .filter(x=>x.dejaBudget===0)                          // gammes pas encore servies ce tour
+      .sort((a,b)=>b.m-a.m);
+    for(const {g} of gammesCandidates){
+      if(slotsABudgeter<=0)break;
+      const c=meilleureCotDeGamme(g,false);
+      if(c){budget[c]=(budget[c]||0)+1;slotsABudgeter--;placeUne=true;}
+    }
+    if(!placeUne)break; // plus aucune gamme éligible
+  }
+
+  // PHASE 3 — reste des slots: combler les manques normaux (-1), éviter récents et surplus
+  securite=0;
+  while(slotsABudgeter>0&&securite<500){
+    securite++;
+    let bestC=null,bestScore=-1e9;
+    COT.forEach(c=>{
+      const m=manqueDe(c);
+      if(m<=0)return;
+      if(surplusDe(c)>0)return;
+      let sc=m*10-(cotsRecentes[c]||0)*8;
+      if(sc>bestScore){bestScore=sc;bestC=c;}
+    });
+    if(!bestC)break;
+    budget[bestC]=(budget[bestC]||0)+1;
+    slotsABudgeter--;
+  }
+
   const slotsLibresSecteur=slotsABudgeter;
 
   // Formater le budget pour le prompt
