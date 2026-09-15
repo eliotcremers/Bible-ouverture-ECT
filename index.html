@@ -560,6 +560,19 @@ let V=[],OUS=[],CORBEILLE=[],ANTHROPIC_KEY='',sk='c',sd=1,fm='all',peId=null,his
 // UTILS
 // ═══════════════════════════════════════════════════════════════════
 const ci=c=>COT.indexOf(c);
+// Zone "large" (gros échelons): 3,4,5a,5b — le ±1 y est toléré sur une même corde.
+// Zone "fine" (5c et au-dessus): le ±1 est à éviter (cotations quasi identiques).
+const ZONE_LARGE_MAX=COT.indexOf('5b'); // index 3
+const enZoneLarge=cot=>{const i=COT.indexOf(cot);return i>=0&&i<=ZONE_LARGE_MAX;};
+// Deux cotations sont "trop proches sur une corde" si écart <=1 ET les DEUX en zone fine.
+// Si au moins une est en zone large, on autorise (5a+5b ok, 5b+5c ok, mais 5c+5c+ non).
+const tropProchesSurCorde=(cotA,cotB)=>{
+  const iA=COT.indexOf(cotA),iB=COT.indexOf(cotB);
+  if(iA<0||iB<0)return false;
+  if(Math.abs(iA-iB)>1)return false;              // écart >1 = jamais trop proche
+  if(enZoneLarge(cotA)||enZoneLarge(cotB))return false; // une des deux en zone large = OK
+  return true;                                     // les deux en zone fine + écart <=1 = trop proche
+};
 const getCC=col=>{if(!col)return'#888';const k=Object.keys(CC).find(k=>col.includes(k));return k?CC[k]:'#888';};
 const gr=v=>v.dur>0&&v.age>0?v.age/v.dur:0;
 const acol=r=>{if(r<=0)return'#22c55e';const x=Math.min(r,1.4);if(x<=0.5){const t=x/0.5;return'rgb('+Math.round(34+t*200)+','+Math.round(197-t*109)+','+Math.round(94-t*82)+')';}const t=(x-0.5)/0.9;return'rgb('+Math.round(234-t*14)+','+Math.round(88-t*50)+','+Math.round(12+t*26)+')';};
@@ -1853,11 +1866,14 @@ async function genPlanFull(){
       if(densZone>=2&&!manqueCritiqueCot){
         violations.push({p,raison:'DENSITE_'+p.cotNew+'_x'+densZone});return false;
       }
-      // R5: grade adjacent à une cotation x3+ dans la zone — sauf manque critique
+      // R5: grade adjacent à une cotation x3+ dans la zone — sauf manque critique.
+      // En ZONE LARGE (3,4,5a,5b), cohabiter à ±1 est OK: on n'applique la règle que si
+      // la cotation proposée ET l'adjacente sont en zone fine (cotations quasi identiques).
       const iCot=COT.indexOf(p.cotNew);
       const adjSature=[iCot-1,iCot+1].some(i=>{
         if(i<0||i>=COT.length)return false;
         const c2=COT[i];
+        if(!tropProchesSurCorde(p.cotNew,c2))return false; // zone large → pas de blocage ±1
         return V.filter(x=>Math.abs(x.c-p.corde)<=2&&x.cot===c2&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot===c2))).length>=3;
       });
       if(adjSature&&!manqueCritiqueCot){
@@ -1891,9 +1907,9 @@ async function genPlanFull(){
         cordesVues8b=dejaDurPlan+1;
       }
 
-      // R9 (assouplie): rejeter UNIQUEMENT si la cotation est identique à une voie qui reste
-      // sur la corde (vraie redondance). L'écart de 2 grades est une préférence gérée au tri,
-      // pas un rejet dur — sinon sur les cordes à plusieurs voies l'espace de solution se vide.
+      // R9: sur une même corde, rejeter la cotation identique (toujours) ET le ±1 en ZONE FINE.
+      // En zone large (3,4,5a,5b), le ±1 est autorisé (5a+5b ok). En zone fine (5c+), non
+      // (pas de 5c à côté d'un 5c+). Sauf manque critique (traité plus haut) qui prime.
       const iNew=COT.indexOf(p.cotNew);
       const cotsQuiRestent=V.filter(x=>x.c===p.corde&&x.cot&&(
         (x.s==='Actuelle') ||
@@ -1901,6 +1917,10 @@ async function genPlanFull(){
       )).map(x=>x.cot);
       if(cotsQuiRestent.includes(p.cotNew)){
         violations.push({p,raison:'COT_IDENTIQUE_SUR_CORDE_'+p.cotNew+'_C'+p.corde});return false;
+      }
+      const cotTropProcheFine=cotsQuiRestent.find(c=>tropProchesSurCorde(p.cotNew,c));
+      if(cotTropProcheFine&&!manqueCritiqueCot){
+        violations.push({p,raison:'COT_PROCHE_ZONE_FINE_'+p.cotNew+'_vs_'+cotTropProcheFine+'_C'+p.corde});return false;
       }
 
       cordesVues.add(p.corde);
@@ -2137,6 +2157,45 @@ async function genPlanFull(){
         }catch(e){console.warn('Reco R9 échouée C'+v.c,e.message);}
       }
     }
+
+    // ── FORÇAGE DES MANQUES CRITIQUES NON COMBLÉS ──────────────────────────
+    // Après tout le processus, si un manque critique (-2 ou plus) n'est toujours PAS
+    // comblé dans le planning alors qu'une corde compatible est libre, on force la voie.
+    // C'est ce qui garantit la vraie variété: les gammes rares (5a, etc.) apparaissent
+    // au lieu de laisser le planning se concentrer sur le Moyen.
+    (function(){
+      const ctFinal=()=>{const o={};V.filter(x=>x.s==='Actuelle').forEach(x=>{o[x.cot]=(o[x.cot]||0)+1;});V.filter(x=>x.s==='A ouvrir'&&x.cot).forEach(x=>{o[x.cot]=(o[x.cot]||0)+1;});return o;};
+      COT.forEach(cot=>{
+        let ctf=ctFinal();
+        let manque=(IDEAL_G[cot]||0)-(ctf[cot]||0);
+        while(manque>=2){
+          if(V.filter(v=>v.s==='A ouvrir').length>=PLAFOND_PLANNING)break; // respecter le plafond
+          // Chercher une corde libre compatible avec une vieille démontable (>=95%),
+          // pas gelée, respectant l'écart ±1 avec ce qui reste sur la corde.
+          const cordesOcc=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c));
+          const iCotF=COT.indexOf(cot);
+          const cible=Object.keys(REGLES).map(Number).filter(c=>{
+            if(cordesOcc.has(c)||CORDES_GELEES.includes(c))return false;
+            const r=REGLES[c];const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
+            if(iCotF<iMin||iCotF>iMax)return false;
+            const vieille=V.find(v=>v.c===c&&v.s==='Actuelle'&&gr(v)>=0.95);
+            if(!vieille)return false;
+            // Manque critique: on tolère le ±1, on refuse seulement la cotation IDENTIQUE
+            // à une voie qui reste sur la corde (vraie redondance).
+            const restent=V.filter(x=>x.c===c&&x.id!==vieille.id&&x.cot&&x.s==='Actuelle').map(x=>x.cot);
+            if(restent.includes(cot))return false;
+            return true;
+          }).map(c=>({c,vieille:V.find(v=>v.c===c&&v.s==='Actuelle'&&gr(v)>=0.95)}))
+            .sort((a,b)=>gr(b.vieille)-gr(a.vieille)); // plus vieille d'abord
+          if(!cible.length)break; // aucune corde possible
+          const {c,vieille}=cible[0];
+          vieille.s='A démonter';vieille.demPlan=true;
+          V.push({id:uid(),c,col:vieille.col,cot,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
+          console.log('Forçage manque critique: '+cot+' sur C'+c+' (manque était '+manque+')');
+          ctf=ctFinal();manque=(IDEAL_G[cot]||0)-(ctf[cot]||0);
+        }
+      });
+    })();
 
     // ── FILET DE SÉCURITÉ: aucune voie ne doit rester sans cotation ──────────
     // Si l'IA + complétion ont laissé des voies vides, on leur attribue une cotation
