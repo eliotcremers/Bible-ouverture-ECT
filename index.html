@@ -189,6 +189,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
     <button class="btn btnp" id="btn-gen" onclick="genPlanFull()">🗓 Générer planning</button>
     <button class="btn" id="btn-regen" onclick="regenAll()" style="display:none">🔄 Regénérer tout</button>
     <button class="btn" onclick="printPlan()">🖨 Imprimer</button>
+    <span style="display:inline-flex;gap:4px;align-items:center;font-size:11px">
+      <span style="color:var(--t2)">Tri:</span>
+      <button class="btn tri-plan" id="tri-urg" onclick="setTriPlan('urgence')" style="font-size:11px;padding:4px 8px">⚡ Urgence</button>
+      <button class="btn tri-plan" id="tri-cor" onclick="setTriPlan('corde')" style="font-size:11px;padding:4px 8px">🔢 Corde</button>
+    </span>
     <span style="position:relative;margin-left:auto">
       <button class="btn" onclick="toggleAddVoiePanel()">➕ Ajouter une voie</button>
       <div id="add-voie-panel" style="display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:50;width:280px;background:#ffffff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden">
@@ -307,6 +312,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
     </div>
   </div>
   <div style="font-size:11px;color:var(--t2);margin-bottom:12px">Ces règles définissent les cotations autorisées par corde. Elles sont utilisées par l'IA lors de la génération du planning.</div>
+  <div style="background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:12px;margin-bottom:14px">
+    <div style="font-size:13px;font-weight:600;margin-bottom:4px">🧊 Cordes gelées (chantier à venir)</div>
+    <div style="font-size:11px;color:var(--t2);margin-bottom:8px">Le générateur ignore totalement ces cordes : aucune ouverture ni démontage proposé dessus, jusqu'à ce que tu les retires. Sépare les numéros par des virgules (ex: 24, 25, 26).</div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <input type="text" id="cordes-gelees-input" placeholder="ex: 24, 25, 26" style="flex:1;min-width:160px;padding:7px 10px;border-radius:8px;border:1px solid var(--b2);background:var(--s1);color:var(--t1);font-size:13px;font-family:var(--mono)">
+      <button class="btn btnp" onclick="saveCordesGelees()" style="font-size:11px">Enregistrer les gels ✓</button>
+    </div>
+    <div id="cordes-gelees-affichage" style="margin-top:8px;font-size:12px"></div>
+  </div>
   <div id="regles-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px"></div>
 </div>
 
@@ -357,6 +371,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
     <button onclick="closeIdealEditor()" style="background:none;border:none;cursor:pointer;font-size:18px;color:#666">✕</button>
   </div>
   <div id="ideal-grid-edit" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:14px"></div>
+  <div id="ideal-total-compteur" style="text-align:center;font-size:14px;font-weight:600;padding:8px;border-radius:8px;margin-bottom:14px;background:#f0f0f0"></div>
   <div style="display:flex;gap:8px;justify-content:flex-end">
     <button onclick="resetIdeal()" style="border:1px solid #ccc;border-radius:6px;padding:6px 12px;font-size:12px;background:none;cursor:pointer;color:#666">↺ Réinitialiser</button>
     <button onclick="closeIdealEditor()" style="border:1px solid #ccc;border-radius:6px;padding:6px 12px;font-size:12px;background:none;cursor:pointer">Annuler</button>
@@ -412,6 +427,10 @@ let IDEAL_G={...IDEAL_DEFAULT};
 // RÈGLES PAR CORDE — modifiables via l'éditeur
 // ═══════════════════════════════════════════════════════════════════
 const REGLES_KEY='ect_regles_v1';
+const CORDES_GELEES_KEY='ect_cordes_gelees_v1';
+let CORDES_GELEES=[]; // liste de numéros de cordes totalement gelées (ni ouvrir ni démonter)
+let TRI_PLAN='urgence'; // 'urgence' ou 'corde' — ordre d'affichage et d'impression du planning
+const PLAFOND_IDEAL_TOTAL=99; // 3 voies max par corde × 33 cordes
 
 const REGLES_DEFAULT={
   // c: [min_cotation, max_cotation, type, note, min_obligatoire?]
@@ -452,6 +471,28 @@ const REGLES_DEFAULT={
 };
 
 let REGLES={...REGLES_DEFAULT};
+
+async function loadCordesGelees(){
+  try{const r=await window.storage.get(CORDES_GELEES_KEY);if(r&&r.value)CORDES_GELEES=JSON.parse(r.value);}catch{CORDES_GELEES=[];}
+}
+async function saveCordesGelees(){
+  const raw=document.getElementById('cordes-gelees-input').value;
+  const nums=raw.split(/[,;\s]+/).map(s=>parseInt(s.trim())).filter(n=>!isNaN(n)&&n>=1&&n<=33);
+  CORDES_GELEES=[...new Set(nums)].sort((a,b)=>a-b);
+  try{await window.storage.set(CORDES_GELEES_KEY,JSON.stringify(CORDES_GELEES));}catch(e){}
+  renderCordesGelees();
+  toast(CORDES_GELEES.length?('Cordes gelées: C'+CORDES_GELEES.join(', C')+' ✓'):'Aucune corde gelée');
+}
+function renderCordesGelees(){
+  const inp=document.getElementById('cordes-gelees-input');
+  const aff=document.getElementById('cordes-gelees-affichage');
+  if(inp)inp.value=CORDES_GELEES.join(', ');
+  if(aff){
+    aff.innerHTML=CORDES_GELEES.length
+      ? CORDES_GELEES.map(c=>'<span style="display:inline-block;background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-family:var(--mono);font-size:11px;margin:2px">🧊 C'+c+'</span>').join('')
+      : '<span style="color:var(--t2)">Aucune corde gelée actuellement.</span>';
+  }
+}
 
 async function loadRegles(){
   try{const r=await window.storage.get(REGLES_KEY);if(r&&r.value)REGLES=JSON.parse(r.value);}
@@ -544,6 +585,7 @@ const saveIdeal=async()=>{try{await window.storage.set(IK,JSON.stringify(IDEAL_G
 // ÉDITEUR DE RÈGLES PAR CORDE
 // ═══════════════════════════════════════════════════════════════════
 function rRegles(){
+  renderCordesGelees();
   const grid=document.getElementById('regles-grid');
   grid.innerHTML='';
   const TYPE_COLORS={mix:'#185FA5',dalle:'#0F6E56',devers:'#854F0B',diedre:'#3B6D11',vertical:'#534AB7',tete:'#993C1D',moul:'#7F77DD'};
@@ -743,6 +785,7 @@ async function loadAll(){
   try{const r=await window.storage.get(IK);if(r&&r.value)IDEAL_G=JSON.parse(r.value);}catch{}
   try{const r=await window.storage.get(AK);if(r&&r.value)ANTHROPIC_KEY=r.value;}catch{}
   await loadRegles();
+  await loadCordesGelees();
   updOuSel();
   document.getElementById('loading-screen').style.display='none';
   all();
@@ -1027,8 +1070,20 @@ function urgenceVoie(v){
   return {niv:0,txt:'',c:''};
 }
 
+// Comparateur de tri du planning selon TRI_PLAN ('urgence' ou 'corde')
+function sortPlanVoies(a,b){
+  if(TRI_PLAN==='corde')return a.c-b.c;
+  const ua=urgenceVoie(a).niv,ub=urgenceVoie(b).niv;return ub-ua||a.c-b.c;
+}
+function setTriPlan(mode){
+  TRI_PLAN=mode;
+  // Mettre en évidence le bouton actif
+  ['urg','cor'].forEach(k=>{const b=document.getElementById('tri-'+k);if(b){const on=(k==='urg'&&mode==='urgence')||(k==='cor'&&mode==='corde');b.style.background=on?'var(--ac)':'';b.style.color=on?'#fff':'';}});
+  rPlan();
+}
+
 function rPlan(){
-  const aOuvrir=V.filter(v=>v.s==='A ouvrir').sort((a,b)=>{const ua=urgenceVoie(a).niv,ub=urgenceVoie(b).niv;return ub-ua||a.c-b.c;}),nb=aOuvrir.length;
+  const aOuvrir=V.filter(v=>v.s==='A ouvrir').sort(sortPlanVoies),nb=aOuvrir.length;
   document.getElementById('plan-sc').innerHTML=[{v:nb,l:'À ouvrir',c:'ouv'},{v:aOuvrir.filter(v=>v.cot).length,l:'Cotation définie',c:'ok'},{v:aOuvrir.filter(v=>!v.cot).length,l:'À définir',c:aOuvrir.filter(v=>!v.cot).length>0?'w':'ok'},{v:Math.max(0,CIBLE_PLANNING-nb),l:'Slots libres',c:nb<CIBLE_PLANNING?'dem':'ok'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
   const btnRegen=document.getElementById('btn-regen');if(btnRegen)btnRegen.style.display=nb>0?'':'none';
   const cont=document.getElementById('plan-cards');if(!cont)return;cont.innerHTML='';
@@ -1037,7 +1092,7 @@ function rPlan(){
   // Cartes de DÉMONTAGE SEUL (voies À démonter sans ouverture derrière)
   const demSeuls=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.c===v.c&&a.s==='A ouvrir')).sort((a,b)=>a.c-b.c);
   // Trier les démontages seuls par urgence (les plus vieilles d'abord)
-  demSeuls.sort((a,b)=>gr(b)-gr(a));
+  demSeuls.sort((a,b)=>TRI_PLAN==='corde'?a.c-b.c:gr(b)-gr(a));
   demSeuls.forEach(v=>{
     const tresVieille=gr(v)>=1.3;
     const bordCoul=tresVieille?'#ea580c':'var(--dem)';
@@ -1469,15 +1524,17 @@ async function genPlanFull(){
   // 2. Ensuite, entre 95% et 130%: priorité aux voies en SURPLUS de cotation (équilibre).
   // 3. Puis le reste entre 95% et 130%.
   // Plancher: 95% (on ne descend plus chercher des voies plus jeunes).
-  const tresVieilles=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1.3).sort((a,b)=>b.age-a.age);
-  const surplus95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&surplusCotsVieilles.includes(v.cot)).sort((a,b)=>b.age-a.age);
-  const reste95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&!surplusCotsVieilles.includes(v.cot)).sort((a,b)=>b.age-a.age);
+  // Cordes gelées: totalement exclues de la génération (ni démontage ni ouverture)
+  const gelee=c=>CORDES_GELEES.includes(c);
+  const tresVieilles=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1.3&&!gelee(v.c)).sort((a,b)=>b.age-a.age);
+  const surplus95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&surplusCotsVieilles.includes(v.cot)&&!gelee(v.c)).sort((a,b)=>b.age-a.age);
+  const reste95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&!surplusCotsVieilles.includes(v.cot)&&!gelee(v.c)).sort((a,b)=>b.age-a.age);
   let vieilles=[...tresVieilles,...surplus95,...reste95];
   // Filet: si vraiment pas assez de candidates à 95%+ pour viser CIBLE_PLANNING,
   // compléter avec les plus vieilles entre 85% et 95% (jamais en dessous).
   if(vieilles.length<CIBLE_PLANNING){
     const dejaSel=new Set(vieilles.map(v=>v.id));
-    const complement=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&gr(v)<0.95&&!dejaSel.has(v.id)).sort((a,b)=>b.age-a.age);
+    const complement=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&gr(v)<0.95&&!dejaSel.has(v.id)&&!gelee(v.c)).sort((a,b)=>b.age-a.age);
     vieilles=[...vieilles,...complement];
   }
   const ct=ac();
@@ -1682,6 +1739,11 @@ async function genPlanFull(){
     console.log('=== MANQUES PROFIL ===\n'+manquesProfil.join('\n'));
   }
 
+  // Consigne cordes gelées (chantier à venir): l'IA ne doit rien proposer dessus
+  if(CORDES_GELEES.length){
+    lignes.unshift('');
+    lignes.unshift('CORDES_GELEES (chantier à venir — NE RIEN proposer sur ces cordes): C'+CORDES_GELEES.join(', C'));
+  }
   const prompt=lignes.join(NL);
   console.log('=== PROMPT ===\n'+prompt);
   try{
@@ -1703,6 +1765,8 @@ async function genPlanFull(){
 
     const planFiltre=plan.filter(p=>{
       if(!p.corde||!p.couleur||!p.cotNew)return false;
+      // Corde gelée: rejeter toute proposition (chantier à venir)
+      if(CORDES_GELEES.includes(p.corde)){violations.push({p,raison:'CORDE_GELEE_C'+p.corde});return false;}
       // Couleur doit être une couleur réelle connue (CC) — pas une couleur inventée par l'IA
       const colBaseValide=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/).filter(Boolean);
       const couleurConnue=colBaseValide.every(cb=>{const cbL=cb.toLowerCase();return Object.keys(CC).some(k=>{const kL=k.toLowerCase();return cbL.includes(kL)||kL.includes(cbL);});});
@@ -1956,7 +2020,7 @@ async function genPlanFull(){
     if(slotsManquants>0){
       const cordesOccupees=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c));
       // Vieilles candidates: 130%+ puis 95%+ puis 85%+, plus vieilles d'abord, sur cordes libres
-      const candidatesFilet=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&!cordesOccupees.has(v.c)).sort((a,b)=>gr(b)-gr(a));
+      const candidatesFilet=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&!cordesOccupees.has(v.c)&&!CORDES_GELEES.includes(v.c)).sort((a,b)=>gr(b)-gr(a));
       for(const vieille of candidatesFilet){
         if(slotsManquants<=0)break;
         if(cordesOccupees.has(vieille.c))continue;
@@ -2088,9 +2152,9 @@ async function regenLigne(voieId){
 function printPlan(){
   const CC2={Blue:'#378ADD',Red:'#E24B4A',White:'#999',Green:'#22c55e',Yellow:'#ca8a04',Black:'#374151',Orange:'#f97316',Pink:'#ec4899',Purple:'#a855f7'};
   const dot=col=>{const k=Object.keys(CC2).find(k=>col&&col.includes(k));const c=k?CC2[k]:'#888';return'<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:'+c+'!important;border:1px solid rgba(0,0,0,.2);margin-right:5px;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact"></span>';};
-  const aOuvrir=V.filter(v=>v.s==='A ouvrir').sort((a,b)=>{const ua=urgenceVoie(a).niv,ub=urgenceVoie(b).niv;return ub-ua||a.c-b.c;});
+  const aOuvrir=V.filter(v=>v.s==='A ouvrir').sort(sortPlanVoies);
   // Démontages seuls = voies "À démonter" SANS ouverture associée, plus vieilles d'abord
-  const demSeuls=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.c===v.c&&a.s==='A ouvrir')).sort((a,b)=>gr(b)-gr(a));
+  const demSeuls=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.c===v.c&&a.s==='A ouvrir')).sort((a,b)=>TRI_PLAN==='corde'?a.c-b.c:gr(b)-gr(a));
   // Pastille d'urgence pour l'impression
   const urgTag=u=>u.niv>0?'<span style="display:inline-block;background:'+u.c+';color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px;letter-spacing:.03em;-webkit-print-color-adjust:exact;print-color-adjust:exact">'+u.txt+'</span> ':'';
   let rows='';
@@ -2408,9 +2472,22 @@ function rStats(){
 function openIdealEditor(){
   const grid=document.getElementById('ideal-grid-edit');grid.innerHTML='';
   COT.forEach(cot=>{const val=IDEAL_G[cot]||0;const div=document.createElement('div');div.style.cssText='background:#f5f5f5;border-radius:6px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px';div.innerHTML='<span style="font-family:monospace;font-weight:600;font-size:12px">'+cot+'</span><div style="display:flex;align-items:center;gap:4px"><button onclick="adjIdeal(\''+cot+'\',-1)" style="width:22px;height:22px;border:1px solid #ccc;border-radius:4px;background:#fff;cursor:pointer;font-size:14px">−</button><input type="number" id="ie-'+cot+'" value="'+val+'" min="0" max="20" style="width:40px;text-align:center;border:1px solid #ccc;border-radius:4px;padding:2px;font-size:12px;font-family:monospace"><button onclick="adjIdeal(\''+cot+'\',1)" style="width:22px;height:22px;border:1px solid #ccc;border-radius:4px;background:#fff;cursor:pointer;font-size:14px">+</button></div>';grid.appendChild(div);});
+  // Recalcul du total à chaque saisie dans un champ
+  COT.forEach(cot=>{const inp=document.getElementById('ie-'+cot);if(inp)inp.addEventListener('input',majIdealTotal);});
+  majIdealTotal();
   document.getElementById('ideal-overlay').style.display='block';document.getElementById('ideal-popup').style.display='block';
 }
-function adjIdeal(cot,delta){const inp=document.getElementById('ie-'+cot);inp.value=Math.max(0,Math.min(20,(parseInt(inp.value)||0)+delta));}
+function majIdealTotal(){
+  let total=0;
+  COT.forEach(cot=>{const inp=document.getElementById('ie-'+cot);if(inp)total+=(parseInt(inp.value)||0);});
+  const el=document.getElementById('ideal-total-compteur');
+  if(!el)return;
+  const depasse=total>PLAFOND_IDEAL_TOTAL;
+  el.style.background=depasse?'#fdecea':'#eafaf0';
+  el.style.color=depasse?'#c0392b':'#1e7e34';
+  el.innerHTML='Total attribué : <b>'+total+'</b> / '+PLAFOND_IDEAL_TOTAL+' voies'+(depasse?' ⚠️ plafond dépassé ('+(total-PLAFOND_IDEAL_TOTAL)+' de trop)':'');
+}
+function adjIdeal(cot,delta){const inp=document.getElementById('ie-'+cot);inp.value=Math.max(0,Math.min(20,(parseInt(inp.value)||0)+delta));majIdealTotal();}
 function closeIdealEditor(){document.getElementById('ideal-overlay').style.display='none';document.getElementById('ideal-popup').style.display='none';}
 async function saveIdealEdit(){COT.forEach(cot=>{const inp=document.getElementById('ie-'+cot);if(inp){const v=parseInt(inp.value)||0;if(v>0)IDEAL_G[cot]=v;else delete IDEAL_G[cot];}});await saveIdeal();closeIdealEditor();rStats();toast('Idéal mis à jour ✓');}
 async function resetIdeal(){IDEAL_G={...IDEAL_DEFAULT};await saveIdeal();closeIdealEditor();rStats();toast('Idéal réinitialisé ✓');}
