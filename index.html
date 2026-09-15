@@ -2117,6 +2117,20 @@ async function genPlanFull(){
       }
     });
 
+    // ── SYNCHRO FINALE: toute ouverture doit avoir sa vieille marquée "À démonter" ──
+    // Après le nettoyage anti-accumulation, certaines vieilles restaient "Actuelle" alors
+    // qu'une ouverture de même corde+couleur existe. On garantit ici la cohérence:
+    // pour chaque "A ouvrir", si une "Actuelle" de même corde+couleur existe, elle passe
+    // "A démonter" (elle sera remplacée). N'affecte pas les ouvertures pures (pas de vieille).
+    V.filter(v=>v.s==='A ouvrir').forEach(v=>{
+      const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='Actuelle');
+      const dejaADem=V.some(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
+      if(vieille&&!dejaADem){
+        vieille.s='A démonter';
+        vieille.demPlan=true;
+      }
+    });
+
     await saveV();all();rPlan();hideLoad();
     const nbTotal=planFiltre.length+violations.length;
     const msg=violations.length>0
