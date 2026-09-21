@@ -163,6 +163,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <button class="nb" onclick="gv('simulation',this)">📈 Simulation</button>
   <button class="nb" onclick="gv('corbeille',this)" style="color:var(--dem)">🗑</button>
   <button class="nb" onclick="gv('agent',this)">Agent IA</button>
+  <button class="nb" onclick="gv('avis',this)">📸 Avis</button>
   <button class="nb" onclick="showApiKeyModal()" style="margin-left:auto;color:var(--t2);font-size:11px">🔑 API</button>
 </nav>
 <!-- VOIES GS -->
@@ -362,6 +363,20 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
       <button onclick="send()">→</button>
     </div>
   </div>
+</div>
+
+<!-- AVIS CLIENTS -->
+<div class="view" id="view-avis">
+  <div style="font-size:14px;font-weight:600;margin-bottom:4px">📸 Analyse des avis clients</div>
+  <div style="font-size:11px;color:var(--t2);margin-bottom:14px">Prends ou importe une photo du tableau d'avis. L'IA lit les avis, et l'app calcule la cotation moyenne par voie (médiane des avis). Tu valides avant d'appliquer.</div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
+    <input type="file" id="avis-file" accept="image/*" capture="environment" style="display:none" onchange="onAvisFile(this)">
+    <button class="btn btnp" onclick="document.getElementById('avis-file').click()">📷 Prendre / importer une photo</button>
+    <button class="btn" id="avis-analyser" onclick="analyserAvis()" style="display:none">🔍 Analyser le tableau</button>
+    <span id="avis-load" style="display:none;font-size:11px;color:var(--t2)"><span class="d2"></span><span class="d2"></span><span class="d2"></span> Lecture en cours…</span>
+  </div>
+  <div id="avis-preview" style="margin-bottom:14px"></div>
+  <div id="avis-resultats"></div>
 </div>
 <!-- POPUP IDEAL -->
 <div id="ideal-overlay" style="display:none;position:fixed;inset:0;z-index:399;background:rgba(0,0,0,.7)" onclick="closeIdealEditor()"></div>
@@ -828,6 +843,118 @@ async function callAnthropicAPI(system,messages,maxTokens=1500){
   if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||'HTTP '+r.status);}
   const d=await r.json();
   return (d.content||[]).map(b=>b.text||'').join('');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// ANALYSE DES AVIS CLIENTS (photo du tableau → cotations moyennes)
+// ═══════════════════════════════════════════════════════════════════
+let AVIS_IMG_B64=null, AVIS_IMG_TYPE=null;
+
+// Convertit une cotation écrite (même approximative: 5a+, 6c++, 6b) en valeur numérique continue.
+function gradeToNum(g){
+  if(!g)return null;
+  g=(''+g).toLowerCase().replace(/\s/g,'').replace(',','');
+  const m=g.match(/^([3-9])([abc])?(\+{1,2})?/);
+  if(!m)return null;
+  let val=parseInt(m[1]);
+  const lettre=m[2],plus=m[3];
+  if(lettre==='a')val+=0; else if(lettre==='b')val+=0.33; else if(lettre==='c')val+=0.67;
+  if(plus)val+=0.17*plus.length;
+  return val;
+}
+// Convertit une valeur numérique vers la cotation la plus proche dans COT.
+function numToCot(val){
+  let best=null,bestD=1e9;
+  COT.forEach(c=>{const cv=gradeToNum(c);if(cv==null)return;const d=Math.abs(cv-val);if(d<bestD){bestD=d;best=c;}});
+  return best;
+}
+// Médiane d'une liste de cotations écrites → cotation COT.
+function medianeCotations(avis){
+  const nums=avis.map(gradeToNum).filter(v=>v!=null).sort((a,b)=>a-b);
+  if(!nums.length)return null;
+  const mid=Math.floor(nums.length/2);
+  const med=nums.length%2?nums[mid]:(nums[mid-1]+nums[mid])/2;
+  return numToCot(med);
+}
+
+function onAvisFile(input){
+  const f=input.files&&input.files[0];
+  if(!f)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const dataUrl=e.target.result;
+    AVIS_IMG_B64=dataUrl.split(',')[1];
+    AVIS_IMG_TYPE=(dataUrl.match(/^data:(image\/[^;]+);/)||[])[1]||'image/jpeg';
+    document.getElementById('avis-preview').innerHTML='<img src="'+dataUrl+'" style="max-width:100%;max-height:300px;border-radius:8px;border:1px solid var(--b1)">';
+    document.getElementById('avis-analyser').style.display='';
+    document.getElementById('avis-resultats').innerHTML='';
+  };
+  reader.readAsDataURL(f);
+}
+
+async function analyserAvis(){
+  if(!AVIS_IMG_B64){toast('Importe d abord une photo');return;}
+  const load=document.getElementById('avis-load');load.style.display='';
+  document.getElementById('avis-analyser').disabled=true;
+  const sys='Tu lis un tableau blanc de salle d escalade où les grimpeurs notent leurs avis sur la difficulté (cotation) des voies. Chaque ligne = une voie, identifiée à gauche par sa cotation d ouvreur, sa couleur et son numéro de corde (ex: C23). À droite, des avis manuscrits (cotations comme 6b, 6b+, 7a, 5a...). Certaines lignes contiennent 2 voies séparées par un trait vertical.';
+  const prompt='Analyse ce tableau. Pour CHAQUE voie que tu identifies, renvoie: son numéro de corde, sa couleur, la cotation de l ouvreur, et la LISTE de tous les avis manuscrits lisibles pour cette voie. Ignore les commentaires non-cotation (blagues, remarques). Réponds UNIQUEMENT avec un tableau JSON, sans texte autour: [{"corde":23,"couleur":"vert","cot_ouvreur":"7B","avis":["7B","7A+","7B"]},...]. Utilise les couleurs en français (vert, rouge, blanc, jaune, noir, orange, rose, bleu, mauve). Si une cotation d avis est ambiguë, fais ton meilleur choix.';
+  try{
+    const reply=await callAnthropicAPI(sys,[{role:'user',content:[
+      {type:'image',source:{type:'base64',media_type:AVIS_IMG_TYPE,data:AVIS_IMG_B64}},
+      {type:'text',text:prompt}
+    ]}],4000);
+    let data;
+    try{const m=reply.match(/\[[\s\S]*\]/);data=JSON.parse(m?m[0]:reply);}catch(e){throw new Error('Lecture illisible, réessaie avec une photo plus nette');}
+    renderAvisResultats(data);
+  }catch(e){
+    document.getElementById('avis-resultats').innerHTML='<div style="color:var(--dem);font-size:12px;padding:8px">Erreur: '+e.message+'</div>';
+  }finally{
+    load.style.display='none';document.getElementById('avis-analyser').disabled=false;
+  }
+}
+
+// Normalise une couleur FR vers une clé de CC (Blue, Red, ...)
+function couleurVersCC(coul){
+  const map={vert:'Green',rouge:'Red',blanc:'White',jaune:'Yellow',noir:'Black',orange:'Orange',rose:'Pink',bleu:'Blue',mauve:'Purple',violet:'Purple'};
+  const k=(coul||'').toLowerCase().trim();
+  return map[k]||null;
+}
+
+function renderAvisResultats(data){
+  const box=document.getElementById('avis-resultats');
+  if(!Array.isArray(data)||!data.length){box.innerHTML='<div style="font-size:12px;color:var(--t2)">Aucune voie lue. Réessaie avec une photo plus nette.</div>';return;}
+  let html='<div style="font-size:12px;color:var(--t2);margin-bottom:8px">'+data.length+' voie(s) lue(s). La moyenne est la médiane des avis. Vérifie, puis applique.</div>';
+  html+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">';
+  html+='<tr style="text-align:left;color:var(--t2);font-size:11px"><th style="padding:6px">Corde</th><th>Couleur</th><th>Ouvreur</th><th>Avis</th><th>Moyenne</th><th></th></tr>';
+  data.forEach((v,i)=>{
+    const avis=Array.isArray(v.avis)?v.avis:[];
+    const moy=medianeCotations(avis);
+    const cc=couleurVersCC(v.couleur);
+    const dot=cc?'<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:'+CC[cc]+';vertical-align:middle;margin-right:4px"></span>':'';
+    // Voie correspondante dans l'app ?
+    const voieApp=cc?V.find(x=>x.c===Number(v.corde)&&x.col&&x.col.includes(cc)&&(x.s==='Actuelle'||x.s==='A démonter')):null;
+    const diff=(moy&&v.cot_ouvreur)?(COT.indexOf(moy)-COT.indexOf((''+v.cot_ouvreur).toLowerCase())):0;
+    const fleche=diff>0?' <span style="color:#c0392b">↑</span>':diff<0?' <span style="color:#2980b9">↓</span>':' <span style="color:#16a34a">✓</span>';
+    html+='<tr style="border-top:1px solid var(--b1)">'
+      +'<td style="padding:6px;font-family:var(--mono);font-weight:600">C'+(v.corde||'?')+'</td>'
+      +'<td>'+dot+(v.couleur||'?')+'</td>'
+      +'<td style="font-family:var(--mono)">'+(v.cot_ouvreur||'—')+'</td>'
+      +'<td style="font-size:11px;color:var(--t2);max-width:220px">'+avis.join(', ')+'</td>'
+      +'<td style="font-family:var(--mono);font-weight:700">'+(moy||'—')+fleche+'</td>'
+      +'<td>'+(voieApp&&moy?'<button class="btn" style="font-size:10px;padding:2px 7px" onclick="appliquerCotAvis('+"'"+voieApp.id+"','"+moy+"'"+')">Appliquer</button>':'<span style="font-size:10px;color:var(--t2)">'+(voieApp?'':'voie introuvable')+'</span>')+'</td>'
+      +'</tr>';
+  });
+  html+='</table></div>';
+  box.innerHTML=html;
+}
+
+async function appliquerCotAvis(id,cot){
+  const v=V.find(x=>x.id===id);
+  if(!v){toast('Voie introuvable');return;}
+  const ancienne=v.cot;
+  v.cot=cot;
+  await saveV();all();
+  toast('C'+v.c+' '+v.col+' : '+ancienne+' → '+cot+' (avis clients)');
 }
 
 // ═══════════════════════════════════════════════════════════════════
