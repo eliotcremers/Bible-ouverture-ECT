@@ -370,8 +370,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <div style="font-size:14px;font-weight:600;margin-bottom:4px">📸 Analyse des avis clients</div>
   <div style="font-size:11px;color:var(--t2);margin-bottom:14px">Prends ou importe une photo du tableau d'avis. L'IA lit les avis, et l'app calcule la cotation moyenne par voie (médiane des avis). Tu valides avant d'appliquer.</div>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
-    <input type="file" id="avis-file" accept="image/*" capture="environment" style="display:none" onchange="onAvisFile(this)">
-    <button class="btn btnp" onclick="document.getElementById('avis-file').click()">📷 Prendre / importer une photo</button>
+    <input type="file" id="avis-file-cam" accept="image/*" capture="environment" style="display:none" onchange="onAvisFile(this)">
+    <input type="file" id="avis-file-lib" accept="image/*" style="display:none" onchange="onAvisFile(this)">
+    <button class="btn btnp" onclick="document.getElementById('avis-file-cam').click()">📷 Prendre une photo</button>
+    <button class="btn btnp" onclick="document.getElementById('avis-file-lib').click()">🖼 Importer une image</button>
     <button class="btn" id="avis-analyser" onclick="analyserAvis()" style="display:none">🔍 Analyser le tableau</button>
     <span id="avis-load" style="display:none;font-size:11px;color:var(--t2)"><span class="d2"></span><span class="d2"></span><span class="d2"></span> Lecture en cours…</span>
   </div>
