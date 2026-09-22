@@ -1972,6 +1972,14 @@ async function genPlanFull(){
       if(!p.corde||!p.couleur||!p.cotNew)return false;
       // Corde gelée: rejeter toute proposition (chantier à venir)
       if(CORDES_GELEES.includes(p.corde)){violations.push({p,raison:'CORDE_GELEE_C'+p.corde});return false;}
+      // Ne jamais démonter une voie NEUVE: si cette proposition (même corde+couleur) remplacerait
+      // une voie Actuelle de moins de 95% d'usure, la rejeter. Exception: ouverture pure (pas de
+      // voie de cette couleur à démonter) ou voie déjà en A ouvrir/A démonter (déjà planifiée).
+      const vieillePourProp=V.find(a=>a.c===p.corde&&a.col===p.couleur&&a.s==='Actuelle');
+      const dejaPlanifieeIci=V.some(a=>a.c===p.corde&&a.col===p.couleur&&(a.s==='A ouvrir'||a.s==='A démonter'));
+      if(vieillePourProp&&!dejaPlanifieeIci&&gr(vieillePourProp)<0.95){
+        violations.push({p,raison:'DEMONTE_VOIE_JEUNE_C'+p.corde+'_'+Math.round(gr(vieillePourProp)*100)+'%'});return false;
+      }
       // Couleur doit être une couleur réelle connue (CC) — pas une couleur inventée par l'IA
       const colBaseValide=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/).filter(Boolean);
       const couleurConnue=colBaseValide.every(cb=>{const cbL=cb.toLowerCase();return Object.keys(CC).some(k=>{const kL=k.toLowerCase();return cbL.includes(kL)||kL.includes(cbL);});});
@@ -2215,9 +2223,14 @@ async function genPlanFull(){
               // Même cotation déjà présente sur une corde voisine (C-1/C+1) → refuser
               const conflitCotVoisine=V.some(a=>(a.c===p.corde-1||a.c===p.corde+1)&&(a.s==='Actuelle'||a.s==='A ouvrir')&&a.cot===p.cotNew);
               if(conflitCotVoisine){console.warn('Compl cotation voisine:',p.corde,p.cotNew);return;}
-              V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
-              // Même règle qu'à la génération principale: la vieille voie remplacée passe en A démonter
+              // La vieille voie de même couleur à démonter doit être ÉLIGIBLE (>=95% d'usure).
+              // Si elle est trop jeune, on n'ouvre PAS ici (sinon on démonterait une voie neuve).
               const vieilleComplCorrespondante=V.find(a=>a.c===p.corde&&a.col===p.couleur&&a.s==='Actuelle');
+              const estOuvPureCompl=!vieilleComplCorrespondante; // ouverture pure = pas de vieille à démonter
+              if(vieilleComplCorrespondante&&gr(vieilleComplCorrespondante)<0.95){
+                console.warn('Compl refusée: vieille trop jeune C'+p.corde+' '+p.couleur+' '+Math.round(gr(vieilleComplCorrespondante)*100)+'%');return;
+              }
+              V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
               if(vieilleComplCorrespondante){
                 vieilleComplCorrespondante.s='A démonter';
                 vieilleComplCorrespondante.demPlan=true; // marquée par le planning
@@ -2391,7 +2404,8 @@ async function genPlanFull(){
     V.filter(v=>v.s==='A ouvrir').forEach(v=>{
       const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='Actuelle');
       const dejaADem=V.some(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
-      if(vieille&&!dejaADem){
+      // Ne jamais marquer une voie NEUVE (<95%) à démonter, même via la synchro.
+      if(vieille&&!dejaADem&&gr(vieille)>=0.95){
         vieille.s='A démonter';
         vieille.demPlan=true;
       }
