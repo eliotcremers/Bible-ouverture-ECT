@@ -839,9 +839,9 @@ function showApiKeyModal(){
   });
 }
 
-async function callAnthropicAPI(system,messages,maxTokens=1500){
+async function callAnthropicAPI(system,messages,maxTokens=1500,modele='claude-sonnet-4-5-20250929'){
   if(!ANTHROPIC_KEY){showApiKeyModal();throw new Error('Clé API manquante');}
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':ANTHROPIC_KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:maxTokens,system,messages})});
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':ANTHROPIC_KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:modele,max_tokens:maxTokens,system,messages})});
   if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||'HTTP '+r.status);}
   const d=await r.json();
   return (d.content||[]).map(b=>b.text||'').join('');
@@ -2313,10 +2313,13 @@ async function genPlanFull(){
       // Surplus: cette cotation dépasse-t-elle l'idéal (total actuelle + planifiées) ?
       const totalCot=V.filter(x=>x.s==='Actuelle'&&x.cot===v.cot).length+V.filter(x=>x.s==='A ouvrir'&&x.cot===v.cot).length;
       const enSurplus=totalCot>(IDEAL_G[v.cot]||0);
+      // Remplace-t-elle une voie par exactement la même cotation ? (5c+ → 5c+ = aucun renouvellement)
+      const vieilleRemp=V.find(x=>x.c===v.c&&x.col===v.col&&x.s==='A démonter');
+      const memeQueRemplacee=vieilleRemp&&vieilleRemp.cot===v.cot;
       // Ne pas re-coter si cette cotation comble un manque critique (elle prime)
       const combleManqueCritique=((IDEAL_G[v.cot]||0)-(ac()[v.cot]||0))>=2;
-      if((identique||procheZoneFine||enSurplus)&&!combleManqueCritique){
-        aReco.push({v, raison: identique?('COT_IDENTIQUE_SUR_CORDE_'+v.cot):(procheZoneFine?('COT_PROCHE_ZONE_FINE_'+v.cot+'_vs_'+procheZoneFine):('SURPLUS_'+v.cot))});
+      if((identique||procheZoneFine||enSurplus||memeQueRemplacee)&&!combleManqueCritique){
+        aReco.push({v, raison: identique?('COT_IDENTIQUE_SUR_CORDE_'+v.cot):(procheZoneFine?('COT_PROCHE_ZONE_FINE_'+v.cot):(enSurplus?('SURPLUS_'+v.cot):('MEME_QUE_REMPLACEE_'+v.cot)))});
       }
     });
     if(aReco.length){
