@@ -1989,17 +1989,23 @@ async function genPlanFull(){
       if(cordesVues.has(p.corde)){
         violations.push({p,raison:'DOUBLON_CORDE_'+p.corde});return false;
       }
-      // R2: surplus interdit (actuel ou après planning)
-      // Exception sectorielle: cotation absente d'une zone C-5/C+5 → tolérer surplus léger (+1 max)
-      if(tousLesSurplus.includes(p.cotNew)){
-        const surplusGlobal=(ct[p.cotNew]||0)-(IDEAL_G[p.cotNew]||0);
-        const nbDansZone=V.filter(x=>Math.abs(x.c-p.corde)<=5&&x.s==='Actuelle'&&x.cot===p.cotNew).length;
+      // R2: surplus interdit. On calcule le total APRÈS planning en tenant compte des voies
+      // déjà planifiées dans CETTE génération (sinon 2 voies de même cotation créent un surplus
+      // que la règle ne voit pas). Total = Actuelle (hors démontées) + À ouvrir de cette cotation.
+      const nbActuelleCot=V.filter(x=>x.s==='Actuelle'&&x.cot===p.cotNew).length;
+      const nbDejaPlanifieCot=V.filter(x=>x.s==='A ouvrir'&&x.cot===p.cotNew).length;
+      const totalApresCot=nbActuelleCot+nbDejaPlanifieCot+1; // +1 pour la voie en cours de validation
+      const surplusApres=totalApresCot-(IDEAL_G[p.cotNew]||0);
+      // Le manque critique (-2 au départ) prime et peut créer un léger dépassement si besoin
+      const manqueDepart=(IDEAL_G[p.cotNew]||0)-nbActuelleCot;
+      if(surplusApres>0 && manqueDepart<2){
+        // Exception sectorielle: cotation absente d'une zone C-5/C+5 → tolérer +1 max
+        const nbDansZone=V.filter(x=>Math.abs(x.c-p.corde)<=5&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot===p.cotNew))&&x.cot===p.cotNew).length;
         const absentZone=nbDansZone===0;
-        if(absentZone&&surplusGlobal<=1){
-          console.log('Exception sectorielle acceptée:',p.cotNew,'absent zone C'+(p.corde-5)+'-C'+(p.corde+5)+', surplus global='+surplusGlobal);
-          // Toléré pour équilibre sectoriel
+        if(absentZone&&surplusApres<=1){
+          console.log('Exception sectorielle acceptée:',p.cotNew,'absent zone, surplus après='+surplusApres);
         } else {
-          violations.push({p,raison:'SURPLUS_'+p.cotNew+'_global+'+Math.max(0,surplusGlobal)});return false;
+          violations.push({p,raison:'SURPLUS_'+p.cotNew+'_apres+'+surplusApres});return false;
         }
       }
       // R3: règle secteur (min/max par corde)
@@ -2208,9 +2214,8 @@ async function genPlanFull(){
               // Retirer la vieille remplacée du compte (elle part)
               if(vieilleRemplacee&&ctR[vieilleRemplacee.cot])ctR[vieilleRemplacee.cot]--;
               const surpR=(ctR[p.cotNew]||0)+1-(IDEAL_G[p.cotNew]||0); // +1 pour la nouvelle voie
-              const nbZR=V.filter(x=>Math.abs(x.c-p.corde)<=5&&x.s==='Actuelle'&&x.cot===p.cotNew).length;
-              // Tolérer surplus +1 (souple pour permettre de compléter le planning)
-              if(surpR>1){console.warn('Compl surplus:',p.cotNew,surpR);return;}
+              // Pas de surplus en complétion: on ne dépasse jamais l'idéal (surpR doit rester <=0).
+              if(surpR>0){console.warn('Compl surplus:',p.cotNew,surpR);return;}
               if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Compl secteur:',p.corde,p.cotNew);return;}
               // R9 en complétion: rejeter identique ET ±1 en zone fine (5c+) sur la corde
               const restentC=V.filter(x=>x.c===p.corde&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==p.couleur))).map(x=>x.cot);
@@ -2381,9 +2386,8 @@ async function genPlanFull(){
         if(ecartOk)s+=100; // priorité absolue à l'écart
         const cot=COT[i];
         const surplus=(ct[cot]||0)+V.filter(x=>x.s==='A ouvrir'&&x.cot===cot).length-(IDEAL_G[cot]||0);
-        if(surplus<0)s+=20;         // comble un manque
-        else if(surplus===0)s+=5;   // neutre
-        else s-=surplus*5;          // pénalise le surplus
+        if(surplus>=0)return s-1000; // ne jamais créer/aggraver un surplus
+        s+=20;                       // comble un manque
         // éviter voisines identiques
         const voisineIdentique=V.some(x=>(x.c===v.c-1||x.c===v.c+1)&&(x.s==='Actuelle'||x.s==='A ouvrir')&&x.cot===cot);
         if(voisineIdentique)s-=30;
