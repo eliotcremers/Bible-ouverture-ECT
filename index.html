@@ -2310,10 +2310,13 @@ async function genPlanFull(){
       const restent=V.filter(x=>x.c===v.c&&x.id!==v.id&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==v.col))).map(x=>x.cot);
       const identique=restent.includes(v.cot);
       const procheZoneFine=restent.find(c=>tropProchesSurCorde(v.cot,c));
+      // Surplus: cette cotation dépasse-t-elle l'idéal (total actuelle + planifiées) ?
+      const totalCot=V.filter(x=>x.s==='Actuelle'&&x.cot===v.cot).length+V.filter(x=>x.s==='A ouvrir'&&x.cot===v.cot).length;
+      const enSurplus=totalCot>(IDEAL_G[v.cot]||0);
       // Ne pas re-coter si cette cotation comble un manque critique (elle prime)
       const combleManqueCritique=((IDEAL_G[v.cot]||0)-(ac()[v.cot]||0))>=2;
-      if((identique||procheZoneFine)&&!combleManqueCritique){
-        aReco.push({v, raison: identique?('COT_IDENTIQUE_SUR_CORDE_'+v.cot):('COT_PROCHE_ZONE_FINE_'+v.cot+'_vs_'+procheZoneFine)});
+      if((identique||procheZoneFine||enSurplus)&&!combleManqueCritique){
+        aReco.push({v, raison: identique?('COT_IDENTIQUE_SUR_CORDE_'+v.cot):(procheZoneFine?('COT_PROCHE_ZONE_FINE_'+v.cot+'_vs_'+procheZoneFine):('SURPLUS_'+v.cot))});
       }
     });
     if(aReco.length){
