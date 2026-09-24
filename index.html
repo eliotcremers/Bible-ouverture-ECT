@@ -558,7 +558,7 @@ const TODAY=(()=>{const d=new Date();const p=n=>String(n).padStart(2,'0');return
 // Cible de génération: l'IA vise ce nombre de voies au total (ajouts manuels inclus)
 const CIBLE_PLANNING=12;
 // Plafond absolu: la génération ne dépasse jamais ce total (laisse ~6 slots pour ajouts manuels après coup)
-const PLAFOND_PLANNING=18;
+const PLAFOND_PLANNING=12; // plafond strict: jamais plus de 12 voies au total (générées + manuelles)
 const DEFAULT_OUS=[
   {name:'SimonVW',color:'#3b82f6',role:'Ouvreur'},{name:'Did',color:'#ef4444',role:'Ouvreur'},
   {name:'Arnaud',color:'#22c55e',role:'Ouvreur'},{name:'Gil',color:'#f97316',role:'Ouvreur'},
