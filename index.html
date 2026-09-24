@@ -1600,13 +1600,22 @@ async function regenLigneAuto(p, raison, ct, interdits){
   // Cotations qui restent sur la corde (pour imposer un écart de 2+ grades)
   const restentSurCorde=V.filter(x=>x.c===p.corde&&x.cot&&x.id!==(voie&&voie.id)&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==p.couleur))).map(x=>x.cot);
 
+  // Surplus EN TEMPS RÉEL: cotations dont le total (actuelle + planifiées) atteint ou dépasse
+  // l'idéal. On les ajoute aux interdits pour ne jamais aggraver un surplus (même créé en cours
+  // de génération, comme un 7a proposé plusieurs fois).
+  const surplusTempsReel=COT.filter(c=>{
+    const total=V.filter(x=>x.s==='Actuelle'&&x.cot===c).length+V.filter(x=>x.s==='A ouvrir'&&x.cot===c&&x.id!==(voie&&voie.id)).length;
+    return total>=(IDEAL_G[c]||0);
+  });
+  const interditsAJour=[...new Set([...interdits,...surplusTempsReel])];
+
   const prompt=[
     'Voie rejetée: C'+p.corde+' '+p.couleur+' — cotation "'+p.cotNew+'" INVALIDE.',
     'Raison: '+raison.replace(/_/g,' '),
     'Propose une AUTRE cotation valide pour cette voie.',
     ctx,
     restentSurCorde.length?('COTATIONS_QUI_RESTENT_SUR_CORDE (evite identique et +/-1 grade): '+restentSurCorde.join(',')):'',
-    'INTERDITES: '+interdits.join(', '),
+    'INTERDITES (ne jamais proposer): '+interditsAJour.join(', '),
     'MANQUES_RESTANTS: '+(manquesRestants||'aucun'),
     'REGLE_SECTEUR: min='+( REGLES[p.corde]?.min||'?')+' max='+(REGLES[p.corde]?.max||'?'),
     'Réponds UNIQUEMENT: {"cotNew":"5b","raison":"explication courte"}'
@@ -1621,7 +1630,7 @@ async function regenLigneAuto(p, raison, ct, interdits){
     const m=reply.match(/"cotNew"\s*:\s*"([^"]+)"/);
     const iNew=m&&m[1]?COT.indexOf(m[1]):-1;
     const respecteEcart=iNew>=0&&!restentSurCorde.some(c=>Math.abs(COT.indexOf(c)-iNew)<2);
-    if(m&&m[1]&&cotValidePourCorde(p.corde,m[1])&&!interdits.includes(m[1])&&respecteEcart){
+    if(m&&m[1]&&cotValidePourCorde(p.corde,m[1])&&!interditsAJour.includes(m[1])&&respecteEcart){
       voie.cot=m[1];
       console.log('Auto-corrigé C'+p.corde+' '+p.couleur+': '+p.cotNew+' → '+m[1]);
     } else {
