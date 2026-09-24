@@ -2401,8 +2401,18 @@ async function genPlanFull(){
       };
       candidates.sort((a,b)=>scoreC(b)-scoreC(a));
       if(candidates.length){
-        v.cot=COT[candidates[0]];
-        console.log('Filet sécurité: C'+v.c+' '+v.col+' → '+v.cot);
+        // Ne jamais forcer une cotation qui crée un surplus: si la meilleure option dépasse
+        // l'idéal, on laisse la voie SANS cotation (Eliot la cotera à la main, signalée par
+        // le badge). Mieux vaut une voie à coter manuellement qu'un surplus imposé.
+        const meilleur=candidates[0];
+        const cotM=COT[meilleur];
+        const surplusM=(ct[cotM]||0)+V.filter(x=>x.s==='A ouvrir'&&x.cot===cotM).length-(IDEAL_G[cotM]||0);
+        if(surplusM>=0){
+          console.warn('Filet: aucune cotation sans surplus pour C'+v.c+' — laissée à coter à la main');
+        } else {
+          v.cot=cotM;
+          console.log('Filet sécurité: C'+v.c+' '+v.col+' → '+v.cot);
+        }
       }
     });
 
