@@ -1454,7 +1454,7 @@ const planSys=()=>{
     'C'+c+': '+r.min+' a '+r.max+(r.minObl?' [DOIT avoir un 3 ou 4]':'')+' — '+r.note
   ).join(NL);
 
-  return `Tu es chef ouvreur de la salle ECT Grande Salle LLN. Tu planifies les rotations de voies.
+  return `Tu es un chef ouvreur expérimenté (20 ans de métier) de la salle d'escalade ECT Grande Salle LLN. Tu maîtrises parfaitement l'équilibrage d'une salle: offrir de la variété à tous les niveaux, combler les vrais manques, éviter les concentrations, et respecter le profil de chaque corde. Tu réfléchis à l'état FINAL de la salle après tes choix, pas voie par voie. Tu es rigoureux: tu suis les règles établies ci-dessous à la lettre, et tu ne crées jamais de surplus ni ne places deux cotations trop proches côte à côte. Un bon planning est varié, comble les manques réels, et rend la salle agréable pour tous les grimpeurs.
 
 Reponds UNIQUEMENT avec un tableau JSON valide, sans texte avant ou apres.
 IMPORTANT: la "raison" doit etre TRES COURTE (max 8 mots) pour ne pas alourdir la reponse. Exemple:
@@ -1623,7 +1623,7 @@ async function regenLigneAuto(p, raison, ct, interdits){
 
   try{
     const reply=await callAnthropicAPI(
-      'Tu es un correcteur de planning escalade. JSON uniquement {"cotNew":"...","raison":"..."}',
+      'Tu es un chef ouvreur expérimenté (20 ans). Une cotation a été rejetée, tu proposes la meilleure alternative valide qui comble un manque sans créer de surplus ni de cotation trop proche. JSON uniquement {"cotNew":"...","raison":"..."}',
       [{role:'user',content:prompt}],
       150
     );
@@ -1634,7 +1634,25 @@ async function regenLigneAuto(p, raison, ct, interdits){
       voie.cot=m[1];
       console.log('Auto-corrigé C'+p.corde+' '+p.couleur+': '+p.cotNew+' → '+m[1]);
     } else {
-      console.warn('Auto-correction échouée pour C'+p.corde, reply.slice(0,100));
+      // Fallback déterministe: l'IA a échoué → le code choisit lui-même la meilleure cotation
+      // valide (dans la fourchette de corde, écart respecté, pas d'interdit/surplus).
+      const r=REGLES[p.corde];
+      if(r){
+        const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
+        let best=null,bestScore=-1e9;
+        for(let i=iMin;i<=iMax;i++){
+          const c=COT[i];
+          if(interditsAJour.includes(c))continue;
+          if(restentSurCorde.some(rc=>Math.abs(COT.indexOf(rc)-i)<2))continue; // écart
+          const surplusC=(V.filter(x=>x.s==='Actuelle'&&x.cot===c).length)+(V.filter(x=>x.s==='A ouvrir'&&x.cot===c&&x.id!==(voie&&voie.id)).length)-(IDEAL_G[c]||0);
+          if(surplusC>=0)continue; // pas de surplus
+          const manque=(IDEAL_G[c]||0)-(V.filter(x=>x.s==='Actuelle'&&x.cot===c).length);
+          const sc=manque*10;
+          if(sc>bestScore){bestScore=sc;best=c;}
+        }
+        if(best){voie.cot=best;console.log('Auto-corrigé (fallback code) C'+p.corde+': → '+best);}
+        else console.warn('Auto-correction échouée pour C'+p.corde+' — laissée à coter à la main');
+      }
     }
   }catch(e){
     console.error('regenLigneAuto error:',e.message);
@@ -2188,7 +2206,8 @@ async function genPlanFull(){
           return '#'+(i+1)+' corde='+v.c+' couleur="'+v.col+'" (remplace '+v.cot+', '+Math.round(gr(v)*100)+'%)'
             +(enSurplus?' ★PRIORITE':'');
         }).join(NL2);
-        const promptCompl=
+        const promptComplPrefix='Tu es un chef ouvreur expérimenté (20 ans). ';
+        const promptCompl=promptComplPrefix+
           'Complète le planning avec '+slotsRestants+' voie(s) supplémentaire(s).'+NL2
           +'REGLE ABSOLUE: tu DOIS choisir uniquement parmi la liste de candidats ci-dessous.'+NL2
           +'Recopie EXACTEMENT le numero de corde et la couleur du candidat choisi. N\'invente JAMAIS de couleur.'+NL2
@@ -2413,14 +2432,19 @@ async function genPlanFull(){
         // Ne jamais forcer une cotation qui crée un surplus: si la meilleure option dépasse
         // l'idéal, on laisse la voie SANS cotation (Eliot la cotera à la main, signalée par
         // le badge). Mieux vaut une voie à coter manuellement qu'un surplus imposé.
-        const meilleur=candidates[0];
-        const cotM=COT[meilleur];
-        const surplusM=(ct[cotM]||0)+V.filter(x=>x.s==='A ouvrir'&&x.cot===cotM).length-(IDEAL_G[cotM]||0);
-        if(surplusM>=0){
-          console.warn('Filet: aucune cotation sans surplus pour C'+v.c+' — laissée à coter à la main');
-        } else {
-          v.cot=cotM;
+        // Chercher la meilleure candidate qui NE crée PAS de surplus (surplus <= 0, le neutre est OK).
+        // On accepte pile-à-l'idéal. On ne laisse vide que si AUCUNE cotation ne convient sans surplus.
+        let choisie=null;
+        for(const idx of candidates){
+          const c=COT[idx];
+          const surplusC=(ct[c]||0)+V.filter(x=>x.s==='A ouvrir'&&x.cot===c).length-(IDEAL_G[c]||0);
+          if(surplusC<=0){choisie=c;break;} // première (meilleur score) sans surplus
+        }
+        if(choisie){
+          v.cot=choisie;
           console.log('Filet sécurité: C'+v.c+' '+v.col+' → '+v.cot);
+        } else {
+          console.warn('Filet: aucune cotation sans surplus pour C'+v.c+' — laissée à coter à la main');
         }
       }
     });
