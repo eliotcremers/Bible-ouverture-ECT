@@ -187,6 +187,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
 <!-- PLANNING -->
 <div class="view" id="view-planning">
   <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
+    <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px">
+      <label style="color:var(--t2)">Nombre:</label>
+      <input type="number" id="nb-voies-cible" min="1" max="12" value="12" style="width:48px;padding:5px;border-radius:6px;border:1px solid var(--b2);background:var(--s1);color:var(--t1);font-size:13px;text-align:center;font-family:var(--mono)">
+    </span>
     <button class="btn btnp" id="btn-gen" onclick="genPlanFull()">🗓 Générer planning</button>
     <button class="btn" id="btn-regen" onclick="regenAll()" style="display:none">🔄 Regénérer tout</button>
     <button class="btn" onclick="printPlan()">🖨 Imprimer</button>
@@ -1661,12 +1665,15 @@ async function regenLigneAuto(p, raison, ct, interdits){
 
 async function genPlanFull(){
   const btn=document.getElementById('btn-gen');btn.disabled=true;btn.textContent='Génération...';
+  // Nombre de voies cible pour CETTE génération (champ modifiable, défaut CIBLE_PLANNING)
+  const champNb=document.getElementById('nb-voies-cible');
+  const CIBLE_GEN=champNb?Math.max(1,Math.min(12,parseInt(champNb.value)||CIBLE_PLANNING)):CIBLE_PLANNING;
   showLoad('Analyse...');
   const NL=String.fromCharCode(10);
   const aOuvrirRaw=V.filter(v=>v.s==='A ouvrir').sort((a,b)=>a.c-b.c);
   const dedup=new Map();
   aOuvrirRaw.forEach(v=>{const k=v.c+'/'+v.col;const ex=dedup.get(k);if(!ex||((!ex.cot||ex.cot==='?')&&v.cot&&v.cot!=='?'))dedup.set(k,v);});
-  const aOuvrir=[...dedup.values()];
+  let aOuvrir=[...dedup.values()];
   // Une "ouverture pure" = voie A ouvrir sans aucune voie Actuelle/A démonter de même couleur
   // sur la corde (typiquement parce que l'ancienne a déjà été descendue pour récupérer les prises).
   // Ces voies sont PROTÉGÉES : jamais recotées ni supprimées par l'IA, comme les figées.
@@ -1681,9 +1688,31 @@ async function genPlanFull(){
     delete v.demPlan;
   });
 
-  // Séparer: figées + ouvertures pures (protégées) vs à traiter par l'IA
-  // Ouvertures pures AVEC cotation = protégées comme les figées (jamais modifiées).
-  // Ouvertures pures SANS cotation = à coter par l'IA, mais corde+couleur préservées (jamais supprimées).
+  // ── RÉDUCTION AU NOMBRE DEMANDÉ ─────────────────────────────────────────
+  // Si le planning contient déjà PLUS de voies que le nombre demandé (CIBLE_GEN),
+  // on retire les MOINS urgentes pour arriver au nombre voulu. Les figées et les
+  // ouvertures pures (que tu as créées) sont préservées en priorité.
+  const aOuvrirActuel=V.filter(v=>v.s==='A ouvrir');
+  if(aOuvrirActuel.length>CIBLE_GEN){
+    const scored=aOuvrirActuel.map(v=>{
+      const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
+      const pure=!V.some(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
+      let prio;
+      if(v.fige)prio=1e9;               // figée: garder absolument
+      else if(pure)prio=5e8;            // ouverture pure: garder (tu l'as créée)
+      else prio=vieille?gr(vieille):0;  // sinon: ancienneté de la vieille remplacée
+      return {v,vieille,prio};
+    }).sort((a,b)=>b.prio-a.prio);
+    const aRetirer=scored.slice(CIBLE_GEN); // au-delà de la cible = les moins urgentes
+    aRetirer.forEach(s=>{
+      if(s.vieille){s.vieille.s='Actuelle';delete s.vieille.demPlan;} // restaurer la vieille
+      V=V.filter(x=>x.id!==s.v.id);
+    });
+    if(aRetirer.length)console.log('Réduction à '+CIBLE_GEN+' voies: '+aRetirer.length+' voie(s) la/les moins urgente(s) retirée(s)');
+  }
+
+  // Recalcul de aOuvrir après l'éventuelle réduction au nombre demandé, puis séparation.
+  aOuvrir=V.filter(v=>v.s==='A ouvrir');
   const figees=aOuvrir.filter(v=>(v.fige||(estOuverturePure(v)&&v.cot))&&v.cot);
   const aTraiter=aOuvrir.filter(v=>!v.fige&&!(estOuverturePure(v)&&v.cot));
   // Vieilles : >100% en priorité, puis 80-100% pour compléter
@@ -1714,7 +1743,7 @@ async function genPlanFull(){
   let vieilles=[...tresVieilles,...surplus95,...reste95];
   // Filet: si vraiment pas assez de candidates à 95%+ pour viser CIBLE_PLANNING,
   // compléter avec les plus vieilles entre 85% et 95% (jamais en dessous).
-  if(vieilles.length<CIBLE_PLANNING){
+  if(vieilles.length<CIBLE_GEN){
     const dejaSel=new Set(vieilles.map(v=>v.id));
     const complement=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&gr(v)<0.95&&!dejaSel.has(v.id)&&!gelee(v.c)).sort((a,b)=>b.age-a.age);
     vieilles=[...vieilles,...complement];
@@ -1735,7 +1764,7 @@ async function genPlanFull(){
   const eliteN=V.filter(v=>v.s==='Actuelle'&&['8b','8b+','8c','9a'].includes(v.cot)).length;
   const lignes=[];
   if(aOuvrir.length){lignes.push('=== VOIES A OUVRIR (encodees par le chef ouvreur) ===');aOuvrir.forEach(v=>{const actuelle=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));lignes.push(buildVoieCtx(v.c,v.col,v.cot,actuelle));});}
-  const nbVieilles=Math.max(0,CIBLE_PLANNING-aOuvrir.length); // inclut figées + à traiter
+  const nbVieilles=Math.max(0,CIBLE_GEN-aOuvrir.length); // inclut figées + à traiter
   if(nbVieilles>0&&vieilles.length){lignes.push('');lignes.push('=== VIEILLES A REMPLACER (choisir '+nbVieilles+' parmi cette liste, de preference sur des cordes differentes de CORDES_DEJA_A_OUVRIR) ===');vieilles.slice(0,Math.min(nbVieilles+10,vieilles.length)).forEach(v=>{const pct=Math.round(gr(v)*100);const actuelle={cot:v.cot,age:v.age};let l=buildVoieCtx(v.c,v.col,'',actuelle);l+=' | ANCIENNETE:'+pct+'%'+(pct>=100?' DEPASSE':'');lignes.push(l);});}
   // Tableau complet cotation vs ideal — avec voies planifiées
   const ctAvec={...ct};
@@ -1823,8 +1852,12 @@ async function genPlanFull(){
   V.filter(v=>v.s==='Actuelle'&&!cordesTraitees.has(v.c+'/'+v.col)).forEach(v=>{ctRestant[v.cot]=(ctRestant[v.cot]||0)+1;});
   // Ajouter les figées (déjà cotées, comptent dans le résultat final)
   figees.forEach(v=>{if(v.cot)ctRestant[v.cot]=(ctRestant[v.cot]||0)+1;});
-  // Nombre de voies à coter par l'IA (les non figées)
-  let slotsABudgeter=aTraiter.length;
+  // Nombre de voies à coter par l'IA = TOUTES les voies du planning à créer/coter.
+  // = voies déjà à traiter (aTraiter) + nouvelles vieilles à remplacer pour atteindre la cible.
+  // (avant: seulement aTraiter, ce qui bridait le planning à ~5-8 voies au lieu de 12)
+  const nbNouvellesVieilles=Math.max(0,CIBLE_GEN-aOuvrir.length);
+  let slotsABudgeter=Math.min(CIBLE_GEN-figees.length, aTraiter.length+nbNouvellesVieilles);
+  if(slotsABudgeter<0)slotsABudgeter=0;
 
   // ── BUDGET DE COTATIONS (philosophie Eliot: vrais manques d'abord, puis VARIÉTÉ) ──
   // 1. Combler les manques CRITIQUES (-2, -3+) en priorité absolue, les plus gros d'abord.
@@ -2168,7 +2201,7 @@ async function genPlanFull(){
     }
 
     // Compléter les slots restants si l'IA n'a pas proposé assez de voies
-    const slotsRestants=Math.max(0,CIBLE_PLANNING-V.filter(v=>v.s==='A ouvrir').length);
+    const slotsRestants=Math.max(0,CIBLE_GEN-V.filter(v=>v.s==='A ouvrir').length);
     if(slotsRestants>0){
       await saveV();
       showLoad('Complétion '+slotsRestants+' slot(s)...');
@@ -2280,7 +2313,7 @@ async function genPlanFull(){
     // Si après la complétion IA on n'a toujours pas atteint la cible, on crée nous-mêmes
     // les remplacements manquants en piochant dans les vieilles dispo (plus vieilles d'abord)
     // sur cordes libres, avec une cotation valide déterministe. Garantit d'atteindre la cible.
-    let slotsManquants=CIBLE_PLANNING-V.filter(v=>v.s==='A ouvrir').length;
+    let slotsManquants=CIBLE_GEN-V.filter(v=>v.s==='A ouvrir').length;
     if(slotsManquants>0){
       const cordesOccupees=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c));
       // Vieilles candidates: 130%+ puis 95%+ puis 85%+, plus vieilles d'abord, sur cordes libres
