@@ -1551,11 +1551,11 @@ function buildVoieCtx(c,col,cotProp,actuelle){
   // Dédupliquer
   const adjUniq=[...new Set(cotAdjacentesASaturees)].filter(a=>!saturees.some(s=>s.startsWith(a.split('(')[0])));
 
-  // Cotations déjà planifiées sur les cordes voisines (C-1, C+1) — INTERDIT de répéter
+  // Cotations sur les cordes voisines (C-1, C+1) — éviter identique ET ±1 (zone fine).
   const cotVoisinesPlanifiees=[];
   [-1,1].forEach(d=>{
-    V.filter(x=>x.c===c+d&&x.s==='A ouvrir'&&x.cot).forEach(x=>{
-      cotVoisinesPlanifiees.push(x.cot+'(C'+(c+d)+' planifié)');
+    V.filter(x=>x.c===c+d&&(x.s==='A ouvrir'||x.s==='Actuelle')&&x.cot).forEach(x=>{
+      cotVoisinesPlanifiees.push(x.cot+'(C'+(c+d)+')');
     });
   });
 
@@ -1564,7 +1564,7 @@ function buildVoieCtx(c,col,cotProp,actuelle){
   if(cotSurCorde.length)parts.push('COTATIONS_QUI_RESTENT_SUR_CORDE(evite identique et +/-1 grade):'+cotSurCorde.join(','));
   if(saturees.length)parts.push('SATUREES_C-2_C+2_EVITER:'+saturees.join(','));
   if(adjUniq.length)parts.push('ADJACENTS_SATUREES_EVITER_AUSSI:'+adjUniq.join(','));
-  if(cotVoisinesPlanifiees.length)parts.push('COTATIONS_PLANIFIEES_VOISINES_INTERDITES:'+cotVoisinesPlanifiees.join(','));
+  if(cotVoisinesPlanifiees.length)parts.push('COTATIONS_VOISINES_C-1_C+1 (evite identique ET +/-1 grade):'+cotVoisinesPlanifiees.join(','));
 
   // Manques dans le secteur élargi C-5/C+5 (pas global)
   // Permet à l'IA de savoir qu'un 7a est absent de toute la zone dévers
@@ -2105,11 +2105,17 @@ async function genPlanFull(){
         violations.push({p,raison:'COULEUR_VOISINE_'+p.couleur+'_C'+p.corde});return false;
       }
 
-      // R7: même cotation interdite sur C-1 ou C+1 (deux voies identiques côte à côte)
+      // R7: sur C-1 ou C+1, éviter une cotation identique OU trop proche (±1 en zone fine).
+      // Ex: pas de 7c à côté d'un 7b+ ou 7c+. En zone large (3-5b), le ±1 reste toléré.
       const cotVoisine=[-1,1].some(d=>{
-        return V.filter(x=>x.c===p.corde+d&&(x.s==='Actuelle'||x.s==='A ouvrir')).some(x=>x.cot===p.cotNew);
+        return V.filter(x=>x.c===p.corde+d&&(x.s==='Actuelle'||x.s==='A ouvrir')&&x.cot).some(x=>{
+          if(x.cot===p.cotNew)return true;                    // identique = toujours interdit
+          return tropProchesSurCorde(p.cotNew,x.cot);         // ±1 en zone fine = interdit
+        });
       });
-      if(cotVoisine){
+      // Exception: un manque critique (-2+) prime et peut passer malgré la proximité voisine
+      const manqueCritiqueR7=((IDEAL_G[p.cotNew]||0)-(ct[p.cotNew]||0))>=2;
+      if(cotVoisine&&!manqueCritiqueR7){
         violations.push({p,raison:'COTATION_VOISINE_'+p.cotNew+'_C'+p.corde});return false;
       }
 
@@ -2403,7 +2409,7 @@ async function genPlanFull(){
         let ctf=ctFinal();
         let manque=(IDEAL_G[cot]||0)-(ctf[cot]||0);
         while(manque>=2){
-          if(V.filter(v=>v.s==='A ouvrir').length>=PLAFOND_PLANNING)break; // respecter le plafond
+          if(V.filter(v=>v.s==='A ouvrir').length>=CIBLE_GEN)break; // respecter le nombre demandé
           // Chercher une corde libre compatible avec une vieille démontable (>=95%),
           // pas gelée, respectant l'écart ±1 avec ce qui reste sur la corde.
           const cordesOcc=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c));
