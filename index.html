@@ -2479,20 +2479,31 @@ async function genPlanFull(){
       if(CORDES_GELEES.includes(c))return;
       const aDu34=V.some(v=>v.c===c&&(v.s==='Actuelle'||v.s==='A ouvrir')&&(v.cot==='3'||v.cot==='4'));
       if(aDu34)return; // déjà bon
-      // Chercher une voie Actuelle sur cette corde à démonter (la plus vieille, >=95%)
-      const vieille=V.filter(v=>v.c===c&&v.s==='Actuelle'&&gr(v)>=0.95).sort((a,b)=>gr(b)-gr(a))[0];
-      // Ou une ouverture déjà là sur cette corde qu'on peut re-coter en 3/4
+      // Choisir 3 ou 4 selon lequel est le moins en surplus (ne pas aggraver)
+      const ac34=ac();
+      const surplus3=(ac34['3']||0)+V.filter(v=>v.s==='A ouvrir'&&v.cot==='3').length-(IDEAL_G['3']||0);
+      const surplus4=(ac34['4']||0)+V.filter(v=>v.s==='A ouvrir'&&v.cot==='4').length-(IDEAL_G['4']||0);
+      let cot34;
+      if(REGLES[c].min==='3'){cot34=(surplus4<surplus3)?'4':'3';} else {cot34='4';}
+      // Si les DEUX (3 et 4) sont déjà en surplus, on force quand même le moins pire (obligation prime)
+      // Une ouverture déjà là sur cette corde qu'on peut re-coter en 3/4 (priorité: pas de démontage en plus)
       const ouvExistante=V.find(v=>v.c===c&&v.s==='A ouvrir'&&!v.fige);
-      const cot34=REGLES[c].min==='3'?'3':'4'; // 3 si autorisé, sinon 4
       if(ouvExistante){
         ouvExistante.cot=cot34;
         console.log('Forçage 3/4 obligatoire: C'+c+' (ouverture existante) → '+cot34);
-      } else if(vieille){
-        vieille.s='A démonter';vieille.demPlan=true;
-        V.push({id:uid(),c,col:vieille.col,cot:cot34,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
-        console.log('Forçage 3/4 obligatoire: C'+c+' démonte '+vieille.cot+' → ouvre '+cot34);
       } else {
-        console.warn('Forçage 3/4 obligatoire: C'+c+' pas de voie démontable — à faire à la main');
+        // Démonter une vieille de cette corde — de préférence une dont la cotation N'EST PAS en manque
+        const acF34=ac();
+        const cotNonManque=v=>((IDEAL_G[v.cot]||0)-(acF34[v.cot]||0))<=0;
+        const candidates=V.filter(v=>v.c===c&&v.s==='Actuelle'&&gr(v)>=0.95).sort((a,b)=>gr(b)-gr(a));
+        const vieille=candidates.find(cotNonManque)||candidates.find(v=>gr(v)>=1.5)||candidates[0];
+        if(vieille){
+          vieille.s='A démonter';vieille.demPlan=true;
+          V.push({id:uid(),c,col:vieille.col,cot:cot34,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
+          console.log('Forçage 3/4 obligatoire: C'+c+' démonte '+vieille.cot+' → ouvre '+cot34);
+        } else {
+          console.warn('Forçage 3/4 obligatoire: C'+c+' pas de voie démontable — à faire à la main');
+        }
       }
     });
 
