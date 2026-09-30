@@ -1808,7 +1808,17 @@ async function genPlanFull(){
   // le manque), SAUF si elle est très vieille (>=150%): là elle doit partir de toute façon.
   const ctManque=ac();
   const cotEnManque=cot=>((IDEAL_G[cot]||0)-(ctManque[cot]||0))>0;
-  const demontable=v=>!cotEnManque(v.cot)||gr(v)>=1.5; // en manque → seulement si >=150%
+  // Une voie 3/4 sur une corde minObl est PROTÉGÉE: si on la démonte, la corde perd son 3/4
+  // obligatoire (et il faudra le reforcer → surplus). On ne la démonte donc jamais.
+  const est34ProtegE=v=>{
+    if(v.cot!=='3'&&v.cot!=='4')return false;
+    const r=REGLES[v.c];
+    if(!r||!r.minObl)return false;
+    // c'est le seul 3/4 de la corde ? (sinon on peut en démonter un)
+    const nb34=V.filter(x=>x.c===v.c&&(x.s==='Actuelle'||x.s==='A ouvrir')&&(x.cot==='3'||x.cot==='4')).length;
+    return nb34<=1;
+  };
+  const demontable=v=>(!cotEnManque(v.cot)||gr(v)>=1.5)&&!est34ProtegE(v); // en manque → seulement si >=150% ; jamais un 3/4 obligatoire unique
   const tresVieilles=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1.3&&!gelee(v.c)&&demontable(v)).sort((a,b)=>b.age-a.age);
   const surplus95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&surplusCotsVieilles.includes(v.cot)&&!gelee(v.c)&&demontable(v)).sort((a,b)=>b.age-a.age);
   const reste95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&!surplusCotsVieilles.includes(v.cot)&&!gelee(v.c)&&demontable(v)).sort((a,b)=>b.age-a.age);
