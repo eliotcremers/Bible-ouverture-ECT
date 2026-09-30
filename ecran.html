@@ -234,7 +234,7 @@ function render(V){
   for(let c=1;c<=33;c++){
     const actives=V.filter(v=>v.c===c&&v.s==='Actuelle');
     const aDemonter=V.filter(v=>v.c===c&&v.s==='A démonter');
-    const aOuvrir=V.filter(v=>v.c===c&&v.s==='A ouvrir');
+    const aOuvrir=V.filter(v=>v.c===c&&v.s==='A ouvrir'&&!v.enAttente);
 
     nbAct+=actives.length;nbDem+=aDemonter.length;nbOuv+=aOuvrir.length;
 

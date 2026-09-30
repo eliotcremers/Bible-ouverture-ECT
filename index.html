@@ -1229,7 +1229,8 @@ function setTriPlan(mode){
 }
 
 function rPlan(){
-  const aOuvrir=V.filter(v=>v.s==='A ouvrir').sort(sortPlanVoies),nb=aOuvrir.length;
+  const aOuvrir=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).sort(sortPlanVoies),nb=aOuvrir.length;
+  const enAttente=V.filter(v=>v.s==='A ouvrir'&&v.enAttente).sort((a,b)=>a.c-b.c);
   document.getElementById('plan-sc').innerHTML=[{v:nb,l:'À ouvrir',c:'ouv'},{v:aOuvrir.filter(v=>v.cot).length,l:'Cotation définie',c:'ok'},{v:aOuvrir.filter(v=>!v.cot).length,l:'À définir',c:aOuvrir.filter(v=>!v.cot).length>0?'w':'ok'},{v:Math.max(0,CIBLE_PLANNING-nb),l:'Slots libres',c:nb<CIBLE_PLANNING?'dem':'ok'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
   const btnRegen=document.getElementById('btn-regen');if(btnRegen)btnRegen.style.display=nb>0?'':'none';
   const cont=document.getElementById('plan-cards');if(!cont)return;cont.innerHTML='';
@@ -1290,7 +1291,7 @@ function rPlan(){
     } else if(urg.niv>0){
       bandeau='<div style="background:'+urg.c+';color:#fff;font-size:10px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:6px 6px 0 0;display:flex;align-items:center;gap:5px">'+(urg.niv===3?'⚡':urg.niv===2?'🔴':'⏳')+' '+urg.txt+'</div>';
     }
-    card.innerHTML=bandeau+'<div class="plan-card-h"><div class="plan-prio '+(actuelle?'orange':'vert')+'"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px">'+demHtml+'<span class="dot" style="background:'+getCC(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+(isFige?'<span style="font-family:var(--mono);font-size:13px;color:var(--acc);font-weight:600">'+v.cot+'</span><span style="font-size:10px;color:#f97316">🔒 figé</span>':'<select class="cot-sel" style="font-size:12px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:1px 4px;background:var(--s2);color:var(--t1);cursor:pointer"><option value="">— cotation</option>'+cotOptions+(actuelle?'<option value="__DEM__">⊘ Démontage seul</option>':'')+'</select>')+'</div><div class="plan-reason" style="margin-top:2px">'+(actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture')+'</div></div><div class="plan-actions">'+((actuelle&&actuelle.s==='A démonter')?'<button class="plan-action-btn done-old" title="Vieille voie descendue → archiver et laisser ouverture pure" style="color:#16a34a">⬇</button>':'')+'<button class="plan-action-btn lock-btn" title="'+(isFige?'Défiger':'Figer')+'" style="'+(isFige?'color:#f97316;border-color:#f97316':'')+'">'+( isFige?'🔒':'🔓')+'</button><button class="plan-action-btn regen-btn" title="Regénérer" style="'+(isFige?'opacity:.3':'')+'">↻</button><button class="plan-action-btn del">🗑</button></div></div><div class="plan-footer"></div>';
+    card.innerHTML=bandeau+'<div class="plan-card-h"><div class="plan-prio '+(actuelle?'orange':'vert')+'"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px">'+demHtml+'<span class="dot" style="background:'+getCC(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+(isFige?'<span style="font-family:var(--mono);font-size:13px;color:var(--acc);font-weight:600">'+v.cot+'</span><span style="font-size:10px;color:#f97316">🔒 figé</span>':'<select class="cot-sel" style="font-size:12px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:1px 4px;background:var(--s2);color:var(--t1);cursor:pointer"><option value="">— cotation</option>'+cotOptions+(actuelle?'<option value="__DEM__">⊘ Démontage seul</option>':'')+'</select>')+'</div><div class="plan-reason" style="margin-top:2px">'+(actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture')+'</div></div><div class="plan-actions">'+((actuelle&&actuelle.s==='A démonter')?'<button class="plan-action-btn done-old" title="Vieille voie descendue → archiver et laisser ouverture pure" style="color:#16a34a">⬇</button>':'')+'<button class="plan-action-btn attente-btn" title="Mettre en attente (à ouvrir plus tard, ex: pas les prises)">⏸</button><button class="plan-action-btn lock-btn" title="'+(isFige?'Défiger':'Figer')+'" style="'+(isFige?'color:#f97316;border-color:#f97316':'')+'">'+( isFige?'🔒':'🔓')+'</button><button class="plan-action-btn regen-btn" title="Regénérer" style="'+(isFige?'opacity:.3':'')+'">↻</button><button class="plan-action-btn del">🗑</button></div></div><div class="plan-footer"></div>';
     const cotSel=card.querySelector('.cot-sel');if(cotSel)cotSel.addEventListener('change',async e=>{
       if(e.target.value==='__DEM__'){
         // Démontage seul: retirer cette ouverture, garder juste la vieille voie à démonter.
@@ -1312,6 +1313,18 @@ function rPlan(){
       if(vieille){vieille.s='Démontée';vieille.dateDem=TODAY;delete vieille.demPlan;}
       await saveV();all();rPlan();
       toast('C'+v.c+' '+v.col+' — ancienne descendue ✓, ouverture pure en attente');
+    });
+    // Bouton mettre en attente — sort la voie du planning actif sans la perdre
+    const attBtn=card.querySelector('.attente-btn');
+    if(attBtn)attBtn.addEventListener('click',async()=>{
+      const note=prompt('Note pour cette voie en attente ? (ex: "manque prises jaunes") — laisse vide si aucune','');
+      v.enAttente=true;
+      if(note)v.attenteNote=note;
+      // Si une vieille était à démonter pour cette voie, la remettre en Actuelle (on ne démonte pas tant qu'on n'ouvre pas)
+      const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
+      if(vieille){vieille.s='Actuelle';delete vieille.demPlan;}
+      await saveV();all();rPlan();
+      toast('C'+v.c+' '+v.col+' mise en attente ⏸');
     });
     // Bouton cadenas — figer/défiger la ligne
     card.querySelector('.lock-btn').addEventListener('click',async()=>{
@@ -1352,6 +1365,21 @@ function rPlan(){
     }
     cont.appendChild(card);
   });
+
+  // ── SECTION "EN ATTENTE" (voies à ouvrir plus tard, ex: pas les prises) ──────
+  if(enAttente.length){
+    const sep=document.createElement('div');
+    sep.style.cssText='margin:18px 0 8px;padding-top:12px;border-top:2px dashed var(--b2);font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.05em';
+    sep.innerHTML='⏸ En attente ('+enAttente.length+') — hors planning, à ouvrir plus tard';
+    cont.appendChild(sep);
+    enAttente.forEach(v=>{
+      const card=document.createElement('div');card.className='plan-card';card.style.borderLeft='4px solid #94a3b8';card.style.opacity='.8';
+      card.innerHTML='<div class="plan-card-h"><div class="plan-prio" style="background:#94a3b8"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px"><span class="dot" style="background:'+getCC(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+' <span class="ck">'+(v.cot||'?')+'</span></div><div class="plan-reason" style="margin-top:2px">En attente'+(v.attenteNote?' · '+v.attenteNote:'')+'</div></div><div class="plan-actions"><button class="plan-action-btn reactiver" title="Remettre dans le planning">▶</button><button class="plan-action-btn del-att" title="Supprimer définitivement">🗑</button></div></div>';
+      card.querySelector('.reactiver').addEventListener('click',async()=>{delete v.enAttente;delete v.attenteNote;await saveV();all();rPlan();toast('C'+v.c+' '+v.col+' remise dans le planning');});
+      card.querySelector('.del-att').addEventListener('click',async()=>{if(confirm('Supprimer définitivement C'+v.c+' '+v.col+' ?')){V=V.filter(x=>x.id!==v.id);await saveV();all();rPlan();toast('Voie supprimée');}});
+      cont.appendChild(card);
+    });
+  }
 }
 
 // ── POPUP DÉPLACER UNE VOIE VERS UNE AUTRE CORDE ─────────────────────────────
@@ -1670,7 +1698,7 @@ async function genPlanFull(){
   const CIBLE_GEN=champNb?Math.max(1,Math.min(12,parseInt(champNb.value)||CIBLE_PLANNING)):CIBLE_PLANNING;
   showLoad('Analyse...');
   const NL=String.fromCharCode(10);
-  const aOuvrirRaw=V.filter(v=>v.s==='A ouvrir').sort((a,b)=>a.c-b.c);
+  const aOuvrirRaw=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).sort((a,b)=>a.c-b.c);
   const dedup=new Map();
   aOuvrirRaw.forEach(v=>{const k=v.c+'/'+v.col;const ex=dedup.get(k);if(!ex||((!ex.cot||ex.cot==='?')&&v.cot&&v.cot!=='?'))dedup.set(k,v);});
   let aOuvrir=[...dedup.values()];
