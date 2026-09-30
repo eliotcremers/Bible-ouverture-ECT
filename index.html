@@ -1482,9 +1482,16 @@ const planSys=()=>{
   }).filter(Boolean).join(NL);
 
   // Règles par corde depuis REGLES
-  const reglesStr=Object.entries(REGLES).sort((a,b)=>Number(a[0])-Number(b[0])).map(([c,r])=>
-    'C'+c+': '+r.min+' a '+r.max+(r.minObl?' [DOIT avoir un 3 ou 4]':'')+' — '+r.note
-  ).join(NL);
+  const reglesStr=Object.entries(REGLES).sort((a,b)=>Number(a[0])-Number(b[0])).map(([c,r])=>{
+    const cn=Number(c);
+    // La corde a-t-elle déjà du 3/4 (actuel ou planifié) ?
+    const aDu34=V.some(v=>v.c===cn&&(v.s==='Actuelle'||v.s==='A ouvrir')&&(v.cot==='3'||v.cot==='4'));
+    let ligne='C'+c+': '+r.min+' a '+r.max+' | profil:'+(r.type||'?')+' — '+r.note;
+    if(r.minObl){ligne+=aDu34?' [3/4 OBLIGATOIRE: ✓ présent]':' [⚠️ 3/4 OBLIGATOIRE MANQUANT — tu DOIS mettre un 3 ou 4 sur cette corde]';}
+    return ligne;
+  }).join(NL);
+  // Liste des cordes qui ont perdu leur 3/4 obligatoire (à forcer)
+  const cordesSans34=Object.keys(REGLES).map(Number).filter(cn=>REGLES[cn].minObl&&!V.some(v=>v.c===cn&&(v.s==='Actuelle'||v.s==='A ouvrir')&&(v.cot==='3'||v.cot==='4')));
 
   return `Tu es un chef ouvreur expérimenté (20 ans de métier) de la salle d'escalade ECT Grande Salle LLN. Tu maîtrises parfaitement l'équilibrage d'une salle: offrir de la variété à tous les niveaux, combler les vrais manques, éviter les concentrations, et respecter le profil de chaque corde. Tu réfléchis à l'état FINAL de la salle après tes choix, pas voie par voie. Tu es rigoureux: tu suis les règles établies ci-dessous à la lettre, et tu ne crées jamais de surplus ni ne places deux cotations trop proches côte à côte. Un bon planning est varié, comble les manques réels, et rend la salle agréable pour tous les grimpeurs.
 
@@ -1499,41 +1506,73 @@ ${tableauCot}
 ${reglesStr}
 
 === TA MISSION ===
-Tu dois proposer UNE cotation pour chaque voie listee. Ton objectif est que l ETAT FINAL de la salle (apres application de TOUTES tes propositions) soit le plus proche possible de l ideal, et que tous les niveaux trouvent des voies adaptees dans chaque zone.
+Tu conçois un planning d'ouvertures pour rendre la salle la plus équilibrée et variée possible.
 
-CRUCIAL: Tu ne cotes pas les voies isolement. Tu raisonnes sur l ENSEMBLE de tes propositions comme un tout. Chaque cotation que tu ajoutes modifie l equilibre global — tiens compte de tes propres choix precedents. Ex: si tu as deja mis un 7c, n en remets pas un autre sauf si l ideal le demande vraiment.
+=== TA MÉTHODE (à suivre pour chaque voie) ===
+Pour CHAQUE voie que tu proposes, remets-la dans son contexte complet et pose-toi ces questions:
+  1. Sur quelle corde ? → consulte ses RÈGLES (fourchette, profil, 3/4 obligatoire).
+  2. Que reste-t-il sur cette corde et les cordes voisines ? → évite les cotations proches.
+  3. Quel manque de la salle cette voie peut-elle combler ? → priorité aux manques réels.
+  4. Cette cotation crée-t-elle un surplus ? → si oui, choisis-en une autre.
+  5. Ma proposition apporte-t-elle de la variété au planning global ?
+Puis, une fois TOUTES tes voies choisies, RELIS ton planning entier: est-il varié (de tout) ? comble-t-il les manques ? y a-t-il des répétitions ? des surplus ? Corrige avant de répondre.
+Ton but: que le chef ouvreur ait le MINIMUM de modifications à faire après toi.
 
-Un BUDGET_COTATIONS_CIBLE t est fourni: c est la repartition exacte des cotations a creer pour combler les manques REELS de la salle. Suis-le au maximum. C est ta reference principale.
+Objectif d'un bon planning: combler les vrais manques de la salle, tout en offrant DE TOUT (du facile au dur), sans jamais créer de répétition monotone ni de surplus. Tu arbitres intelligemment selon le contexte.
 
-Raisonne en deux temps:
-1. VERIFIE LE BUDGET: la repartition cible te dit combien de chaque cotation creer. Ces cotations comblent des manques reels — priorite absolue.
-2. AFFECTATION: place chaque cotation du budget sur une corde compatible (regles min/max respectees, pas de concentration locale, couleur libre). Si une cotation du budget ne rentre nulle part, choisis la cotation valide la plus proche.
+=== LES 12 RÈGLES À RESPECTER (par ordre de priorité) ===
 
-=== PRINCIPES ===
+RÈGLE 1 — RÈGLES PAR CORDE (NON NÉGOCIABLE — c'est ta référence absolue):
+La section REGLES PAR CORDE ci-dessous est ta bible. Pour CHAQUE voie, consulte-la:
+  a) FOURCHETTE min/max: ne JAMAIS proposer une cotation hors de la fourchette de la corde.
+  b) PROFIL (dalle, dévers, vertical, dièdre, tête, moulinette): adapte la cotation au profil. Une dalle = plutôt du facile/moyen, un grand dévers = plutôt du dur. Ne mets pas un 7c sur une dalle même si la fourchette l'autorise techniquement.
+  c) 3/4 OBLIGATOIRE: certaines cordes (marquées [3/4 OBLIGATOIRE]) DOIVENT toujours avoir une voie en 3 ou 4 (emplacements débutants). Si une de ces cordes est marquée [⚠️ 3/4 MANQUANT], tu DOIS y proposer un 3 ou 4 en PRIORITÉ ABSOLUE, avant tout le reste.
 
-EQUILIBRE GLOBAL: Vise a te rapprocher de l ideal pour chaque cotation. Les manques sont prioritaires, les surplus sont a eviter sauf exception.
+RÈGLE 2 — COMBLER LES VRAIS MANQUES EN PRIORITÉ:
+Regarde le tableau (actuel vs idéal). Comble d'abord les manques les plus gros (−3, −2 avant −1). Une cotation en manque = à créer en priorité. Les manques critiques (−2 ou plus) priment sur presque toutes les autres règles.
 
-EQUILIBRE SECTORIEL: Chaque zone de la salle doit couvrir une gamme complete adaptee a son profil. Si une zone entiere manque d une cotation accessible pour son niveau (ex: grand devers sans aucun 7a), il faut y en mettre un meme si ca cree un leger surplus global. L experience du grimpeur dans la zone prime sur le chiffre global.
+RÈGLE 3 — JAMAIS DE SURPLUS:
+Ne propose JAMAIS une cotation qui dépasse son idéal (total actuel + tes ajouts > idéal). Si une cotation est déjà à son idéal, ne l'ajoute pas. Compte tes propres ajouts: si tu as déjà mis un 7a et que l'idéal de 7a est atteint, n'en remets pas.
 
-CONTRAINTES PHYSIQUES: Respecte absolument les limites min/max par corde (REGLES PAR CORDE). Ces limites refletent la realite physique de la corde — une dalle ne peut pas accueillir un 8c, un devers fort n a pas de sens en dessous de 6a.
+RÈGLE 4 — DE TOUT, DE LA VARIÉTÉ (IMPORTANT):
+Un planning doit toucher à un MAXIMUM de gammes différentes (Très facile 3-4, Facile 5a-5b, Moyen 5c-6b, Difficile 6b+-7a, Très difficile 7a+-7c, Extrême 7c+ et plus). N'oublie JAMAIS le bas de gamme (3, 4, 5a, 5b) s'il est en manque: le facile est aussi important que le dur. Vise à ce qu'un maximum de gammes soit représenté dans TON planning. Évite de concentrer 4-5 voies dans la même gamme.
 
-RENOUVELLEMENT: Ecart minimum 2 grades entre l ancienne cotation (REMPLACE) et la nouvelle. Une voie qui se remplace doit apporter quelque chose de different aux grimpeurs.
+RÈGLE 5 — PAS DE COTATIONS PROCHES CÔTE À CÔTE (anti-répétition locale):
+Sur les cordes VOISINES (C-1 et C+1), ne mets jamais deux cotations identiques ni à ±1 grade l'une de l'autre. Ex: pas de 7c à côté d'un 7b+ ou 7c+, pas de 6b+ à côté d'un 6c. EXCEPTION zone facile: en dessous de 5c (3, 4, 5a, 5b), le ±1 est toléré car les échelons sont larges (5a et 5b côte à côte, c'est OK).
 
-COHERENCE LOCALE: Evite les concentrations — pas 3 fois la meme cotation dans un rayon de 5 cordes, pas la meme couleur sur des cordes adjacentes, pas la meme cotation deux fois sur la meme corde.
-VARIETE SUR LA CORDE: evite de mettre une cotation trop proche (identique ou a +/-1 grade) d'une voie qui RESTE sur la corde. Ex: si une 6a reste, evite 5c+, 6a, 6a+ (trop proche) — prefere 6b ou plus loin. EXCEPTION: si combler un MANQUE de la salle l'exige et qu'aucune autre corde ne convient, tu peux accepter le +/-1 (combler le manque prime).
-RENOUVELLEMENT: quand tu remplaces une voie (REMPLACE:X), evite de remettre exactement la meme cotation X. Change la gamme pour renouveler l'interet et les prises. Un vrai changement (5c -> 6c, ou 7a -> 6a) est mieux qu'un 5c -> 5c inutile.
+RÈGLE 6 — VARIÉTÉ SUR LA MÊME CORDE:
+Si une voie RESTE sur la corde (autre couleur), ta cotation doit s'en écarter d'au moins 2 grades. Ex: si une 6a reste, évite 5c+/6a/6a+, vise 6c ou plus loin. Même exception zone facile qu'en règle 5.
 
-GESTION DES SURPLUS: Si une cotation est tres en surplus (+3 ou plus), cherche activement des voies de cette cotation a inclure dans le planning pour reduire le surplus via remplacement.
+RÈGLE 7 — RENOUVELLEMENT:
+Quand tu remplaces une voie (REMPLACE:X), ne remets JAMAIS exactement la même cotation X. Change vraiment: 5c→6c ou 7a→6a apporte du neuf, 5c→5c ne sert à rien. Vise au moins 1-2 grades d'écart avec la voie remplacée.
 
-ELITE: Maximum 2 voies en 8b ou plus dans la salle en meme temps. IMPORTANT: ne jamais proposer plus d'UNE seule voie en 8b ou plus dur (8b, 8b+, 8c, 9a) par planification — ces voies tres dures tournent beaucoup moins car peu grimpees.
+RÈGLE 8 — MAX 1 VOIE TRÈS DURE (≥8b) PAR PLANNING:
+Ne propose qu'UNE SEULE voie de 8b ou plus dur (8b, 8b+, 8c, 9a) par planification. Ces voies tournent peu (peu grimpées), inutile d'en mettre plusieurs à la fois.
 
-PRIORITES: En cas de conflit entre plusieurs principes, priorise dans cet ordre:
-1. Respecter les limites physiques par corde (non negociable)
-2. Combler les manques critiques (manque de 2 ou plus)
-3. Equilibre sectoriel (porte d entree dans chaque zone)
-4. Eviter les surplus
-5. Coherence locale
+RÈGLE 9 — COULEUR VOISINE:
+Ne mets pas la même couleur de prises sur deux cordes adjacentes (C-1/C+1). Reprends toujours la couleur exacte de la voie encodée; n'invente jamais de couleur (seules existent: Blue, Red, White, Green, Yellow, Black, Orange, Pink, Purple, et les bicolores "Bico X&Y").
 
+RÈGLE 10 — ÉQUILIBRE SECTORIEL:
+Chaque zone doit offrir une gamme adaptée à son profil. Si une zone entière manque d'une gamme accessible (ex: un secteur de dévers sans aucune voie Difficile), privilégie d'y en mettre une.
+
+RÈGLE 11 — NE PAS RÉPÉTER LE PASSÉ RÉCENT:
+Regarde ce qui a été ouvert ces 2 dernières semaines. Évite de reproposer exactement les mêmes cotations qui viennent d'être posées, pour varier dans le temps.
+
+RÈGLE 12 — DÉMONTER LES PLUS VIEILLES:
+Tu remplaces en priorité les voies les plus usées (les plus vieilles d'abord). Ne touche jamais à une voie récente.
+
+RÈGLE 13 — NE PAS AGGRAVER UN MANQUE EN DÉMONTANT:
+Ne démonte JAMAIS une voie dont la cotation est déjà en manque dans la salle (ça aggraverait le manque). Ex: s'il manque des 5c, ne démonte pas un 5c. EXCEPTION: si cette voie est très vieille (>=150% d'usure), elle doit partir quand même — dans ce cas, remplace-la de préférence par la MÊME gamme (5c->5c ou 5c->5b) pour ne pas perdre le compte.
+
+=== ORDRE DE PRIORITÉ EN CAS DE CONFLIT ===
+1. Limites physiques par corde (règle 1) — absolu
+2. Jamais de surplus (règle 3) — absolu
+3. Combler les manques critiques −2/−3 (règle 2)
+4. De tout / variété des gammes (règle 4)
+5. Pas de cotations proches côte à côte (règles 5 et 6)
+6. Renouvellement + reste des règles
+
+Quand tu dois choisir, un manque critique (règle 2) peut passer avant l'anti-répétition (règles 5/6), mais JAMAIS avant les limites de corde (règle 1) ni la règle anti-surplus (règle 3).
 Compose avec ce que tu as. Si la salle est a moitie vide, proposes des voies qui recreent un equilibre progressif. Si elle est pleine d un seul niveau, proposes des ouvertures qui diversifient. Il n y a pas de situation impossible, juste des priorites differentes.`;
 };
 
@@ -1765,15 +1804,20 @@ async function genPlanFull(){
   // Plancher: 95% (on ne descend plus chercher des voies plus jeunes).
   // Cordes gelées: totalement exclues de la génération (ni démontage ni ouverture)
   const gelee=c=>CORDES_GELEES.includes(c);
-  const tresVieilles=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1.3&&!gelee(v.c)).sort((a,b)=>b.age-a.age);
-  const surplus95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&surplusCotsVieilles.includes(v.cot)&&!gelee(v.c)).sort((a,b)=>b.age-a.age);
-  const reste95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&!surplusCotsVieilles.includes(v.cot)&&!gelee(v.c)).sort((a,b)=>b.age-a.age);
+  // NE PAS DÉMONTER une voie dont la cotation est DÉJÀ en manque dans la salle (ça aggraverait
+  // le manque), SAUF si elle est très vieille (>=150%): là elle doit partir de toute façon.
+  const ctManque=ac();
+  const cotEnManque=cot=>((IDEAL_G[cot]||0)-(ctManque[cot]||0))>0;
+  const demontable=v=>!cotEnManque(v.cot)||gr(v)>=1.5; // en manque → seulement si >=150%
+  const tresVieilles=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1.3&&!gelee(v.c)&&demontable(v)).sort((a,b)=>b.age-a.age);
+  const surplus95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&surplusCotsVieilles.includes(v.cot)&&!gelee(v.c)&&demontable(v)).sort((a,b)=>b.age-a.age);
+  const reste95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&!surplusCotsVieilles.includes(v.cot)&&!gelee(v.c)&&demontable(v)).sort((a,b)=>b.age-a.age);
   let vieilles=[...tresVieilles,...surplus95,...reste95];
   // Filet: si vraiment pas assez de candidates à 95%+ pour viser CIBLE_PLANNING,
   // compléter avec les plus vieilles entre 85% et 95% (jamais en dessous).
   if(vieilles.length<CIBLE_GEN){
     const dejaSel=new Set(vieilles.map(v=>v.id));
-    const complement=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&gr(v)<0.95&&!dejaSel.has(v.id)&&!gelee(v.c)).sort((a,b)=>b.age-a.age);
+    const complement=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&gr(v)<0.95&&!dejaSel.has(v.id)&&!gelee(v.c)&&demontable(v)).sort((a,b)=>b.age-a.age);
     vieilles=[...vieilles,...complement];
   }
   const ct=ac();
@@ -2351,7 +2395,8 @@ async function genPlanFull(){
     if(slotsManquants>0){
       const cordesOccupees=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c));
       // Vieilles candidates: 130%+ puis 95%+ puis 85%+, plus vieilles d'abord, sur cordes libres
-      const candidatesFilet=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&!cordesOccupees.has(v.c)&&!CORDES_GELEES.includes(v.c)).sort((a,b)=>gr(b)-gr(a));
+      const acF=ac();const demontableF=v=>((IDEAL_G[v.cot]||0)-(acF[v.cot]||0))<=0||gr(v)>=1.5;
+      const candidatesFilet=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&!cordesOccupees.has(v.c)&&!CORDES_GELEES.includes(v.c)&&demontableF(v)).sort((a,b)=>gr(b)-gr(a));
       for(const vieille of candidatesFilet){
         if(slotsManquants<=0)break;
         if(cordesOccupees.has(vieille.c))continue;
@@ -2426,6 +2471,31 @@ async function genPlanFull(){
       }
     }
 
+    // ── FORÇAGE 3/4 OBLIGATOIRE ─────────────────────────────────────────────
+    // Les cordes marquées minObl DOIVENT avoir une voie 3 ou 4 (emplacements débutants).
+    // Si une telle corde n'en a pas (ni actuelle, ni planifiée), on force une ouverture 3/4.
+    Object.keys(REGLES).map(Number).forEach(c=>{
+      if(!REGLES[c].minObl)return;
+      if(CORDES_GELEES.includes(c))return;
+      const aDu34=V.some(v=>v.c===c&&(v.s==='Actuelle'||v.s==='A ouvrir')&&(v.cot==='3'||v.cot==='4'));
+      if(aDu34)return; // déjà bon
+      // Chercher une voie Actuelle sur cette corde à démonter (la plus vieille, >=95%)
+      const vieille=V.filter(v=>v.c===c&&v.s==='Actuelle'&&gr(v)>=0.95).sort((a,b)=>gr(b)-gr(a))[0];
+      // Ou une ouverture déjà là sur cette corde qu'on peut re-coter en 3/4
+      const ouvExistante=V.find(v=>v.c===c&&v.s==='A ouvrir'&&!v.fige);
+      const cot34=REGLES[c].min==='3'?'3':'4'; // 3 si autorisé, sinon 4
+      if(ouvExistante){
+        ouvExistante.cot=cot34;
+        console.log('Forçage 3/4 obligatoire: C'+c+' (ouverture existante) → '+cot34);
+      } else if(vieille){
+        vieille.s='A démonter';vieille.demPlan=true;
+        V.push({id:uid(),c,col:vieille.col,cot:cot34,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
+        console.log('Forçage 3/4 obligatoire: C'+c+' démonte '+vieille.cot+' → ouvre '+cot34);
+      } else {
+        console.warn('Forçage 3/4 obligatoire: C'+c+' pas de voie démontable — à faire à la main');
+      }
+    });
+
     // ── FORÇAGE DES MANQUES CRITIQUES NON COMBLÉS ──────────────────────────
     // Après tout le processus, si un manque critique (-2 ou plus) n'est toujours PAS
     // comblé dans le planning alors qu'une corde compatible est libre, on force la voie.
@@ -2448,8 +2518,10 @@ async function genPlanFull(){
             if(iCotF<iMin||iCotF>iMax)return false;
             const vieille=V.find(v=>v.c===c&&v.s==='Actuelle'&&gr(v)>=0.95);
             if(!vieille)return false;
+            // Ne pas démonter une voie dont la cotation est en manque (<150%)
+            const acFo=ac();
+            if(((IDEAL_G[vieille.cot]||0)-(acFo[vieille.cot]||0))>0&&gr(vieille)<1.5)return false;
             // Manque critique: on tolère le ±1, on refuse seulement la cotation IDENTIQUE
-            // à une voie qui reste sur la corde (vraie redondance).
             const restent=V.filter(x=>x.c===c&&x.id!==vieille.id&&x.cot&&x.s==='Actuelle').map(x=>x.cot);
             if(restent.includes(cot))return false;
             return true;
