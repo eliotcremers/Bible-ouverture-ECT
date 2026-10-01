@@ -2489,12 +2489,20 @@ async function genPlanFull(){
       if(CORDES_GELEES.includes(c))return;
       const aDu34=V.some(v=>v.c===c&&(v.s==='Actuelle'||v.s==='A ouvrir')&&(v.cot==='3'||v.cot==='4'));
       if(aDu34)return; // déjà bon
-      // Choisir 3 ou 4 selon lequel est le moins en surplus (ne pas aggraver)
+      // Choisir 3 ou 4 pour ne PAS créer de surplus. On compte le total actuel (Actuelle + déjà planifié)
+      // et on prend la cotation qui reste sous son idéal. Si les deux dépassent, on prend la moins pire.
       const ac34=ac();
-      const surplus3=(ac34['3']||0)+V.filter(v=>v.s==='A ouvrir'&&v.cot==='3').length-(IDEAL_G['3']||0);
-      const surplus4=(ac34['4']||0)+V.filter(v=>v.s==='A ouvrir'&&v.cot==='4').length-(IDEAL_G['4']||0);
+      const total3=(ac34['3']||0)+V.filter(v=>v.s==='A ouvrir'&&v.cot==='3').length;
+      const total4=(ac34['4']||0)+V.filter(v=>v.s==='A ouvrir'&&v.cot==='4').length;
+      const marge3=(IDEAL_G['3']||0)-total3; // >0 = encore de la place
+      const marge4=(IDEAL_G['4']||0)-total4;
       let cot34;
-      if(REGLES[c].min==='3'){cot34=(surplus4<surplus3)?'4':'3';} else {cot34='4';}
+      if(REGLES[c].min==='3'){
+        // Préférer celle qui a encore de la marge; si les deux en ont, celle qui en a le plus; sinon la moins pleine
+        if(marge3>0&&marge4<=0)cot34='3';
+        else if(marge4>0&&marge3<=0)cot34='4';
+        else cot34=(marge3>=marge4)?'3':'4';
+      } else {cot34='4';}
       // Si les DEUX (3 et 4) sont déjà en surplus, on force quand même le moins pire (obligation prime)
       // Une ouverture déjà là sur cette corde qu'on peut re-coter en 3/4 (priorité: pas de démontage en plus)
       const ouvExistante=V.find(v=>v.c===c&&v.s==='A ouvrir'&&!v.fige);
