@@ -1190,7 +1190,7 @@ async function ajouterVoiePlanning(id){
   const v=V.find(x=>x.id===id);
   if(!v){toast('Voie introuvable');return;}
   // Garde-fou: ne pas dépasser le plafond de voies au planning
-  const nbActuel=V.filter(x=>x.s==='A ouvrir').length;
+  const nbActuel=V.filter(x=>x.s==='A ouvrir'&&!x.enAttente).length;
   if(nbActuel>=PLAFOND_PLANNING){toast('Plafond de '+PLAFOND_PLANNING+' voies atteint — retire une voie d abord');return;}
   v.s='A démonter';
   if(!V.some(a=>a.c===v.c&&a.col===v.col&&a.s==='A ouvrir')){
@@ -1759,7 +1759,7 @@ async function genPlanFull(){
   // Si le planning contient déjà PLUS de voies que le nombre demandé (CIBLE_GEN),
   // on retire les MOINS urgentes pour arriver au nombre voulu. Les figées et les
   // ouvertures pures (que tu as créées) sont préservées en priorité.
-  const aOuvrirActuel=V.filter(v=>v.s==='A ouvrir');
+  const aOuvrirActuel=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente);
   if(aOuvrirActuel.length>CIBLE_GEN){
     const scored=aOuvrirActuel.map(v=>{
       const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
@@ -1779,7 +1779,7 @@ async function genPlanFull(){
   }
 
   // Recalcul de aOuvrir après l'éventuelle réduction au nombre demandé, puis séparation.
-  aOuvrir=V.filter(v=>v.s==='A ouvrir');
+  aOuvrir=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente);
   const figees=aOuvrir.filter(v=>(v.fige||(estOuverturePure(v)&&v.cot))&&v.cot);
   const aTraiter=aOuvrir.filter(v=>!v.fige&&!(estOuverturePure(v)&&v.cot));
   // Vieilles : >100% en priorité, puis 80-100% pour compléter
@@ -2289,7 +2289,7 @@ async function genPlanFull(){
     }
 
     // Compléter les slots restants si l'IA n'a pas proposé assez de voies
-    const slotsRestants=Math.max(0,CIBLE_GEN-V.filter(v=>v.s==='A ouvrir').length);
+    const slotsRestants=Math.max(0,CIBLE_GEN-V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).length);
     if(slotsRestants>0){
       await saveV();
       showLoad('Complétion '+slotsRestants+' slot(s)...');
@@ -2401,7 +2401,7 @@ async function genPlanFull(){
     // Si après la complétion IA on n'a toujours pas atteint la cible, on crée nous-mêmes
     // les remplacements manquants en piochant dans les vieilles dispo (plus vieilles d'abord)
     // sur cordes libres, avec une cotation valide déterministe. Garantit d'atteindre la cible.
-    let slotsManquants=CIBLE_GEN-V.filter(v=>v.s==='A ouvrir').length;
+    let slotsManquants=CIBLE_GEN-V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).length;
     if(slotsManquants>0){
       const cordesOccupees=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c));
       // Vieilles candidates: 130%+ puis 95%+ puis 85%+, plus vieilles d'abord, sur cordes libres
@@ -2544,7 +2544,7 @@ async function genPlanFull(){
         let ctf=ctFinal();
         let manque=(IDEAL_G[cot]||0)-(ctf[cot]||0);
         while(manque>=2){
-          if(V.filter(v=>v.s==='A ouvrir').length>=CIBLE_GEN)break; // respecter le nombre demandé
+          if(V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).length>=CIBLE_GEN)break; // respecter le nombre demandé
           // Chercher une corde libre compatible avec une vieille démontable (>=95%),
           // pas gelée, respectant l'écart ±1 avec ce qui reste sur la corde.
           const cordesOcc=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c));
@@ -2675,7 +2675,7 @@ async function regenLigne(voieId){
 function printPlan(){
   const CC2={Blue:'#378ADD',Red:'#E24B4A',White:'#999',Green:'#22c55e',Yellow:'#ca8a04',Black:'#374151',Orange:'#f97316',Pink:'#ec4899',Purple:'#a855f7'};
   const dot=col=>{const k=Object.keys(CC2).find(k=>col&&col.includes(k));const c=k?CC2[k]:'#888';return'<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:'+c+'!important;border:1px solid rgba(0,0,0,.2);margin-right:5px;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact"></span>';};
-  const aOuvrir=V.filter(v=>v.s==='A ouvrir').sort(sortPlanVoies);
+  const aOuvrir=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).sort(sortPlanVoies);
   // Démontages seuls = voies "À démonter" SANS ouverture associée, plus vieilles d'abord
   const demSeuls=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.c===v.c&&a.s==='A ouvrir')).sort((a,b)=>TRI_PLAN==='corde'?a.c-b.c:gr(b)-gr(a));
   // Pastille d'urgence pour l'impression
@@ -2807,7 +2807,7 @@ function rStats(){
 
     SECS_STATS.forEach(sec=>{
       const voiesActives=V.filter(v=>sec.c.includes(v.c)&&(v.s==='Actuelle'||(svMode==='apr'&&v.s==='A ouvrir')));
-      const voiesOuv=V.filter(v=>sec.c.includes(v.c)&&v.s==='A ouvrir');
+      const voiesOuv=V.filter(v=>sec.c.includes(v.c)&&v.s==='A ouvrir'&&!v.enAttente);
 
       // Cotations présentes dans ce secteur
       const ctSec={};
