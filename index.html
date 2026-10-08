@@ -501,8 +501,18 @@ async function saveCordesGelees(){
   const nums=raw.split(/[,;\s]+/).map(s=>parseInt(s.trim())).filter(n=>!isNaN(n)&&n>=1&&n<=33);
   CORDES_GELEES=[...new Set(nums)].sort((a,b)=>a-b);
   try{await window.storage.set(CORDES_GELEES_KEY,JSON.stringify(CORDES_GELEES));}catch(e){}
+  // Nettoyer le planning en cours sur les cordes qu'on vient de geler: une corde gelée (chantier)
+  // ne doit plus rien avoir de planifié. On retire les ouvertures planifiées (non figées) et on
+  // restaure les démontages faits par le planning (demPlan). Les voies Actuelles restent intactes.
+  let nettoye=0;
+  CORDES_GELEES.forEach(c=>{
+    V.filter(v=>v.c===c&&v.s==='A ouvrir'&&!v.fige).slice().forEach(v=>{const i=V.indexOf(v);if(i>=0){V.splice(i,1);nettoye++;}});
+    V.filter(v=>v.c===c&&v.s==='A démonter'&&v.demPlan).forEach(v=>{v.s='Actuelle';delete v.demPlan;nettoye++;});
+  });
+  if(nettoye){try{await saveV();}catch(e){} if(typeof all==='function')all(); if(typeof rPlan==='function')rPlan();}
   renderCordesGelees();
-  toast(CORDES_GELEES.length?('Cordes gelées: C'+CORDES_GELEES.join(', C')+' ✓'):'Aucune corde gelée');
+  const suffixe=nettoye?(' ✓ ('+nettoye+' voie(s) de planning retirée(s))'):' ✓';
+  toast(CORDES_GELEES.length?('Cordes gelées: C'+CORDES_GELEES.join(', C')+suffixe):'Aucune corde gelée');
 }
 function renderCordesGelees(){
   const inp=document.getElementById('cordes-gelees-input');
