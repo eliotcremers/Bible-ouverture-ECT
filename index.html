@@ -2122,6 +2122,12 @@ async function genPlanFull(){
       if(vieillePourProp&&!dejaPlanifieeIci&&gr(vieillePourProp)<0.95){
         violations.push({p,raison:'DEMONTE_VOIE_JEUNE_C'+p.corde+'_'+Math.round(gr(vieillePourProp)*100)+'%'});return false;
       }
+      // Ne JAMAIS démonter le seul 3/4 d'une corde minObl (3/4 obligatoire) via un remplacement,
+      // sauf si la voie est vraiment en fin de vie (>=150%). Sinon la corde perd son 3/4 obligatoire,
+      // il faut le reforcer (surplus) et on crée un churn 4→4 / 3→3 inutile.
+      if(vieillePourProp&&!dejaPlanifieeIci&&est34ProtegE(vieillePourProp)&&gr(vieillePourProp)<1.5){
+        violations.push({p,raison:'DEMONTE_34_OBLIGATOIRE_C'+p.corde+'_'+p.cotNew});return false;
+      }
       // Couleur doit être une couleur réelle connue (CC) — pas une couleur inventée par l'IA
       const colBaseValide=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/).filter(Boolean);
       const couleurConnue=colBaseValide.every(cb=>{const cbL=cb.toLowerCase();return Object.keys(CC).some(k=>{const kL=k.toLowerCase();return cbL.includes(kL)||kL.includes(cbL);});});
@@ -2250,7 +2256,8 @@ async function genPlanFull(){
       // la faire passer automatiquement en "A démonter" pour que le planning reste cohérent
       // avec les données réelles (l'IA raisonne sur un remplacement, les données doivent suivre).
       const vieilleCorrespondante=V.find(a=>a.c===p.corde&&a.col===p.couleur&&a.s==='Actuelle');
-      if(vieilleCorrespondante){
+      // Garde-fou: ne jamais démonter le seul 3/4 obligatoire d'une corde minObl (sauf fin de vie >=150%).
+      if(vieilleCorrespondante && !(est34ProtegE(vieilleCorrespondante)&&gr(vieilleCorrespondante)<1.5)){
         vieilleCorrespondante.s='A démonter';
         vieilleCorrespondante.demPlan=true; // marquée par le planning (nettoyable à la prochaine génération)
       }
