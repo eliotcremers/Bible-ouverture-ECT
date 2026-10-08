@@ -2647,6 +2647,25 @@ async function genPlanFull(){
       }
     });
 
+    // ── PLAFOND RÉÉQUIPEMENTS 3/4: max 1 nouveau "3" ET max 1 nouveau "4" par planning ──
+    // Règle Eliot: on peut rééquiper jusqu'à 2 cordes faciles quand il manque À LA FOIS un 3 et
+    // un 4, mais JAMAIS 3 d'un coup (déséquilibre). On garde donc au plus 1 ouverture "3" et 1
+    // ouverture "4" (jamais 2 du même grade non plus). En cas d'excès on annule la/les ouverture(s)
+    // la/les moins urgente(s) et on restaure son/leur démontage associé (report à la prochaine rotation).
+    ['3','4'].forEach(cot34=>{
+      const ouvs=V.filter(v=>v.s==='A ouvrir'&&v.cot===cot34&&!v.enAttente&&!v.fige);
+      if(ouvs.length<=1)return;
+      // Urgence = usure de la voie démontée sur cette corde (plus usée = plus prioritaire). On garde la + urgente.
+      const urg=v=>{const d=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');return d?gr(d):0;};
+      ouvs.sort((a,b)=>urg(b)-urg(a));
+      ouvs.slice(1).forEach(v=>{
+        const d=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter'&&a.demPlan);
+        if(d){d.s='Actuelle';delete d.demPlan;} // restaurer la vieille (report, pas de perte)
+        const i=V.indexOf(v);if(i>=0)V.splice(i,1);
+        console.log('Plafond 3/4: annule ouverture '+cot34+' sur C'+v.c+' (déjà 1 '+cot34+' ce planning — reporté)');
+      });
+    });
+
     await saveV();all();rPlan();hideLoad();
     const nbTotal=planFiltre.length+violations.length;
     const msg=violations.length>0
