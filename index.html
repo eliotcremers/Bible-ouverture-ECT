@@ -2813,7 +2813,7 @@ function printPlan(){
     +'<button class="close" onclick="'+closePrintFn+'">✕ Fermer</button>'
     +'<h1>Planning des rotations — GS ECT LLN</h1>'
     +'<div class="sub">'+TODAY+' &nbsp;·&nbsp; '+aOuvrir.length+' à ouvrir'+(demSeuls.length?' + '+demSeuls.length+' démontage(s)':'')+' &nbsp;·&nbsp; <button class="print-btn" onclick="window.print()" style="background:#222;color:white;border:none;border-radius:3px;padding:3px 12px;cursor:pointer;font-size:11px">🖨 Imprimer</button></div>'
-    +(V.some(x=>x.s==='A démonter'&&x.prioDem)?'<div style="font-size:11px;color:#666;margin:-6px 0 8px;display:flex;align-items:center;gap:6px"><span style="display:inline-block;width:22px;height:12px;border-radius:3px;background:'+PRIO_BG+';-webkit-print-color-adjust:exact;print-color-adjust:exact"></span><span style="color:#db2777;font-weight:700">★</span> = à démonter en priorité</div>':'')
+    +(V.some(x=>x.s==='A démonter'&&x.prioDem)?'<div style="font-size:12px;color:#444;margin:-4px 0 10px;display:flex;align-items:center;gap:7px"><span style="display:inline-block;width:24px;height:14px;border-radius:3px;background:'+PRIO_BG+';-webkit-print-color-adjust:exact;print-color-adjust:exact"></span><b style="color:#db2777">★</b> Lignes en rose = voies à démonter en priorité</div>':'')
     +'<table><thead><tr><th>Corde</th><th>Couleur</th><th>Démonter</th><th></th><th>Ouvrir</th><th>Ouvreur</th><th>Commentaire</th><th>Ouvert le</th></tr></thead>'
     +'<tbody>'+(rows||emptyRow)+'</tbody></table>'
     +'<div class="remarques"><div class="sig-label">Remarques</div></div>'
