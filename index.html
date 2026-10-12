@@ -1261,7 +1261,13 @@ function planVoisinageHTML(centerC,curId){
     if(!items)items='<div style="font-size:9px;color:var(--t3);padding:2px 3px">vide</div>';
     cols+='<div style="flex:1;min-width:50px;padding:3px;border-radius:5px;'+(isCenter?'background:var(--s2);border:1.5px solid var(--acc)':'border:1px solid var(--b1)')+'"><div style="font-size:9px;font-weight:700;text-align:center;font-family:var(--mono);margin-bottom:2px;color:'+(isCenter?'var(--acc)':'var(--t2)')+'">C'+c+'</div>'+items+'</div>';
   });
-  return '<div style="font-size:9px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Voisinage de corde</div><div style="display:flex;gap:4px">'+cols+'</div><div style="font-size:9px;color:var(--t3);margin-top:5px">■ actuelle · + à ouvrir · ▼ à démonter</div>';
+  // Top des manques (déficit idéal − actuel) affiché sous le voisinage
+  const ct=ac();
+  const manques=COT.map(c=>({c,m:(IDEAL_G[c]||0)-(ct[c]||0)})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m||COT.indexOf(a.c)-COT.indexOf(b.c)).slice(0,5);
+  const manqHtml=manques.length
+    ?'<div style="font-size:9px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;margin:6px 0 3px">Top manques</div><div style="display:flex;flex-wrap:wrap;gap:3px">'+manques.map(x=>{const sev=x.m>=2?'#dc2626':'#ea580c';return '<span style="display:inline-flex;align-items:center;gap:3px;background:'+sev+'14;border:1px solid '+sev+'55;border-radius:10px;padding:1px 7px;font-size:10px"><b style="font-family:var(--mono)">'+x.c+'</b><span style="color:'+sev+';font-weight:700;font-family:var(--mono)">−'+x.m+'</span></span>';}).join('')+'</div>'
+    :'<div style="font-size:9px;color:var(--t3);margin-top:6px">✅ Aucun manque</div>';
+  return '<div style="font-size:9px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Voisinage de corde</div><div style="display:flex;gap:4px">'+cols+'</div>'+manqHtml;
 }
 function attachVoisinage(el,centerC,curId){
   const tip=document.getElementById('tip');if(!tip)return;
