@@ -1238,6 +1238,38 @@ function setTriPlan(mode){
   rPlan();
 }
 
+// Aperçu "plan salle" au survol d'une voie du planning : la corde + ses voisines (gauche/droite),
+// pour vérifier couleurs & cotations sans quitter le menu Planning.
+function planVoisinageHTML(centerC,curId){
+  const cordes=[centerC-1,centerC,centerC+1].filter(c=>c>=1&&c<=33);
+  const ligne=(v,kind,curId)=>{
+    const hl=v.id===curId?'background:#fde68a;':'';
+    const dim=kind==='dem'?'opacity:.45;':'';
+    const mark=kind==='ouv'?'+ ':(kind==='dem'?'▼ ':'');
+    return '<div style="display:flex;align-items:center;gap:4px;padding:1px 3px;border-radius:3px;'+hl+dim+'"><span style="width:8px;height:8px;border-radius:2px;background:'+getCC(v.col)+';flex-shrink:0;border:1px solid rgba(0,0,0,.15)"></span><span style="font-family:var(--mono);font-size:10px;white-space:nowrap">'+mark+(v.cot||'?')+'</span></div>';
+  };
+  let cols='';
+  cordes.forEach(c=>{
+    const isCenter=c===centerC;
+    const act=V.filter(v=>v.c===c&&v.s==='Actuelle');
+    const oo=V.filter(v=>v.c===c&&v.s==='A ouvrir'&&!v.enAttente);
+    const dd=V.filter(v=>v.c===c&&v.s==='A démonter');
+    let items='';
+    act.forEach(v=>items+=ligne(v,'act',curId));
+    oo.forEach(v=>items+=ligne(v,'ouv',curId));
+    dd.forEach(v=>items+=ligne(v,'dem',curId));
+    if(!items)items='<div style="font-size:9px;color:var(--t3);padding:2px 3px">vide</div>';
+    cols+='<div style="flex:1;min-width:50px;padding:3px;border-radius:5px;'+(isCenter?'background:var(--s2);border:1.5px solid var(--acc)':'border:1px solid var(--b1)')+'"><div style="font-size:9px;font-weight:700;text-align:center;font-family:var(--mono);margin-bottom:2px;color:'+(isCenter?'var(--acc)':'var(--t2)')+'">C'+c+'</div>'+items+'</div>';
+  });
+  return '<div style="font-size:9px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Voisinage de corde</div><div style="display:flex;gap:4px">'+cols+'</div><div style="font-size:9px;color:var(--t3);margin-top:5px">■ actuelle · + à ouvrir · ▼ à démonter</div>';
+}
+function attachVoisinage(el,centerC,curId){
+  const tip=document.getElementById('tip');if(!tip)return;
+  el.style.cursor='help';
+  el.addEventListener('mouseenter',()=>{tip.innerHTML=planVoisinageHTML(centerC,curId);tip.style.maxWidth='300px';tip.style.display='block';});
+  el.addEventListener('mousemove',e=>{tip.style.left=Math.min(e.clientX+14,window.innerWidth-310)+'px';tip.style.top=Math.max(4,Math.min(e.clientY+14,window.innerHeight-tip.offsetHeight-8))+'px';});
+  el.addEventListener('mouseleave',()=>{tip.style.display='none';tip.style.maxWidth='';});
+}
 function rPlan(){
   const aOuvrir=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).sort(sortPlanVoies),nb=aOuvrir.length;
   const enAttente=V.filter(v=>v.s==='A ouvrir'&&v.enAttente).sort((a,b)=>a.c-b.c);
@@ -1279,6 +1311,7 @@ function rPlan(){
       await saveV();all();rPlan();
       toast('C'+v.c+' '+v.col+' → Démontée ✓');
     });
+    attachVoisinage(card.querySelector('.plan-card-h'),v.c,v.id);
     cont.appendChild(card);
   });
 
@@ -1403,6 +1436,7 @@ function rPlan(){
       btnA.addEventListener('click',()=>showApplyPopup(v.id));
       footer.appendChild(btnA);
     }
+    attachVoisinage(card.querySelector('.plan-card-h'),v.c,v.id);
     cont.appendChild(card);
   });
 
