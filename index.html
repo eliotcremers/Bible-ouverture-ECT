@@ -1289,10 +1289,10 @@ function rPlan(){
   document.getElementById('plan-sc').innerHTML=[{v:nb,l:'À ouvrir',c:'ouv'},{v:aOuvrir.filter(v=>v.cot).length,l:'Cotation définie',c:'ok'},{v:aOuvrir.filter(v=>!v.cot).length,l:'À définir',c:aOuvrir.filter(v=>!v.cot).length>0?'w':'ok'},{v:Math.max(0,CIBLE_PLANNING-nb),l:'Slots libres',c:nb<CIBLE_PLANNING?'dem':'ok'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
   const btnRegen=document.getElementById('btn-regen');if(btnRegen)btnRegen.style.display=nb>0?'':'none';
   const cont=document.getElementById('plan-cards');if(!cont)return;cont.innerHTML='';
-  const demSeulsCount=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.c===v.c&&a.s==='A ouvrir')).length;
+  const demSeulsCount=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.c===v.c&&a.col===v.col&&a.s==='A ouvrir'&&!a.enAttente)).length;
   if(!nb&&!demSeulsCount){cont.innerHTML='<div class="plan-empty"><div class="plan-empty-icon">🗓</div><div class="plan-empty-title">Aucune voie à ouvrir</div><div style="font-size:12px;margin-top:4px">Encode des voies "À ouvrir" dans Encoder<br>puis clique "Générer planning" pour les cotations</div></div>';return;}
   // Cartes de DÉMONTAGE SEUL (voies À démonter sans ouverture derrière)
-  const demSeuls=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.c===v.c&&a.s==='A ouvrir')).sort((a,b)=>a.c-b.c);
+  const demSeuls=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.c===v.c&&a.col===v.col&&a.s==='A ouvrir'&&!a.enAttente)).sort((a,b)=>a.c-b.c);
   // Trier les démontages seuls par urgence (les plus vieilles d'abord)
   demSeuls.sort((a,b)=>TRI_PLAN==='corde'?a.c-b.c:gr(b)-gr(a));
   demSeuls.forEach(v=>{
@@ -1356,12 +1356,13 @@ function rPlan(){
     const cotSel=card.querySelector('.cot-sel');if(cotSel)cotSel.addEventListener('change',async e=>{
       if(e.target.value==='__DEM__'){
         // Démontage seul: retirer cette ouverture, garder juste la vieille voie à démonter.
-        // On retire le marqueur demPlan pour que ce démontage soit traité comme volontaire (jamais auto-annulé).
-        const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
-        if(vieille)delete vieille.demPlan;
+        // On force la vieille (même corde+couleur) en "A démonter" — même si elle était encore
+        // "Actuelle" — et on retire demPlan pour un démontage volontaire (jamais auto-annulé).
+        const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
+        if(vieille){vieille.s='A démonter';delete vieille.demPlan;}
         V=V.filter(x=>x.id!==v.id);
         await saveV();all();rPlan();
-        toast('C'+v.c+' '+v.col+' → démontage seul (ouverture retirée)');
+        toast(vieille?('C'+v.c+' '+v.col+' → démontage seul ✓'):('C'+v.c+' '+v.col+' — ouverture retirée (rien à démonter)'));
         return;
       }
       v.cot=e.target.value;await saveV();rPlan();if(v.cot)toast('C'+v.c+' '+v.col+' → '+v.cot+' mis a jour');
@@ -2790,7 +2791,7 @@ function printPlan(){
   const dot=col=>{const k=Object.keys(CC2).find(k=>col&&col.includes(k));const c=k?CC2[k]:'#888';return'<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:'+c+'!important;border:1px solid rgba(0,0,0,.2);margin-right:5px;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact"></span>';};
   const aOuvrir=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).sort(sortPlanVoies);
   // Démontages seuls = voies "À démonter" SANS ouverture associée, plus vieilles d'abord
-  const demSeuls=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.c===v.c&&a.s==='A ouvrir')).sort((a,b)=>{if(!!b.prioDem!==!!a.prioDem)return (b.prioDem?1:0)-(a.prioDem?1:0);return TRI_PLAN==='corde'?a.c-b.c:gr(b)-gr(a);});
+  const demSeuls=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.c===v.c&&a.col===v.col&&a.s==='A ouvrir'&&!a.enAttente)).sort((a,b)=>{if(!!b.prioDem!==!!a.prioDem)return (b.prioDem?1:0)-(a.prioDem?1:0);return TRI_PLAN==='corde'?a.c-b.c:gr(b)-gr(a);});
   // Pastille d'urgence pour l'impression
   const urgTag=u=>u.niv>0?'<span style="display:inline-block;background:'+u.c+';color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px;letter-spacing:.03em;-webkit-print-color-adjust:exact;print-color-adjust:exact">'+u.txt+'</span> ':'';
   const escH=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
