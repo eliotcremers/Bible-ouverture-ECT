@@ -1269,7 +1269,7 @@ function planVoisinageHTML(centerC,curId,big){
     oo.forEach(v=>items+=ligne(v,'ouv',curId));
     dd.forEach(v=>items+=ligne(v,'dem',curId));
     if(!items)items='<div style="font-size:'+S.lbl+'px;color:var(--t3);padding:2px 3px">vide</div>';
-    cols+='<div style="flex:1;min-width:'+S.min+'px;padding:4px;border-radius:5px;'+(isCenter?'background:var(--s2);border:1.5px solid var(--acc)':'border:1px solid var(--b1)')+'"><div style="font-size:'+S.hd+'px;font-weight:700;text-align:center;font-family:var(--mono);margin-bottom:3px;color:'+(isCenter?'var(--acc)':'var(--t2)')+'">C'+c+'</div>'+items+'</div>';
+    cols+='<div style="flex:1;min-width:'+S.min+'px;padding:4px;box-sizing:border-box;border-radius:5px;border:1.5px solid '+(isCenter?'var(--acc)':'var(--b1)')+(isCenter?';background:var(--s2)':'')+'"><div style="font-size:'+S.hd+'px;font-weight:700;text-align:center;font-family:var(--mono);margin-bottom:3px;color:'+(isCenter?'var(--acc)':'var(--t2)')+'">C'+c+'</div>'+items+'</div>';
   });
   // Top des manques (déficit idéal − actuel) affiché sous le voisinage
   const ct=ac();
