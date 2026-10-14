@@ -2294,7 +2294,7 @@ async function genPlanFull(){
     const planFiltre=plan.filter(p=>{
       if(!p.corde||!p.couleur||!p.cotNew)return false;
       // Corde gelée: rejeter toute proposition (chantier à venir)
-      if(CORDES_GELEES.includes(p.corde)){violations.push({p,raison:'CORDE_GELEE_C'+p.corde});return false;}
+      if(CORDES_GELEES.includes(Number(p.corde))){violations.push({p,raison:'CORDE_GELEE_C'+p.corde});return false;}
       // Ne jamais démonter une voie NEUVE: si cette proposition (même corde+couleur) remplacerait
       // une voie Actuelle de moins de 95% d'usure, la rejeter. Exception: ouverture pure (pas de
       // voie de cette couleur à démonter) ou voie déjà en A ouvrir/A démonter (déjà planifiée).
@@ -2845,6 +2845,15 @@ async function genPlanFull(){
         const i=V.indexOf(v);if(i>=0)V.splice(i,1);
         console.log('Plafond 3/4: annule ouverture '+cot34+' sur C'+v.c+' (déjà 1 '+cot34+' ce planning — reporté)');
       });
+    });
+
+    // ── FILET GEL: aucune corde gelée ne doit porter de planning ────────────────
+    // Même si une ouverture a été créée avant le gel (ou a glissé entre les mailles),
+    // on la retire ici à chaque génération : ouvertures planifiées supprimées, démontages
+    // du planning restaurés en Actuelle. Les voies figées et actuelles ne bougent pas.
+    CORDES_GELEES.forEach(c=>{
+      V.filter(v=>v.c===c&&v.s==='A ouvrir'&&!v.fige).slice().forEach(v=>{const i=V.indexOf(v);if(i>=0)V.splice(i,1);});
+      V.filter(v=>v.c===c&&v.s==='A démonter'&&v.demPlan).forEach(v=>{v.s='Actuelle';delete v.demPlan;});
     });
 
     await saveV();all();rPlan();hideLoad();
