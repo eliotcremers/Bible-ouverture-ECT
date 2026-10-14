@@ -80,7 +80,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
 .plan-actions{display:flex;gap:4px;flex-shrink:0}
 .plan-action-btn{border:1px solid var(--b2);border-radius:5px;padding:3px 9px;font-size:11px;background:none;cursor:pointer;color:var(--t2);font-family:var(--sans)}
 .plan-action-btn:hover{background:var(--s2)}.plan-action-btn.del:hover{background:var(--deml);color:var(--dem);border-color:var(--demb)}
-.plan-footer{padding:0 12px 10px;display:flex;justify-content:flex-end;gap:6px}
+.plan-footer{padding:0 12px 10px;display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
 .plan-empty{text-align:center;padding:36px 20px;color:var(--t2)}
 .plan-empty-icon{font-size:36px;margin-bottom:8px}.plan-empty-title{font-size:14px;font-weight:500;margin-bottom:4px}
 .cr{display:flex;align-items:center;gap:5px;padding:2px 0}.clbl{font-family:var(--mono);font-size:10px;width:30px;text-align:right;color:var(--t2)}
@@ -1515,7 +1515,7 @@ function rPlan(){
     const footer=card.querySelector('.plan-footer');
     // ── Ouvreur assigné + commentaire (groupe à gauche, pousse les boutons à droite) ──
     const meta=document.createElement('div');
-    meta.style.cssText='flex:1;display:flex;gap:6px;align-items:center;min-width:0';
+    meta.style.cssText='flex:1 1 240px;display:flex;gap:6px;align-items:center;min-width:0';
     const ouSelP=document.createElement('select');
     ouSelP.title='Qui ouvre cette voie';
     ouSelP.style.cssText='font-size:11px;border:1px solid var(--b2);border-radius:5px;padding:3px 5px;background:var(--s2);color:var(--t1);cursor:pointer;flex-shrink:0;max-width:130px';
