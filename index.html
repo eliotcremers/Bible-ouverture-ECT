@@ -1357,27 +1357,11 @@ function showVoiePanel(voieId){
   }
   render();
 }
-// Clic sur une ligne → panneau ; appui long (mobile) → mini-aperçu voisinage. Ignore les contrôles.
+// Clic/tap sur une ligne → panneau de détail. (Appui long retiré : gênait la navigation mobile.)
 function attachLineInteractions(card,voieId){
   const INTER='button,select,input,textarea,a,option';
   card.style.cursor='pointer';
-  card.addEventListener('click',e=>{if(e.target.closest(INTER))return;if(card.__lp){card.__lp=false;return;}showVoiePanel(voieId);});
-  let timer=null;
-  card.addEventListener('touchstart',e=>{
-    if(e.target.closest(INTER))return;
-    card.__lp=false;const t=e.touches&&e.touches[0];
-    timer=setTimeout(()=>{
-      card.__lp=true;const v=V.find(x=>x.id===voieId);if(!v)return;
-      const tip=document.getElementById('tip');if(!tip)return;
-      tip.innerHTML=planVoisinageHTML(v.c,v.id);tip.style.maxWidth='300px';tip.style.display='block';
-      tip.style.left=Math.min((t?t.clientX:40)+8,window.innerWidth-310)+'px';
-      tip.style.top=Math.max(6,Math.min((t?t.clientY:60)+8,window.innerHeight-tip.offsetHeight-8))+'px';
-    },420);
-  },{passive:true});
-  const clr=()=>{if(timer){clearTimeout(timer);timer=null;}};
-  card.addEventListener('touchend',()=>{clr();if(card.__lp){const tip=document.getElementById('tip');if(tip)setTimeout(()=>{tip.style.display='none';tip.style.maxWidth='';},1400);}});
-  card.addEventListener('touchmove',clr,{passive:true});
-  card.addEventListener('touchcancel',()=>{clr();const tip=document.getElementById('tip');if(tip){tip.style.display='none';tip.style.maxWidth='';}});
+  card.addEventListener('click',e=>{if(e.target.closest(INTER))return;showVoiePanel(voieId);});
 }
 // Voie à démonter associée à une ouverture : lien explicite v.demId (corde/couleur libres),
 // sinon fallback sur la même corde + même couleur (cas normal du planning généré).
