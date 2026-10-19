@@ -201,7 +201,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
     </span>
     <span style="position:relative;margin-left:auto">
       <button class="btn" onclick="toggleAddVoiePanel()">➕ Ajouter une voie</button>
-      <div id="add-voie-panel" style="display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:50;width:280px;background:#ffffff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden">
+      <div id="add-voie-panel" style="display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:50;width:290px;background:#ffffff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden">
+        <div style="padding:10px;border-bottom:1px solid var(--bd);background:#f7f5f1;color:#1a1814">
+          <div style="font-size:11px;font-weight:700;margin-bottom:6px">➕ Nouvelle voie (corde + couleur)</div>
+          <div style="display:flex;gap:5px;align-items:center">
+            <select id="nv-corde" style="flex:0 0 66px;padding:5px;border-radius:6px;border:1px solid var(--bd);background:#fff;color:#1a1814;font-size:12px;font-family:var(--mono)"></select>
+            <select id="nv-col" style="flex:1;padding:5px;border-radius:6px;border:1px solid var(--bd);background:#fff;color:#1a1814;font-size:12px"></select>
+            <button onclick="ajouterNouvelleVoie()" style="flex:0 0 auto;padding:5px 11px;border-radius:6px;border:none;background:#111;color:#fff;cursor:pointer;font-size:12px;font-weight:600">Ajouter</button>
+          </div>
+          <div style="font-size:10px;color:var(--t2);margin-top:5px">Crée une ouverture pure (sans cotation) sur cette corde.</div>
+        </div>
+        <div style="padding:7px 10px 0;font-size:10px;color:var(--t2);background:#ffffff">ou remettre une voie existante au planning :</div>
         <div style="display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--bd);font-size:11px;align-items:center;background:#ffffff;color:#1a1814">
           <span style="color:var(--t2)">Trier:</span>
           <button class="btn-tri" data-tri="age" onclick="setTriAddVoie('age')" style="padding:3px 7px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--t);cursor:pointer;font-size:11px">Âge</button>
@@ -1184,6 +1194,11 @@ function toggleAddVoiePanel(){
 function fillAddVoieList(){
   const box=document.getElementById('add-voie-list');
   if(!box)return;
+  // Remplir une fois les sélecteurs de la "nouvelle voie" (corde 1-33 + couleurs)
+  const nvC=document.getElementById('nv-corde');
+  if(nvC&&!nvC.options.length){let o='';for(let c=1;c<=33;c++)o+='<option value="'+c+'">C'+c+'</option>';nvC.innerHTML=o;}
+  const nvCol=document.getElementById('nv-col');
+  if(nvCol&&!nvCol.options.length){nvCol.innerHTML=Object.keys(CC).map(k=>'<option value="'+k+'">'+k+'</option>').join('');}
   const cordesPlan=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c+'/'+v.col));
   let dispo=V.filter(v=>v.s==='Actuelle'&&!cordesPlan.has(v.c+'/'+v.col));
   if(triAddVoie==='age')dispo.sort((a,b)=>gr(b)-gr(a)); // plus vieille en haut
@@ -1216,6 +1231,17 @@ async function ajouterVoiePlanning(id){
   const panel=document.getElementById('add-voie-panel');if(panel)panel.style.display='none';
   await saveV();all();
   toast('C'+v.c+' '+v.col+' ajoutée au planning');
+}
+
+// Crée une NOUVELLE voie à ouvrir (corde + couleur choisies), sans cotation ni démontage derrière.
+async function ajouterNouvelleVoie(){
+  const c=parseInt(document.getElementById('nv-corde').value);
+  const col=document.getElementById('nv-col').value;
+  if(!c||!col){toast('Choisis une corde et une couleur');return;}
+  V.push({id:uid(),c,col,cot:'',s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
+  const panel=document.getElementById('add-voie-panel');if(panel)panel.style.display='none';
+  await saveV();all();
+  toast('Nouvelle voie C'+c+' '+col+' ajoutée (à coter)');
 }
 
 // Calcule le niveau d'urgence d'une voie du planning (0=normal, 1=vieillesse, 2=manque, 3=ouverture pure)
@@ -1944,6 +1970,7 @@ async function genPlanFull(){
       const pure=!V.some(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
       let prio;
       if(v.fige)prio=1e9;               // figée: garder absolument
+      else if(!v.cot)prio=8e8;          // à coter manuellement (tu l'as ajoutée): garder, jamais retirée auto
       else if(pure)prio=5e8;            // ouverture pure: garder (tu l'as créée)
       else prio=vieille?gr(vieille):0;  // sinon: ancienneté de la vieille remplacée
       return {v,vieille,prio};
@@ -1951,9 +1978,10 @@ async function genPlanFull(){
     const aRetirer=scored.slice(CIBLE_GEN); // au-delà de la cible = les moins urgentes
     aRetirer.forEach(s=>{
       if(s.vieille){s.vieille.s='Actuelle';delete s.vieille.demPlan;} // restaurer la vieille
+      CORBEILLE.push({...s.v,dateSuppression:TODAY}); // récupérable dans la corbeille (jamais perdue)
       V=V.filter(x=>x.id!==s.v.id);
     });
-    if(aRetirer.length)console.log('Réduction à '+CIBLE_GEN+' voies: '+aRetirer.length+' voie(s) la/les moins urgente(s) retirée(s)');
+    if(aRetirer.length){try{await saveCorbeille();}catch(e){} console.log('Réduction à '+CIBLE_GEN+' voies: '+aRetirer.length+' retirée(s) → corbeille');}
   }
 
   // Recalcul de aOuvrir après l'éventuelle réduction au nombre demandé, puis séparation.
