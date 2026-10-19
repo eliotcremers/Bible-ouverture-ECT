@@ -1303,7 +1303,12 @@ function planVoisinageHTML(centerC,curId,big){
   const manqHtml=manques.length
     ?'<div style="font-size:'+S.lbl+'px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;margin:8px 0 3px">Top manques</div><div style="display:flex;flex-wrap:wrap;gap:4px">'+manques.map(x=>{const sev=x.m>=2?'#dc2626':'#ea580c';return '<span style="display:inline-flex;align-items:center;gap:3px;background:'+sev+'14;border:1px solid '+sev+'55;border-radius:10px;padding:1px 8px;font-size:'+S.mq+'px"><b style="font-family:var(--mono)">'+x.c+'</b><span style="color:'+sev+';font-weight:700;font-family:var(--mono)">−'+x.m+'</span></span>';}).join('')+'</div>'
     :'<div style="font-size:'+S.lbl+'px;color:var(--t3);margin-top:6px">✅ Aucun manque</div>';
-  return '<div style="font-size:'+S.lbl+'px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px">Voisinage de corde</div><div style="display:flex;gap:5px">'+cols+'</div>'+manqHtml;
+  // Surplus (ce qu'il y a en trop : actuel − idéal)
+  const surplus=COT.map(c=>({c,m:(ct[c]||0)-(IDEAL_G[c]||0)})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m||COT.indexOf(a.c)-COT.indexOf(b.c)).slice(0,big?8:5);
+  const surpHtml=surplus.length
+    ?'<div style="font-size:'+S.lbl+'px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;margin:7px 0 3px">En trop (surplus)</div><div style="display:flex;flex-wrap:wrap;gap:4px">'+surplus.map(x=>'<span style="display:inline-flex;align-items:center;gap:3px;background:#2563eb14;border:1px solid #2563eb55;border-radius:10px;padding:1px 8px;font-size:'+S.mq+'px"><b style="font-family:var(--mono)">'+x.c+'</b><span style="color:#2563eb;font-weight:700;font-family:var(--mono)">+'+x.m+'</span></span>').join('')+'</div>'
+    :'';
+  return '<div style="font-size:'+S.lbl+'px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px">Voisinage de corde</div><div style="display:flex;gap:5px">'+cols+'</div>'+manqHtml+surpHtml;
 }
 function attachVoisinage(el,centerC,curId){
   const tip=document.getElementById('tip');if(!tip)return;
