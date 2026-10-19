@@ -1308,8 +1308,9 @@ function planVoisinageHTML(centerC,curId,big){
 function attachVoisinage(el,centerC,curId){
   const tip=document.getElementById('tip');if(!tip)return;
   el.style.cursor='help';
-  el.addEventListener('mouseenter',()=>{tip.innerHTML=planVoisinageHTML(centerC,curId);tip.style.maxWidth='300px';tip.style.display='block';});
-  el.addEventListener('mousemove',e=>{tip.style.left=Math.min(e.clientX+14,window.innerWidth-310)+'px';tip.style.top=Math.max(4,Math.min(e.clientY+14,window.innerHeight-tip.offsetHeight-8))+'px';});
+  // Infobulle ancrée JUSTE SOUS la zone texte de la ligne (jamais au-dessus des boutons d'action).
+  const place=()=>{const r=el.getBoundingClientRect();tip.style.left=Math.max(6,Math.min(r.left,window.innerWidth-306))+'px';tip.style.top=Math.max(6,Math.min(r.bottom+6,window.innerHeight-tip.offsetHeight-8))+'px';};
+  el.addEventListener('mouseenter',()=>{tip.innerHTML=planVoisinageHTML(centerC,curId);tip.style.maxWidth='300px';tip.style.display='block';place();});
   el.addEventListener('mouseleave',()=>{tip.style.display='none';tip.style.maxWidth='';});
 }
 // Panneau de détail d'une ligne de planning (clic / tap) : édition + vision d'ensemble (voisinage + manques)
@@ -1443,7 +1444,7 @@ function rPlan(){
       await saveV();all();rPlan();
       toast('C'+v.c+' '+v.col+' → Démontée ✓');
     });
-    attachVoisinage(card.querySelector('.plan-card-h'),v.c,v.id);
+    attachVoisinage(card.querySelector('.plan-info'),v.c,v.id);
     attachLineInteractions(card,v.id);
     cont.appendChild(card);
   });
@@ -1571,7 +1572,7 @@ function rPlan(){
       btnA.addEventListener('click',()=>showApplyPopup(v.id));
       footer.appendChild(btnA);
     }
-    attachVoisinage(card.querySelector('.plan-card-h'),v.c,v.id);
+    attachVoisinage(card.querySelector('.plan-info'),v.c,v.id);
     attachLineInteractions(card,v.id);
     cont.appendChild(card);
   });
