@@ -138,7 +138,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <h4 id="popup-title">Modifier</h4>
   <div class="pfg">
     <div><label>Corde</label><input type="number" id="pe-c" min="1" max="33"></div>
-    <div><label>Couleur</label><select id="pe-col"><option>Blue</option><option>Red</option><option>White</option><option>Green</option><option>Yellow</option><option>Black</option><option>Orange</option><option>Pink</option><option>Purple</option></select></div>
+    <div><label>Couleur</label><select id="pe-col"><option>Blue</option><option>Red</option><option>White</option><option>Green</option><option>Yellow</option><option>Black</option><option>Orange</option><option>Pink</option><option>Purple</option><option value="Bico Orange&amp;Blue">Bico Orange/Bleu</option><option value="Bico Pink&amp;Yellow">Bico Rose/Jaune</option></select></div>
     <div><label>Cotation</label><select id="pe-cot"><option value="">—</option><option>3</option><option>4</option><option>5a</option><option>5b</option><option>5c</option><option>5c+</option><option>6a</option><option>6a+</option><option>6b</option><option>6b+</option><option>6c</option><option>6c+</option><option>7a</option><option>7a+</option><option>7b</option><option>7b+</option><option>7c</option><option>7c+</option><option>8a</option><option>8a+</option><option>8b</option><option>8b+</option><option>8c</option><option>9a</option></select></div>
     <div><label>Ouvreur</label><select id="pe-ou"><option value="">—</option></select></div>
     <div><label>Date</label><input type="date" id="pe-date"></div>
@@ -235,7 +235,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
     <div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:9px" id="form-title">Nouvelle voie</div>
     <div class="fg">
       <div><label>Corde *</label><input type="number" id="fc" min="1" max="33" placeholder="1-33" oninput="fchk()"></div>
-      <div><label>Couleur *</label><select id="fcol" onchange="fchk()"><option value="">—</option><option>Blue</option><option>Red</option><option>White</option><option>Green</option><option>Yellow</option><option>Black</option><option>Orange</option><option>Pink</option><option>Purple</option></select></div>
+      <div><label>Couleur *</label><select id="fcol" onchange="fchk()"><option value="">—</option><option>Blue</option><option>Red</option><option>White</option><option>Green</option><option>Yellow</option><option>Black</option><option>Orange</option><option>Pink</option><option>Purple</option><option value="Bico Orange&amp;Blue">Bico Orange/Bleu</option><option value="Bico Pink&amp;Yellow">Bico Rose/Jaune</option></select></div>
       <div><label>Cotation</label><select id="fcot" onchange="fchk()"><option value="">—</option><option>3</option><option>4</option><option>5a</option><option>5b</option><option>5c</option><option>5c+</option><option>6a</option><option>6a+</option><option>6b</option><option>6b+</option><option>6c</option><option>6c+</option><option>7a</option><option>7a+</option><option>7b</option><option>7b+</option><option>7c</option><option>7c+</option><option>8a</option><option>8a+</option><option>8b</option><option>8b+</option><option>8c</option><option>9a</option></select></div>
       <div><label>Statut *</label><select id="fst"><option value="Actuelle">Actuelle</option><option value="A démonter">À démonter</option><option value="A ouvrir">À ouvrir</option></select></div>
       <div><label>Date ouverture</label><input type="date" id="fdt"></div>
@@ -255,7 +255,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
     <div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Retirer une voie (descendue du mur)</div>
     <div style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap">
       <div style="flex:1;min-width:60px"><label>Corde</label><input type="number" id="dc" min="1" max="33"></div>
-      <div style="flex:2;min-width:90px"><label>Couleur</label><select id="dcol"><option value="">—</option><option>Blue</option><option>Red</option><option>White</option><option>Green</option><option>Yellow</option><option>Black</option><option>Orange</option><option>Pink</option><option>Purple</option></select></div>
+      <div style="flex:2;min-width:90px"><label>Couleur</label><select id="dcol"><option value="">—</option><option>Blue</option><option>Red</option><option>White</option><option>Green</option><option>Yellow</option><option>Black</option><option>Orange</option><option>Pink</option><option>Purple</option><option value="Bico Orange&amp;Blue">Bico Orange/Bleu</option><option value="Bico Pink&amp;Yellow">Bico Rose/Jaune</option></select></div>
       <div style="flex:2;min-width:90px"><label>Cotation</label><select id="dcot"><option value="">—</option><option>3</option><option>4</option><option>5a</option><option>5b</option><option>5c</option><option>5c+</option><option>6a</option><option>6a+</option><option>6b</option><option>6b+</option><option>6c</option><option>6c+</option><option>7a</option><option>7a+</option><option>7b</option><option>7b+</option><option>7c</option><option>7c+</option><option>8a</option><option>8a+</option><option>8b</option><option>8b+</option><option>8c</option></select></div>
       <button class="btn btnd" onclick="enc_dem()">Descendue ✓</button>
     </div>
@@ -1198,7 +1198,7 @@ function fillAddVoieList(){
   const nvC=document.getElementById('nv-corde');
   if(nvC&&!nvC.options.length){let o='';for(let c=1;c<=33;c++)o+='<option value="'+c+'">C'+c+'</option>';nvC.innerHTML=o;}
   const nvCol=document.getElementById('nv-col');
-  if(nvCol&&!nvCol.options.length){nvCol.innerHTML=Object.keys(CC).map(k=>'<option value="'+k+'">'+k+'</option>').join('');}
+  if(nvCol&&!nvCol.options.length){nvCol.innerHTML=Object.keys(CC).map(k=>'<option value="'+k+'">'+k+'</option>').join('')+'<option value="Bico Orange&amp;Blue">Bico Orange/Bleu</option><option value="Bico Pink&amp;Yellow">Bico Rose/Jaune</option>';}
   const cordesPlan=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c+'/'+v.col));
   let dispo=V.filter(v=>v.s==='Actuelle'&&!cordesPlan.has(v.c+'/'+v.col));
   if(triAddVoie==='age')dispo.sort((a,b)=>gr(b)-gr(a)); // plus vieille en haut
@@ -1345,7 +1345,9 @@ function showVoiePanel(voieId){
     // Colonne édition
     h+='<div style="flex:1;min-width:230px;display:flex;flex-direction:column;gap:12px">';
     if(estOuv){
-      const swatches=Object.keys(CC).map(k=>{const sel=(v.col||'')===k;return '<button class="vp-col" data-col="'+k+'" title="'+k+'" style="width:30px;height:30px;border-radius:8px;border:'+(sel?'3px solid var(--acc)':'2px solid var(--b2)')+';background:'+CC[k]+';cursor:pointer"></button>';}).join('');
+      const bicos=['Bico Orange&Blue','Bico Pink&Yellow'];
+      const swatches=Object.keys(CC).map(k=>{const sel=(v.col||'')===k;return '<button class="vp-col" data-col="'+k+'" title="'+k+'" style="width:30px;height:30px;border-radius:8px;border:'+(sel?'3px solid var(--acc)':'2px solid var(--b2)')+';background:'+CC[k]+';cursor:pointer"></button>';}).join('')
+        +bicos.map(b=>{const sel=(v.col||'')===b;return '<button class="vp-col" data-col="'+b+'" title="'+b+'" style="width:30px;height:30px;border-radius:8px;border:'+(sel?'3px solid var(--acc)':'2px solid var(--b2)')+';background:'+getCCBackground(b)+';cursor:pointer"></button>';}).join('');
       h+='<div><div class="vp-lbl">Couleur à ouvrir</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+swatches+'</div><input id="vp-col-txt" value="'+(v.col||'').replace(/"/g,'&quot;')+'" placeholder="ex: Bico Orange&Blue" class="vp-inp" style="margin-top:7px"><div style="font-size:10px;color:var(--t3);margin-top:3px">Clique une pastille, ou tape une bicolore.</div></div>';
       const cotOpts='<option value="">— cotation</option>'+COT.map(ct=>{const hr=!cotValidePourCorde(v.c,ct);return '<option value="'+ct+'"'+(v.cot===ct?' selected':'')+'>'+ct+(hr?' • hors règles':'')+'</option>';}).join('');
       h+='<div><div class="vp-lbl">Cotation</div><select id="vp-cot" class="vp-inp">'+cotOpts+'</select></div>';
