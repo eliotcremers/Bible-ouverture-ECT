@@ -2023,9 +2023,10 @@ async function genPlanFull(){
   // Plancher: 95% (on ne descend plus chercher des voies plus jeunes).
   // Cordes gelées: totalement exclues de la génération (ni démontage ni ouverture)
   const gelee=c=>CORDES_GELEES.includes(c);
-  // NE JAMAIS DÉMONTER (automatiquement) une voie dont la cotation est DÉJÀ en manque dans la
-  // salle : ça aggraverait le manque. On garde les vieilles d'une cotation en manque tant que le
-  // manque n'est pas comblé — même très usées. (Tu peux toujours la démonter MANUELLEMENT.)
+  // NE PAS DÉMONTER une voie dont la cotation est DÉJÀ en manque (ça aggraverait le manque),
+  // SAUF si elle est très vieille (>=150% d'usure) : à ce stade elle est cuite et doit tourner
+  // de toute façon. Son remplacement suit la logique normale (il comble le meilleur manque, pas
+  // forcément la même cotation).
   const ctManque=ac();
   const cotEnManque=cot=>((IDEAL_G[cot]||0)-(ctManque[cot]||0))>0;
   // Une voie 3/4 sur une corde minObl est PROTÉGÉE: si on la démonte, la corde perd son 3/4
@@ -2038,7 +2039,7 @@ async function genPlanFull(){
     const nb34=V.filter(x=>x.c===v.c&&(x.s==='Actuelle'||x.s==='A ouvrir')&&(x.cot==='3'||x.cot==='4')).length;
     return nb34<=1;
   };
-  const demontable=v=>!cotEnManque(v.cot)&&!est34ProtegE(v); // cotation en manque → JAMAIS démontée auto (on ne réduit pas un manque) ; jamais un 3/4 obligatoire unique
+  const demontable=v=>(!cotEnManque(v.cot)||gr(v)>=1.5)&&!est34ProtegE(v); // en manque → seulement si très vieille (>=150%) ; jamais un 3/4 obligatoire unique
   // PRIORITÉ DE DÉMONTAGE révisée pour l'ÉQUILIBRE des cotations :
   //  3 = surplus (démonter en 1er, ça réduit le trop)
   //  2 = neutre très vieille (>=130%, usée, doit partir)
@@ -2734,21 +2735,20 @@ async function genPlanFull(){
     }).sort((a,b)=>b.usure-a.usure); // la plus en retard d'abord
     [cordesSansDu34[0]].filter(Boolean).forEach(({c})=>{
       const aDu34=false; // par construction, cette corde n'a pas de 3/4
-      // Choisir 3 ou 4 pour ne PAS créer de surplus. On compte le total actuel (Actuelle + déjà planifié)
-      // et on prend la cotation qui reste sous son idéal. Si les deux dépassent, on prend la moins pire.
+      // RÈGLE 3/4 "COMBINÉE" (philosophie Eliot): le 3 et le 4 sont des voies très faciles,
+      // regroupées ensemble. Ce qui compte, c'est leur TOTAL, pas la présence sur chaque corde.
+      // Si le total (3 + 4) atteint déjà la cible combinée (idéal_3 + idéal_4), on NE force PAS
+      // d'easy voie en plus, même si cette corde n'en a pas. Sinon on en ajoute une, en choisissant
+      // 3 OU 4 selon lequel manque le plus — à égalité on privilégie le 4 (il "rentre" mieux).
       const ac34=ac();
       const total3=(ac34['3']||0)+V.filter(v=>v.s==='A ouvrir'&&v.cot==='3').length;
       const total4=(ac34['4']||0)+V.filter(v=>v.s==='A ouvrir'&&v.cot==='4').length;
-      const marge3=(IDEAL_G['3']||0)-total3; // >0 = encore de la place
+      const cibleComb=(IDEAL_G['3']||0)+(IDEAL_G['4']||0);
+      if(total3+total4>=cibleComb){console.log('3/4: total combiné '+(total3+total4)+'/'+cibleComb+' déjà atteint — pas de forçage sur C'+c);return;}
+      const marge3=(IDEAL_G['3']||0)-total3;
       const marge4=(IDEAL_G['4']||0)-total4;
-      let cot34;
-      if(REGLES[c].min==='3'){
-        // Priorité au "3" UNIQUEMENT s'il est encore sous son idéal (marge3>0). Sinon "4".
-        // Ça évite de mettre plusieurs "3" qui dépassent: on comble d'abord le manque de "3"
-        // (1 seul si marge3=1), puis tout le reste va en "4".
-        if(marge3>0)cot34='3';
-        else cot34='4';
-      } else {cot34='4';}
+      let cot34=(marge4>=marge3)?'4':'3'; // le plus en manque ; à égalité → 4
+      if(COT.indexOf(cot34)<COT.indexOf(REGLES[c].min))cot34='4'; // sécurité: si la corde n'autorise pas le "3"
       // Si les DEUX (3 et 4) sont déjà en surplus, on force quand même le moins pire (obligation prime)
       // Une ouverture déjà là sur cette corde qu'on peut re-coter en 3/4 (priorité: pas de démontage en plus)
       const ouvExistante=V.find(v=>v.c===c&&v.s==='A ouvrir'&&!v.fige);
@@ -2907,23 +2907,21 @@ async function genPlanFull(){
     });
 
     // ── ANTI-CONCENTRATION LOCALE DE COTATIONS (règle Eliot: "de tout, réparti") ──
-    // Deux ouvertures de MÊME cotation sur des cordes proches (écart ≤ 2) = concentration
-    // à éviter. On re-cote la 2e vers la cotation EN MANQUE la plus proche en grade, valide
-    // sur sa corde et qui ne recrée pas de concentration. Les voies figées (ton choix
-    // verrouillé) ne sont JAMAIS touchées. Garde-fou déterministe : la consigne envoyée à
-    // l'IA ne suffit pas toujours.
+    // Même cotation sur des cordes proches (écart ≤ 2) = concentration à éviter. On re-cote la
+    // nouvelle ouverture vers la cotation EN MANQUE la plus proche en grade, valide sur sa corde
+    // et qui ne recrée pas de concentration. On compare à TOUTES les voies cotées du voisinage —
+    // nouvelles ouvertures ET voies DÉJÀ EN PLACE (Actuelle/figées) : un nouveau 3 à côté d'un 3
+    // déjà posé est aussi une concentration. On ne déplace QUE des voies non figées : ton choix
+    // verrouillé, et une voie déjà sur le mur, ne bougent jamais — c'est la nouvelle qui s'écarte.
     const DIST_CONC=2;
     const inRangeCorde=(cot,c)=>{const r=REGLES[c];if(!r)return true;const i=COT.indexOf(cot),a=COT.indexOf(r.min),b=COT.indexOf(r.max);return i>=a&&i<=b;};
-    const ouvCotees=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.cot);
-    // On ne déplace QUE des voies non figées ; mais on les compare à TOUTES les voisines
-    // cotées (figées comprises) : si une non figée concentre avec une figée, c'est la non
-    // figée qui bouge — ton choix verrouillé ne bouge jamais.
-    ouvCotees.filter(v=>!v.fige).sort((a,b)=>a.c-b.c).forEach(B=>{
-      const conflit=ouvCotees.find(A=>A.id!==B.id&&A.cot===B.cot&&Math.abs(A.c-B.c)<=DIST_CONC);
+    const voisinageCotees=V.filter(v=>(v.s==='A ouvrir'||v.s==='Actuelle')&&!v.enAttente&&v.cot);
+    V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.cot&&!v.fige).sort((a,b)=>a.c-b.c).forEach(B=>{
+      const conflit=voisinageCotees.find(A=>A.id!==B.id&&A.cot===B.cot&&Math.abs(A.c-B.c)<=DIST_CONC);
       if(!conflit)return;
       const ctC=ac();
       const manquesC=COT.filter(c=>((IDEAL_G[c]||0)-(ctC[c]||0))>0);
-      const prochesB=ouvCotees.filter(v=>v.id!==B.id&&Math.abs(v.c-B.c)<=DIST_CONC).map(v=>v.cot);
+      const prochesB=voisinageCotees.filter(v=>v.id!==B.id&&Math.abs(v.c-B.c)<=DIST_CONC).map(v=>v.cot);
       const iB=COT.indexOf(B.cot);
       const cand=manquesC.filter(m=>m!==B.cot&&inRangeCorde(m,B.c)&&!prochesB.includes(m))
         .sort((x,y)=>Math.abs(COT.indexOf(x)-iB)-Math.abs(COT.indexOf(y)-iB));
