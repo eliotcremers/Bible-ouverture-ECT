@@ -189,7 +189,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
     <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px">
       <label style="color:var(--t2)">Nombre:</label>
-      <input type="number" id="nb-voies-cible" min="1" max="12" value="12" style="width:48px;padding:5px;border-radius:6px;border:1px solid var(--b2);background:var(--s1);color:var(--t1);font-size:13px;text-align:center;font-family:var(--mono)">
+      <input type="number" id="nb-voies-cible" min="1" max="40" value="12" style="width:48px;padding:5px;border-radius:6px;border:1px solid var(--b2);background:var(--s1);color:var(--t1);font-size:13px;text-align:center;font-family:var(--mono)">
     </span>
     <button class="btn btnp" id="btn-gen" onclick="genPlanFull()">🗓 Générer planning</button>
     <button class="btn" id="btn-regen" onclick="regenAll()" style="display:none">🔄 Regénérer tout</button>
@@ -1946,7 +1946,7 @@ async function genPlanFull(){
   const btn=document.getElementById('btn-gen');btn.disabled=true;btn.textContent='Génération...';
   // Nombre de voies cible pour CETTE génération (champ modifiable, défaut CIBLE_PLANNING)
   const champNb=document.getElementById('nb-voies-cible');
-  const CIBLE_GEN=champNb?Math.max(1,Math.min(12,parseInt(champNb.value)||CIBLE_PLANNING)):CIBLE_PLANNING;
+  const CIBLE_GEN=champNb?Math.max(1,Math.min(40,parseInt(champNb.value)||CIBLE_PLANNING)):CIBLE_PLANNING;
   showLoad('Analyse...');
   const NL=String.fromCharCode(10);
   const aOuvrirRaw=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).sort((a,b)=>a.c-b.c);
