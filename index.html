@@ -2906,6 +2906,30 @@ async function genPlanFull(){
       V.filter(v=>v.c===c&&v.s==='A démonter'&&v.demPlan).forEach(v=>{v.s='Actuelle';delete v.demPlan;});
     });
 
+    // ── ANTI-CONCENTRATION LOCALE DE COTATIONS (règle Eliot: "de tout, réparti") ──
+    // Deux ouvertures de MÊME cotation sur des cordes proches (écart ≤ 2) = concentration
+    // à éviter. On re-cote la 2e vers la cotation EN MANQUE la plus proche en grade, valide
+    // sur sa corde et qui ne recrée pas de concentration. Les voies figées (ton choix
+    // verrouillé) ne sont JAMAIS touchées. Garde-fou déterministe : la consigne envoyée à
+    // l'IA ne suffit pas toujours.
+    const DIST_CONC=2;
+    const inRangeCorde=(cot,c)=>{const r=REGLES[c];if(!r)return true;const i=COT.indexOf(cot),a=COT.indexOf(r.min),b=COT.indexOf(r.max);return i>=a&&i<=b;};
+    const ouvCotees=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.cot);
+    // On ne déplace QUE des voies non figées ; mais on les compare à TOUTES les voisines
+    // cotées (figées comprises) : si une non figée concentre avec une figée, c'est la non
+    // figée qui bouge — ton choix verrouillé ne bouge jamais.
+    ouvCotees.filter(v=>!v.fige).sort((a,b)=>a.c-b.c).forEach(B=>{
+      const conflit=ouvCotees.find(A=>A.id!==B.id&&A.cot===B.cot&&Math.abs(A.c-B.c)<=DIST_CONC);
+      if(!conflit)return;
+      const ctC=ac();
+      const manquesC=COT.filter(c=>((IDEAL_G[c]||0)-(ctC[c]||0))>0);
+      const prochesB=ouvCotees.filter(v=>v.id!==B.id&&Math.abs(v.c-B.c)<=DIST_CONC).map(v=>v.cot);
+      const iB=COT.indexOf(B.cot);
+      const cand=manquesC.filter(m=>m!==B.cot&&inRangeCorde(m,B.c)&&!prochesB.includes(m))
+        .sort((x,y)=>Math.abs(COT.indexOf(x)-iB)-Math.abs(COT.indexOf(y)-iB));
+      if(cand.length){console.log('Anti-concentration: C'+B.c+' '+B.col+' '+B.cot+'→'+cand[0]+' (évite 2× '+conflit.cot+' près de C'+conflit.c+')');B.cot=cand[0];}
+    });
+
     // ── PROTECTION DES COTATIONS EN MANQUE (règle Eliot) ────────────────────────
     // La protection agit EN AMONT (fonction demontable, plus haut) : le planning ne
     // propose JAMAIS de démonter une voie d'une cotation en manque. On ne supprime
