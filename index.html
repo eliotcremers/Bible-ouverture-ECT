@@ -2901,33 +2901,13 @@ async function genPlanFull(){
       V.filter(v=>v.c===c&&v.s==='A démonter'&&v.demPlan).forEach(v=>{v.s='Actuelle';delete v.demPlan;});
     });
 
-    // ── PROTECTION AUTO DES COTATIONS EN MANQUE (règle Eliot) ───────────────────
-    // Un démontage ne doit JAMAIS réduire une cotation déjà en manque (moins de voies
-    // que l'idéal en salle). En fin de génération, on annule automatiquement tout
-    // démontage dont la cotation est en manque ET dont le remplacement CHANGE de
-    // cotation : la vieille est gardée (→ Actuelle) et son remplacement est retiré
-    // (→ corbeille, récupérable). On AUTORISE le démontage seulement si le remplacement
-    // rouvre la MÊME cotation (le compte ne bouge pas = simple rafraîchissement), ou
-    // si la cotation n'est plus en manque. Les plus usées rotent en premier une fois
-    // la cotation suffisamment fournie. Évite d'aggraver un manque (ex: démonter un
-    // 5a ou un 6a+ alors qu'il en manque déjà).
-    const ctProtManque=ac(); // voies Actuelle (hors à démonter) par cotation
-    let nbProtManque=0;
-    V.filter(v=>v.s==='A démonter'&&v.demPlan)
-     .sort((a,b)=>gr(a)-gr(b)) // garder d'abord les MOINS usées ; les plus usées rotent si la cotation est déjà fournie
-     .forEach(v=>{
-       const repl=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A ouvrir');
-       const memeCot=repl&&repl.cot&&repl.cot===v.cot; // remplacement = même cotation → rafraîchissement OK
-       const enManque=(ctProtManque[v.cot]||0)<(IDEAL_G[v.cot]||0);
-       if(enManque&&!memeCot){
-         v.s='Actuelle';delete v.demPlan;delete v.prioDem;
-         ctProtManque[v.cot]=(ctProtManque[v.cot]||0)+1; // la vieille revient → compte à jour
-         if(repl){CORBEILLE.push({...repl,dateSuppression:TODAY});V=V.filter(x=>x.id!==repl.id);}
-         nbProtManque++;
-       }
-     });
-    if(nbProtManque){try{await saveCorbeille();}catch(e){} console.log('Protection manque: '+nbProtManque+' démontage(s) annulé(s) pour ne pas aggraver un manque');}
-
+    // ── PROTECTION DES COTATIONS EN MANQUE (règle Eliot) ────────────────────────
+    // La protection agit EN AMONT (fonction demontable, plus haut) : le planning ne
+    // propose JAMAIS de démonter une voie d'une cotation en manque. On ne supprime
+    // donc RIEN ici — on ne touche jamais une voie que TU as placée toi-même. Un
+    // démontage d'une cotation en manque qui subsiste vient forcément d'une ouverture
+    // que TU as créée sur cette corde (ex: tu ouvres un 8a+ sur une corde qui portait
+    // un 7a) : c'est ton choix, on le respecte.
     await saveV();all();rPlan();hideLoad();
     const nbTotal=planFiltre.length+violations.length;
     const msg=violations.length>0
