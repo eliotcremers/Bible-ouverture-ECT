@@ -1973,23 +1973,28 @@ async function genPlanFull(){
   // ouvertures pures (que tu as créées) sont préservées en priorité.
   const aOuvrirActuel=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente);
   if(aOuvrirActuel.length>CIBLE_GEN){
-    const scored=aOuvrirActuel.map(v=>{
+    // Une voie est PROTÉGÉE (jamais retirée auto) si TU l'as créée toi-même :
+    //   - figée, OU sans cotation (à coter à la main), OU ouverture pure
+    //     (aucune Actuelle/À démonter de même corde+couleur à remplacer).
+    // Ces voies ne sont JAMAIS mises à la corbeille par la réduction, même si ça
+    // dépasse la cible (ex: reconstruction d'un mur entier = beaucoup d'ouvertures).
+    const estProtegeRed=v=>v.fige||!v.cot||!V.some(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
+    const proteges=aOuvrirActuel.filter(estProtegeRed);
+    // Seules les voies RETIRABLES = remplacements cotés liés à un démontage.
+    // Les retirer est réversible : la vieille correspondante revient en "Actuelle".
+    const retirables=aOuvrirActuel.filter(v=>!estProtegeRed(v)).map(v=>{
       const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
-      const pure=!V.some(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
-      let prio;
-      if(v.fige)prio=1e9;               // figée: garder absolument
-      else if(!v.cot)prio=8e8;          // à coter manuellement (tu l'as ajoutée): garder, jamais retirée auto
-      else if(pure)prio=5e8;            // ouverture pure: garder (tu l'as créée)
-      else prio=vieille?gr(vieille):0;  // sinon: ancienneté de la vieille remplacée
-      return {v,vieille,prio};
+      return {v,vieille,prio:vieille?gr(vieille):0}; // garder d'abord celles dont la vieille est la plus usée
     }).sort((a,b)=>b.prio-a.prio);
-    const aRetirer=scored.slice(CIBLE_GEN); // au-delà de la cible = les moins urgentes
+    // On ne coupe QUE dans les retirables, en comptant les protégées comme déjà gardées.
+    const placesRestantes=Math.max(0,CIBLE_GEN-proteges.length);
+    const aRetirer=retirables.slice(placesRestantes);
     aRetirer.forEach(s=>{
       if(s.vieille){s.vieille.s='Actuelle';delete s.vieille.demPlan;} // restaurer la vieille
       CORBEILLE.push({...s.v,dateSuppression:TODAY}); // récupérable dans la corbeille (jamais perdue)
       V=V.filter(x=>x.id!==s.v.id);
     });
-    if(aRetirer.length){try{await saveCorbeille();}catch(e){} console.log('Réduction à '+CIBLE_GEN+' voies: '+aRetirer.length+' retirée(s) → corbeille');}
+    if(aRetirer.length){try{await saveCorbeille();}catch(e){} console.log('Réduction: '+aRetirer.length+' remplacement(s) retiré(s) → corbeille ('+proteges.length+' protégée(s) gardée(s))');}
   }
 
   // Recalcul de aOuvrir après l'éventuelle réduction au nombre demandé, puis séparation.
@@ -2018,8 +2023,9 @@ async function genPlanFull(){
   // Plancher: 95% (on ne descend plus chercher des voies plus jeunes).
   // Cordes gelées: totalement exclues de la génération (ni démontage ni ouverture)
   const gelee=c=>CORDES_GELEES.includes(c);
-  // NE PAS DÉMONTER une voie dont la cotation est DÉJÀ en manque dans la salle (ça aggraverait
-  // le manque), SAUF si elle est très vieille (>=150%): là elle doit partir de toute façon.
+  // NE JAMAIS DÉMONTER (automatiquement) une voie dont la cotation est DÉJÀ en manque dans la
+  // salle : ça aggraverait le manque. On garde les vieilles d'une cotation en manque tant que le
+  // manque n'est pas comblé — même très usées. (Tu peux toujours la démonter MANUELLEMENT.)
   const ctManque=ac();
   const cotEnManque=cot=>((IDEAL_G[cot]||0)-(ctManque[cot]||0))>0;
   // Une voie 3/4 sur une corde minObl est PROTÉGÉE: si on la démonte, la corde perd son 3/4
@@ -2032,7 +2038,7 @@ async function genPlanFull(){
     const nb34=V.filter(x=>x.c===v.c&&(x.s==='Actuelle'||x.s==='A ouvrir')&&(x.cot==='3'||x.cot==='4')).length;
     return nb34<=1;
   };
-  const demontable=v=>(!cotEnManque(v.cot)||gr(v)>=1.5)&&!est34ProtegE(v); // en manque → seulement si >=150% ; jamais un 3/4 obligatoire unique
+  const demontable=v=>!cotEnManque(v.cot)&&!est34ProtegE(v); // cotation en manque → JAMAIS démontée auto (on ne réduit pas un manque) ; jamais un 3/4 obligatoire unique
   // PRIORITÉ DE DÉMONTAGE révisée pour l'ÉQUILIBRE des cotations :
   //  3 = surplus (démonter en 1er, ça réduit le trop)
   //  2 = neutre très vieille (>=130%, usée, doit partir)
