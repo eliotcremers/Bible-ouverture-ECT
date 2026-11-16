@@ -2927,25 +2927,34 @@ async function genPlanFull(){
     });
 
     // ── ANTI-CONCENTRATION LOCALE DE COTATIONS (règle Eliot: "de tout, réparti") ──
-    // Même cotation sur des cordes proches (écart ≤ 2) = concentration à éviter. On re-cote la
-    // nouvelle ouverture vers la cotation EN MANQUE la plus proche en grade, valide sur sa corde
-    // et qui ne recrée pas de concentration. On compare à TOUTES les voies cotées du voisinage —
-    // nouvelles ouvertures ET voies DÉJÀ EN PLACE (Actuelle/figées) : un nouveau 3 à côté d'un 3
-    // déjà posé est aussi une concentration. On ne déplace QUE des voies non figées : ton choix
-    // verrouillé, et une voie déjà sur le mur, ne bougent jamais — c'est la nouvelle qui s'écarte.
-    const DIST_CONC=2;
+    // Deux cas de concentration à éviter, en comparant à TOUTES les voies cotées du voisinage
+    // (nouvelles ouvertures ET voies déjà en place — Actuelle/figées) :
+    //   (a) MÊME cotation sur des cordes proches (écart ≤ 2).
+    //   (b) Deux voies TRÈS FACILES (3 ou 4, considérées comme un même groupe) sur des cordes
+    //       ADJACENTES (écart ≤ 1) : ex. C12 et C13 forment un seul endroit → une seule facile.
+    // On ne déplace QUE des voies non figées : ton choix verrouillé, et une voie déjà sur le mur,
+    // ne bougent jamais — c'est la NOUVELLE ouverture qui s'écarte, vers la cotation en manque la
+    // plus proche en grade qui ne recrée aucune de ces deux concentrations.
+    const DIST_CONC=2;      // même cotation
+    const DIST_FACILE=1;    // deux faciles (3/4) : seulement cordes adjacentes interdites
+    const estFacile=c=>(c==='3'||c==='4');
     const inRangeCorde=(cot,c)=>{const r=REGLES[c];if(!r)return true;const i=COT.indexOf(cot),a=COT.indexOf(r.min),b=COT.indexOf(r.max);return i>=a&&i<=b;};
     const voisinageCotees=V.filter(v=>(v.s==='A ouvrir'||v.s==='Actuelle')&&!v.enAttente&&v.cot);
+    const creeConflit=(cot,corde,excludeId)=>voisinageCotees.some(v=>{
+      if(v.id===excludeId)return false;
+      const d=Math.abs(v.c-corde);
+      if(v.cot===cot&&d<=DIST_CONC)return true;                       // (a) même cotation ≤2
+      if(estFacile(cot)&&estFacile(v.cot)&&d<=DIST_FACILE)return true; // (b) deux faciles adjacentes
+      return false;
+    });
     V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.cot&&!v.fige).sort((a,b)=>a.c-b.c).forEach(B=>{
-      const conflit=voisinageCotees.find(A=>A.id!==B.id&&A.cot===B.cot&&Math.abs(A.c-B.c)<=DIST_CONC);
-      if(!conflit)return;
+      if(!creeConflit(B.cot,B.c,B.id))return; // pas de concentration, on laisse
       const ctC=ac();
       const manquesC=COT.filter(c=>((IDEAL_G[c]||0)-(ctC[c]||0))>0);
-      const prochesB=voisinageCotees.filter(v=>v.id!==B.id&&Math.abs(v.c-B.c)<=DIST_CONC).map(v=>v.cot);
       const iB=COT.indexOf(B.cot);
-      const cand=manquesC.filter(m=>m!==B.cot&&inRangeCorde(m,B.c)&&!prochesB.includes(m))
+      const cand=manquesC.filter(m=>m!==B.cot&&inRangeCorde(m,B.c)&&!creeConflit(m,B.c,B.id))
         .sort((x,y)=>Math.abs(COT.indexOf(x)-iB)-Math.abs(COT.indexOf(y)-iB));
-      if(cand.length){console.log('Anti-concentration: C'+B.c+' '+B.col+' '+B.cot+'→'+cand[0]+' (évite 2× '+conflit.cot+' près de C'+conflit.c+')');B.cot=cand[0];}
+      if(cand.length){console.log('Anti-concentration: C'+B.c+' '+B.col+' '+B.cot+'→'+cand[0]);B.cot=cand[0];}
     });
 
     // ── PROTECTION DES COTATIONS EN MANQUE (règle Eliot) ────────────────────────
