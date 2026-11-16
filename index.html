@@ -2166,6 +2166,11 @@ async function genPlanFull(){
   const nbNouvellesVieilles=Math.max(0,CIBLE_GEN-aOuvrir.length);
   let slotsABudgeter=Math.min(CIBLE_GEN-figees.length, aTraiter.length+nbNouvellesVieilles);
   if(slotsABudgeter<0)slotsABudgeter=0;
+  // Nombre TOTAL d'ouvertures prévues (voies à coter + vieilles à remplacer), capturé AVANT
+  // que la boucle de budget ci-dessous ne décrémente slotsABudgeter. Sert à annoncer le bon
+  // compte à l'IA (sinon le message disait "Tu vas ouvrir 0 voies" quand tout était déjà coté,
+  // ce qui bridait la génération).
+  const nbOuverturesPlan=slotsABudgeter;
 
   // ── BUDGET DE COTATIONS (philosophie Eliot: vrais manques d'abord, puis VARIÉTÉ) ──
   // 1. Combler les manques CRITIQUES (-2, -3+) en priorité absolue, les plus gros d'abord.
@@ -2253,7 +2258,7 @@ async function genPlanFull(){
   const budgetStr=Object.entries(budget).filter(([,n])=>n>0).sort((a,b)=>COT.indexOf(a[0])-COT.indexOf(b[0])).map(([c,n])=>c+'×'+n).join(', ');
   const budgetLignes=[
     '=== BUDGET_COTATIONS_CIBLE (répartition optimale pour combler les manques réels) ===',
-    'Tu vas ouvrir '+aTraiter.length+' voies (hors figées). Pour rapprocher la salle de l\'idéal, la répartition CIBLE est:',
+    'Tu vas ouvrir '+nbOuverturesPlan+' voies (hors figées). Pour rapprocher la salle de l\'idéal, la répartition CIBLE est:',
     '  '+(budgetStr||'aucun manque — équilibre déjà atteint'),
   ];
   if(slotsLibresSecteur>0){
