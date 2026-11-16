@@ -2906,6 +2906,26 @@ async function genPlanFull(){
       V.filter(v=>v.c===c&&v.s==='A démonter'&&v.demPlan).forEach(v=>{v.s='Actuelle';delete v.demPlan;});
     });
 
+    // ── DÉMONTAGE: LA PLUS VIEILLE DE LA CORDE D'ABORD (règle Eliot) ──────────────
+    // Quand une ouverture provoque un démontage sur une corde, on ne démonte pas forcément la
+    // voie de même couleur que l'ouverture : on démonte la voie la PLUS USÉE de la corde (parmi
+    // les démontables : >=95% d'usure, pas une cotation en manque sauf si >=150%, pas un 3/4
+    // obligatoire unique), et l'ouverture reprend la couleur de cette vieille. Évite de sacrifier
+    // une voie fraîche alors qu'une bien plus vieille est juste à côté sur la même corde.
+    V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&!v.fige).forEach(ouv=>{
+      const demActuel=V.find(a=>a.c===ouv.c&&a.col===ouv.col&&a.s==='A démonter'&&a.demPlan);
+      if(!demActuel)return; // ouverture pure : rien à démonter sur cette corde
+      const candidats=V.filter(a=>a.c===ouv.c&&gr(a)>=0.95&&demontable(a)&&(a.s==='Actuelle'||a.id===demActuel.id));
+      if(!candidats.length)return;
+      const plusVieille=candidats.sort((x,y)=>gr(y)-gr(x))[0];
+      if(plusVieille.id===demActuel.id)return; // la plus vieille est déjà celle qu'on démonte
+      if(V.some(x=>x.c===ouv.c&&x.col===plusVieille.col&&x.s==='A ouvrir'&&x.id!==ouv.id))return; // couleur déjà ouverte sur la corde
+      demActuel.s='Actuelle';delete demActuel.demPlan;delete demActuel.prioDem;
+      plusVieille.s='A démonter';plusVieille.demPlan=true;
+      console.log('Démontage plus-vieille: C'+ouv.c+' démonte '+plusVieille.col+' '+plusVieille.cot+' ('+Math.round(gr(plusVieille)*100)+'%) au lieu de '+demActuel.col+' '+demActuel.cot+' ('+Math.round(gr(demActuel)*100)+'%)');
+      ouv.col=plusVieille.col;
+    });
+
     // ── ANTI-CONCENTRATION LOCALE DE COTATIONS (règle Eliot: "de tout, réparti") ──
     // Même cotation sur des cordes proches (écart ≤ 2) = concentration à éviter. On re-cote la
     // nouvelle ouverture vers la cotation EN MANQUE la plus proche en grade, valide sur sa corde
