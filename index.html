@@ -870,7 +870,7 @@ function showApiKeyModal(){
   });
 }
 
-async function callAnthropicAPI(system,messages,maxTokens=1500,modele='claude-sonnet-4-5-20250929'){
+async function callAnthropicAPI(system,messages,maxTokens=1500,modele='claude-sonnet-5-5'){
   if(!ANTHROPIC_KEY){showApiKeyModal();throw new Error('Clé API manquante');}
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':ANTHROPIC_KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:modele,max_tokens:maxTokens,system,messages})});
   if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||'HTTP '+r.status);}
