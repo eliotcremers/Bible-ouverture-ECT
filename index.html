@@ -97,8 +97,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
 .vc{height:16px;border-radius:2px;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}.vdem{opacity:.25}.vouv{border:1.5px dashed;background:transparent!important}
 .vtbar{height:3px;border-radius:0 0 2px 2px;margin-top:1px;background:#534AB7}
 .tip{position:fixed;background:var(--s1);border:1px solid var(--b2);border-radius:var(--r);padding:7px 10px;font-size:11px;z-index:99;pointer-events:none;display:none;max-width:200px;box-shadow:0 4px 16px rgba(0,0,0,.1);line-height:1.6}
-.toast-el{background:var(--t1);color:white;padding:7px 16px;border-radius:var(--r);font-size:12px;text-align:center;margin:6px 12px;display:none}
-.toast-el.on{display:block}
+/* Message d'indication : flotte PAR-DESSUS la page (position fixe en bas), ne décale plus le contenu.
+   Apparition/disparition en fondu ; pointer-events:none pour ne jamais bloquer un clic. */
+.toast-el{position:fixed;left:50%;bottom:22px;transform:translate(-50%,14px);background:var(--t1);color:#fff;padding:9px 18px;border-radius:var(--r);font-size:12px;text-align:center;z-index:2000;box-shadow:0 6px 22px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;max-width:90vw}
+.toast-el.on{opacity:1;transform:translate(-50%,0)}
 .overlay{position:fixed;inset:0;z-index:299;background:rgba(0,0,0,.7)}
 .popup{position:fixed;z-index:300;background:#fff;color:#111;border:2px solid #222;border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.5);padding:16px;width:340px;max-width:95vw}
 .popup h4{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#666;margin-bottom:10px}
