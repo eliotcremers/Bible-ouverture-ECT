@@ -2949,6 +2949,7 @@ async function genPlanFull(){
       const d=Math.abs(v.c-corde);
       if(v.cot===cot&&d<=DIST_CONC)return true;                       // (a) même cotation ≤2
       if(estFacile(cot)&&estFacile(v.cot)&&d<=DIST_FACILE)return true; // (b) deux faciles adjacentes
+      if(d===0&&Math.abs(COT.indexOf(v.cot)-COT.indexOf(cot))<=1)return true; // (c) MÊME corde: pas 2× la même cotation ni 2 grades collés (ex: 6b+6b, 5c+5c+) → variété des niveaux sur la corde
       return false;
     });
     V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.cot&&!v.fige).sort((a,b)=>a.c-b.c).forEach(B=>{
