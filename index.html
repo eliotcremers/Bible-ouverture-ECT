@@ -874,7 +874,9 @@ function showApiKeyModal(){
 
 async function callAnthropicAPI(system,messages,maxTokens=1500,modele='claude-sonnet-5-5'){
   if(!ANTHROPIC_KEY){showApiKeyModal();throw new Error('Clé API manquante');}
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':ANTHROPIC_KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:modele,max_tokens:maxTokens,system,messages})});
+  // thinking:between_tools => Sonnet 5.5 répond directement en texte, sans phase de "réflexion"
+  // qui, sinon, consomme tout le budget de tokens avant d'écrire la réponse (bug "Réponse brute IA" vide).
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':ANTHROPIC_KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:modele,max_tokens:maxTokens,system,messages,thinking:{type:'between_tools'}})});
   if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||'HTTP '+r.status);}
   const d=await r.json();
   return (d.content||[]).map(b=>b.text||'').join('');
