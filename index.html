@@ -1231,6 +1231,7 @@ function verifModifier(id){
   document.getElementById('vf-actions').style.display='none';
   const cols=Object.keys(CC),ous=OUS.map(o=>o.name);
   document.getElementById('vf-deck').innerHTML='<div class="vf-form"><div style="font-weight:700;text-align:center;margin-bottom:2px">Corriger la voie (C'+v.c+')</div>'
+    +vfInput('Corde','vf-f-corde',v.c,'number')
     +vfSelect('Couleur','vf-f-col',cols,v.col)
     +vfSelect('Cotation','vf-f-cot',COT,v.cot)
     +vfInput('Nom','vf-f-nom',v.n||'')
@@ -1240,6 +1241,7 @@ function verifModifier(id){
 }
 function verifSaveEdit(id){
   const v=V.find(x=>x.id===id);if(!v)return;
+  const _nc=parseInt(document.getElementById('vf-f-corde').value);if(_nc&&_nc!==v.c)v.c=_nc;
   v.col=document.getElementById('vf-f-col').value;
   const _vc=document.getElementById('vf-f-cot').value;if(_vc!==v.cot)v.cotManuelle=true;v.cot=_vc;
   v.n=document.getElementById('vf-f-nom').value.trim();
