@@ -1241,7 +1241,7 @@ function verifModifier(id){
 function verifSaveEdit(id){
   const v=V.find(x=>x.id===id);if(!v)return;
   v.col=document.getElementById('vf-f-col').value;
-  v.cot=document.getElementById('vf-f-cot').value;
+  const _vc=document.getElementById('vf-f-cot').value;if(_vc!==v.cot)v.cotManuelle=true;v.cot=_vc;
   v.n=document.getElementById('vf-f-nom').value.trim();
   v.ou=document.getElementById('vf-f-ou').value;
   const d=document.getElementById('vf-f-date').value.trim();if(d){v.date=d;v.age=cAge(d);}
@@ -1404,7 +1404,7 @@ function openPopup(id,tr){
   document.querySelectorAll('tr.editing').forEach(r=>r.classList.remove('editing'));tr.classList.add('editing');
 }
 function closePopup(){document.getElementById('popup').style.display='none';document.getElementById('overlay').style.display='none';document.querySelectorAll('tr.editing').forEach(r=>r.classList.remove('editing'));peId=null;}
-function peSave(){const v=V.find(x=>x.id===peId);if(!v)return;v.c=parseInt(document.getElementById('pe-c').value)||v.c;v.col=document.getElementById('pe-col').value||v.col;v.cot=document.getElementById('pe-cot').value||v.cot;v.s=document.getElementById('pe-s').value;v.ou=document.getElementById('pe-ou').value;v.n=document.getElementById('pe-n').value;const d=document.getElementById('pe-date').value;if(d){v.date=d;v.age=cAge(d);}saveV();all();closePopup();toast('C'+v.c+' '+v.col+' mis à jour ✓');}
+function peSave(){const v=V.find(x=>x.id===peId);if(!v)return;v.c=parseInt(document.getElementById('pe-c').value)||v.c;v.col=document.getElementById('pe-col').value||v.col;const _pc=document.getElementById('pe-cot').value;if(_pc){if(_pc!==v.cot)v.cotManuelle=true;v.cot=_pc;}v.s=document.getElementById('pe-s').value;v.ou=document.getElementById('pe-ou').value;v.n=document.getElementById('pe-n').value;const d=document.getElementById('pe-date').value;if(d){v.date=d;v.age=cAge(d);}saveV();all();closePopup();toast('C'+v.c+' '+v.col+' mis à jour ✓');}
 function peDem(){const v=V.find(x=>x.id===peId);if(!v)return;if(v.s==='A démonter'){v.s='Démontée';v.dateDem=TODAY;saveV();all();closePopup();toast('C'+v.c+' '+v.col+' → Démontée ✓');}else{v.s='A démonter';delete v.demPlan;autoAddAOuvrir(v);saveV();all();closePopup();toast('C'+v.c+' '+v.col+' → À démonter');}}
 
 // ═══════════════════════════════════════════════════════════════════
@@ -1669,7 +1669,7 @@ function showVoiePanel(voieId){
     box.querySelector('#vp-ok').onclick=close;
     box.querySelectorAll('.vp-col').forEach(b=>b.onclick=async()=>{ancrerDemontage(v);v.col=b.dataset.col;await save('C'+v.c+' → '+v.col);});
     const colTxt=box.querySelector('#vp-col-txt');if(colTxt)colTxt.onchange=async()=>{const nv=colTxt.value.trim();if(nv){ancrerDemontage(v);v.col=nv;await save('Couleur → '+v.col);}};
-    const cotSel=box.querySelector('#vp-cot');if(cotSel)cotSel.onchange=async()=>{v.cot=cotSel.value;await save(v.cot?('Cotation → '+v.cot):'Cotation retirée');};
+    const cotSel=box.querySelector('#vp-cot');if(cotSel)cotSel.onchange=async()=>{v.cot=cotSel.value;if(v.cot)v.cotManuelle=true;await save(v.cot?('Cotation → '+v.cot):'Cotation retirée');};
     const cordeSel=box.querySelector('#vp-corde');if(cordeSel)cordeSel.onchange=async()=>{const nc=parseInt(cordeSel.value);if(nc&&nc!==v.c){ancrerDemontage(v);const o=v.c;v.c=nc;await save('C'+o+' → C'+nc);}};
     const ouSel=box.querySelector('#vp-ou');if(ouSel)ouSel.onchange=async()=>{if(ouSel.value)v.ou=ouSel.value;else delete v.ou;await save(v.ou?('Ouvreur → '+v.ou):'Ouvreur retiré');};
     const dateInp=box.querySelector('#vp-date');if(dateInp)dateInp.onchange=async()=>{const nv=dateInp.value;if(nv)v.dateCible=nv;else delete v.dateCible;await save(nv?('À ouvrir le '+nv.split('-').reverse().join('/')):'Date retirée');};
@@ -1710,11 +1710,23 @@ function raisonDemontage(v){
   if(us>=100)return 'Usée : '+us+'% de sa durée de vie estimée ('+v.age+' j posée)'+prio+'.';
   return 'Rotation de la corde : '+v.age+' j ('+us+'%), descendue pour rafraîchir le secteur ou laisser place à une nouvelle ouverture'+prio+'.';
 }
-// Raison de la cotation : écrite par l'IA pendant la génération (ou fixée par toi si figée).
+// Raison de la cotation. Distingue bien 3 cas :
+//  - figer (🔒) = verrouiller, ce n'est PAS un choix manuel → on garde la raison de l'IA.
+//  - cotManuelle = tu as réellement changé la cotation toi-même.
+//  - cotIA = la cotation que l'IA avait proposée (gardée comme trace même après un changement manuel).
 function raisonCotation(v){
   if(!v)return '';
-  if(v.fige)return 'Cotation fixée manuellement (verrouillée 🔒) — ce n\'est pas un choix de l\'IA.';
-  if(v.raisonCot&&v.raisonCot.trim())return v.raisonCot.charAt(0).toUpperCase()+v.raisonCot.slice(1)+'.';
+  const aIA=v.raisonCot&&v.raisonCot.trim();
+  const raisonIA=aIA?(v.raisonCot.charAt(0).toUpperCase()+v.raisonCot.slice(1)):'';
+  const lock=v.fige?' · verrouillée 🔒 par toi':'';
+  if(v.cotManuelle){
+    // tu as fixé la cotation à la main
+    if(aIA&&v.cotIA&&v.cotIA!==v.cot)
+      return 'Cotation fixée par toi ('+v.cot+')'+lock+'. L\'IA avait d\'abord proposé '+v.cotIA+' : '+raisonIA+'.';
+    return 'Cotation choisie manuellement par toi'+lock+'.';
+  }
+  if(aIA)return raisonIA+lock+'.';          // proposée par l'IA (même si tu l'as ensuite figée)
+  if(v.fige)return 'Cotation verrouillée 🔒 par toi (aucune justification IA enregistrée).';
   return 'Pas de justification enregistrée (voie ajoutée à la main, ou plan généré avant cette fonction). Relance une génération pour l\'obtenir.';
 }
 function expliquerVoie(id){
@@ -1820,7 +1832,7 @@ function rPlan(){
         toast(vieille?('C'+v.c+' '+v.col+' → démontage seul ✓'):('C'+v.c+' '+v.col+' — ouverture retirée (rien à démonter)'));
         return;
       }
-      v.cot=e.target.value;await saveV();rPlan();if(v.cot)toast('C'+v.c+' '+v.col+' → '+v.cot+' mis a jour');
+      v.cot=e.target.value;if(v.cot)v.cotManuelle=true;await saveV();rPlan();if(v.cot)toast('C'+v.c+' '+v.col+' → '+v.cot+' mis a jour');
     });
     // Bouton "descendue" — la vieille voie est retirée: on l'archive (Démontée),
     // la carte devient une ouverture pure (la nouvelle voie reste sur une corde vide)
@@ -2241,7 +2253,7 @@ async function regenLigneAuto(p, raison, ct, interdits){
     const iNew=m&&m[1]?COT.indexOf(m[1]):-1;
     const respecteEcart=iNew>=0&&!restentSurCorde.some(c=>Math.abs(COT.indexOf(c)-iNew)<2);
     if(m&&m[1]&&cotValidePourCorde(p.corde,m[1])&&!interditsAJour.includes(m[1])&&respecteEcart){
-      voie.cot=m[1];
+      voie.cot=m[1];voie.cotIA=m[1];delete voie.cotManuelle;
       const mr=reply.match(/"raison"\s*:\s*"([^"]+)"/);if(mr)voie.raisonCot=mr[1];
       console.log('Auto-corrigé C'+p.corde+' '+p.couleur+': '+p.cotNew+' → '+m[1]);
     } else {
@@ -2806,12 +2818,12 @@ async function genPlanFull(){
       const ex=V.find(x=>x.c===p.corde&&x.col===p.couleur&&x.s==='A ouvrir');
       if(ouverturePureSansCot&&!ex){
         // Coter l'ouverture pure existante en conservant sa couleur
-        ouverturePureSansCot.cot=p.cotNew;
+        ouverturePureSansCot.cot=p.cotNew;ouverturePureSansCot.cotIA=p.cotNew;delete ouverturePureSansCot.cotManuelle;
         if(p.raison)ouverturePureSansCot.raisonCot=p.raison;
       } else if(ex){
-        if(!ex.fige){ex.cot=p.cotNew;if(p.raison)ex.raisonCot=p.raison;}
+        if(!ex.fige){ex.cot=p.cotNew;ex.cotIA=p.cotNew;delete ex.cotManuelle;if(p.raison)ex.raisonCot=p.raison;}
       } else {
-        V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:'',raisonCot:p.raison||''});
+        V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:'',raisonCot:p.raison||'',cotIA:p.cotNew});
       }
       // Si cette proposition remplace une vieille voie (même corde+couleur, statut Actuelle),
       // la faire passer automatiquement en "A démonter" pour que le planning reste cohérent
@@ -3320,7 +3332,7 @@ async function regenLigne(voieId){
   try{
     const reply=await callAnthropicAPI('Tu es un generateur de cotation escalade. Reponds UNIQUEMENT avec un objet JSON {"cotNew":"...","raison":"..."}.',[{role:'user',content:prompt}],200);
     const m=reply.match(/"cotNew"\s*:\s*"([^"]+)"/);
-    if(m&&m[1]){voie.cot=m[1];await saveV();all();rPlan();toast('C'+voie.c+' '+voie.col+' → '+m[1]+' ✓');}
+    if(m&&m[1]){voie.cot=m[1];const mr=reply.match(/"raison"\s*:\s*"([^"]+)"/);voie.raisonCot=mr?mr[1]:'';voie.cotIA=m[1];delete voie.cotManuelle;await saveV();all();rPlan();toast('C'+voie.c+' '+voie.col+' → '+m[1]+' ✓');}
     else{toast('Réponse invalide');console.log(reply);}
   }catch(e){toast('Erreur: '+e.message);}
   if(card){card.style.opacity='1';card.style.pointerEvents='';}
