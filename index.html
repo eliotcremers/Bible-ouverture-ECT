@@ -101,6 +101,36 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
    Apparition/disparition en fondu ; pointer-events:none pour ne jamais bloquer un clic. */
 .toast-el{position:fixed;left:50%;bottom:22px;transform:translate(-50%,14px);background:var(--t1);color:#fff;padding:9px 18px;border-radius:var(--r);font-size:12px;text-align:center;z-index:2000;box-shadow:0 6px 22px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;max-width:90vw}
 .toast-el.on{opacity:1;transform:translate(-50%,0)}
+/* ===== MODE VÉRIF (swipe façon Tinder) ===== */
+#view-verif{padding:10px 12px 90px}
+.vf-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.vf-corde-nav{display:flex;align-items:center;gap:8px;flex:1;justify-content:center}
+.vf-corde-btn{width:38px;height:38px;border-radius:9px;border:1px solid var(--b2);background:var(--s1);color:var(--t1);font-size:18px;cursor:pointer}
+.vf-corde-label{font-size:17px;font-weight:700;min-width:110px;text-align:center}
+.vf-jump{font-size:12px;border:1px solid var(--b2);border-radius:8px;padding:7px 8px;background:var(--s1);color:var(--t1)}
+.vf-progress{font-size:12px;color:var(--t2);text-align:center;margin-bottom:10px}
+.vf-deck{position:relative;height:370px;max-width:360px;margin:0 auto;touch-action:pan-y}
+.vf-card{position:absolute;inset:0;border-radius:18px;background:var(--s1);border:1px solid var(--b1);box-shadow:0 10px 30px rgba(0,0,0,.14);overflow:hidden;display:flex;flex-direction:column;will-change:transform;user-select:none;-webkit-user-select:none;cursor:grab}
+.vf-card-band{height:86px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.vf-card-body{flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:9px}
+.vf-cot{font-size:40px;font-weight:800;color:var(--t1);line-height:1;display:flex;align-items:center;gap:10px}
+.vf-row{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--t1);border-bottom:1px solid var(--b1);padding-bottom:6px}
+.vf-row span:first-child{color:var(--t2);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.vf-badge{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;background:var(--dem,#ef4444);color:#fff;font-weight:600}
+.vf-hint{position:absolute;top:20px;font-size:20px;font-weight:800;padding:5px 12px;border-radius:9px;border:3px solid;opacity:0;pointer-events:none}
+.vf-hint.ok{right:16px;color:#16a34a;border-color:#16a34a;transform:rotate(12deg)}
+.vf-hint.no{left:16px;color:#dc2626;border-color:#dc2626;transform:rotate(-12deg)}
+.vf-actions{display:flex;gap:18px;justify-content:center;margin-top:18px}
+.vf-abtn{width:66px;height:66px;border-radius:50%;border:2px solid;background:var(--s1);font-size:28px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.vf-abtn.no{color:#dc2626;border-color:#dc2626}
+.vf-abtn.ok{color:#16a34a;border-color:#16a34a}
+.vf-add{display:block;margin:18px auto 0;padding:11px 16px;border-radius:10px;border:1px dashed var(--b2);background:var(--s1);color:var(--t1);font-size:13px;cursor:pointer}
+.vf-empty{text-align:center;color:var(--t2);padding:36px 10px;font-size:15px}
+.vf-opts{position:absolute;inset:0;background:rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-radius:18px;z-index:5;padding:20px}
+.vf-opt{width:88%;padding:14px;border-radius:12px;border:none;font-size:15px;font-weight:600;cursor:pointer}
+.vf-form{max-width:360px;margin:0 auto;display:flex;flex-direction:column;gap:11px}
+.vf-form label{font-size:11px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:3px}
+.vf-form select,.vf-form input{width:100%;padding:10px;border-radius:8px;border:1px solid var(--b2);background:var(--s1);color:var(--t1);font-size:15px}
 .overlay{position:fixed;inset:0;z-index:299;background:rgba(0,0,0,.7)}
 .popup{position:fixed;z-index:300;background:#fff;color:#111;border:2px solid #222;border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.5);padding:16px;width:340px;max-width:95vw}
 .popup h4{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#666;margin-bottom:10px}
@@ -166,6 +196,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <button class="nb" onclick="gv('corbeille',this)" style="color:var(--dem)">🗑</button>
   <button class="nb" onclick="gv('agent',this)">Agent IA</button>
   <button class="nb" onclick="gv('avis',this)">📸 Avis</button>
+  <button class="nb" onclick="gv('verif',this)">✅ Vérif</button>
   <button class="nb" onclick="showApiKeyModal()" style="margin-left:auto;color:var(--t2);font-size:11px">🔑 API</button>
 </nav>
 <!-- VOIES GS -->
@@ -395,6 +426,25 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   </div>
   <div id="avis-preview" style="margin-bottom:14px"></div>
   <div id="avis-resultats"></div>
+</div>
+
+<!-- VÉRIF (swipe) -->
+<div class="view" id="view-verif">
+  <div class="vf-head">
+    <div class="vf-corde-nav">
+      <button class="vf-corde-btn" onclick="verifCordeNav(-1)">◀</button>
+      <div class="vf-corde-label" id="vf-corde-label">Corde</div>
+      <button class="vf-corde-btn" onclick="verifCordeNav(1)">▶</button>
+    </div>
+    <select class="vf-jump" id="vf-jump" onchange="verifGoCorde(+this.value)"></select>
+  </div>
+  <div class="vf-progress" id="vf-progress"></div>
+  <div class="vf-deck" id="vf-deck"></div>
+  <div class="vf-actions" id="vf-actions">
+    <button class="vf-abtn no" onclick="verifSwipeBtn('no')" title="Info à corriger">✗</button>
+    <button class="vf-abtn ok" onclick="verifSwipeBtn('ok')" title="Carte correcte">✓</button>
+  </div>
+  <button class="vf-add" onclick="verifAjouter()">＋ Ajouter une voie manquante sur cette corde</button>
 </div>
 <!-- POPUP IDEAL -->
 <div id="ideal-overlay" style="display:none;position:fixed;inset:0;z-index:399;background:rgba(0,0,0,.7)" onclick="closeIdealEditor()"></div>
@@ -997,6 +1047,143 @@ async function appliquerCotAvis(id,cot){
 // ═══════════════════════════════════════════════════════════════════
 // NAV
 // ═══════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════
+// MODE VÉRIF (swipe façon Tinder pour valider les voies en salle)
+// ═══════════════════════════════════════════════════════════════════
+let verifCorde=null, verifTreated=new Set(), verifTop=null;
+const vfCordes=()=>[...new Set(V.filter(v=>v.s==='Actuelle'||v.s==='A démonter').map(v=>v.c))].sort((a,b)=>a-b);
+const vfDeck=()=>V.filter(v=>v.c===verifCorde&&(v.s==='Actuelle'||v.s==='A démonter')&&!verifTreated.has(v.id));
+function verifCordeNav(dir){const cs=vfCordes();if(!cs.length)return;let i=cs.indexOf(verifCorde);if(i<0)i=0;i=Math.max(0,Math.min(cs.length-1,i+dir));verifCorde=cs[i];verifTreated=new Set();rVerif();}
+function verifGoCorde(c){verifCorde=c;verifTreated=new Set();rVerif();}
+function rVerif(){
+  const cs=vfCordes();
+  if(!cs.includes(verifCorde))verifCorde=cs[0]||1;
+  const jump=document.getElementById('vf-jump');
+  if(jump)jump.innerHTML=cs.map(c=>'<option value="'+c+'"'+(c===verifCorde?' selected':'')+'>Corde '+c+'</option>').join('');
+  const lab=document.getElementById('vf-corde-label');if(lab)lab.textContent='Corde '+verifCorde;
+  const deck=vfDeck();
+  const total=V.filter(v=>v.c===verifCorde&&(v.s==='Actuelle'||v.s==='A démonter')).length;
+  const prog=document.getElementById('vf-progress');
+  if(prog)prog.textContent=total?((total-deck.length)+' / '+total+' vérifiées sur la corde '+verifCorde):'Aucune voie sur la corde '+verifCorde;
+  const deckEl=document.getElementById('vf-deck');
+  const actions=document.getElementById('vf-actions');
+  if(!deck.length){
+    actions.style.display='none';
+    deckEl.innerHTML='<div class="vf-empty"><div style="font-size:42px">✅</div>Corde '+verifCorde+' vérifiée.<br><br><button class="vf-add" style="margin:0 auto" onclick="verifCordeNav(1)">Corde suivante ▶</button></div>';
+    return;
+  }
+  actions.style.display='flex';
+  deckEl.innerHTML=deck.slice(0,2).reverse().map((v,i,arr)=>vfCardHTML(v,arr.length-1-i)).join('');
+  verifTop=deck[0];
+  vfAttachSwipe(deckEl.lastElementChild,verifTop);
+}
+function vfEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
+function vfCardHTML(v,depth){
+  const bg=getCCBackground(v.col);
+  const dateStr=v.date?v.date:(v.age?('posée il y a '+v.age+' j'):'—');
+  const badge=v.s==='A démonter'?' <span class="vf-badge">à démonter</span>':(isProvisoire(v)?' <span class="vf-badge" style="background:#ca8a04">provisoire</span>':'');
+  const chk=v.validated?' <span style="font-size:12px;color:#16a34a">✓ vérifiée</span>':'';
+  const scale=1-depth*0.045,ty=depth*12;
+  return '<div class="vf-card" style="transform:translateY('+ty+'px) scale('+scale+');'+(depth?'filter:brightness(.97)':'')+'">'
+    +'<div class="vf-hint ok">BON</div><div class="vf-hint no">À CORRIGER</div>'
+    +'<div class="vf-card-band" style="background:'+bg+'">'+vfEsc(v.col)+'</div>'
+    +'<div class="vf-card-body">'
+    +'<div class="vf-cot">'+vfEsc(v.cot||'—')+badge+'</div>'
+    +'<div class="vf-row"><span>Nom</span><span>'+vfEsc(v.n||'—')+'</span></div>'
+    +'<div class="vf-row"><span>Ouvreur</span><span>'+vfEsc(v.ou||'—')+'</span></div>'
+    +'<div class="vf-row"><span>Date</span><span>'+vfEsc(dateStr)+'</span></div>'
+    +'<div class="vf-row"><span>Corde</span><span>C'+v.c+chk+'</span></div>'
+    +'</div></div>';
+}
+function vfAttachSwipe(el,v){
+  if(!el)return;
+  let sx=0,dx=0,drag=false;
+  const ho=el.querySelector('.vf-hint.ok'),hn=el.querySelector('.vf-hint.no');
+  const start=x=>{drag=true;sx=x;dx=0;el.style.transition='none';el.style.cursor='grabbing';};
+  const move=x=>{if(!drag)return;dx=x-sx;el.style.transform='translate('+dx+'px,'+(Math.abs(dx)*0.05)+'px) rotate('+(dx*0.06)+'deg)';if(ho)ho.style.opacity=Math.max(0,Math.min(1,dx/80));if(hn)hn.style.opacity=Math.max(0,Math.min(1,-dx/80));};
+  const end=()=>{if(!drag)return;drag=false;el.style.cursor='grab';el.style.transition='transform .32s ease,opacity .32s ease';
+    if(dx>90){vfFly(el,1);verifResolve('ok',v);}
+    else if(dx<-90){vfFly(el,-1);verifResolve('no',v);}
+    else{el.style.transform='';if(ho)ho.style.opacity=0;if(hn)hn.style.opacity=0;}
+  };
+  el.addEventListener('touchstart',e=>start(e.touches[0].clientX),{passive:true});
+  el.addEventListener('touchmove',e=>move(e.touches[0].clientX),{passive:true});
+  el.addEventListener('touchend',end);
+  el.addEventListener('mousedown',e=>{e.preventDefault();start(e.clientX);const mm=ev=>move(ev.clientX),mu=()=>{end();document.removeEventListener('mousemove',mm);document.removeEventListener('mouseup',mu);};document.addEventListener('mousemove',mm);document.addEventListener('mouseup',mu);});
+}
+function vfFly(el,dir){el.style.transform='translate('+(dir*620)+'px,70px) rotate('+(dir*32)+'deg)';el.style.opacity='0';}
+function verifSwipeBtn(which){const el=document.querySelector('#vf-deck .vf-card:last-child');if(el){el.style.transition='transform .32s ease,opacity .32s ease';vfFly(el,which==='ok'?1:-1);}verifResolve(which,verifTop);}
+function verifResolve(which,v){
+  if(!v)return;
+  if(which==='ok'){v.validated=true;v.lastCheck=TODAY;verifTreated.add(v.id);saveV();toast('Voie validée ✓');setTimeout(rVerif,320);}
+  else{setTimeout(()=>vfShowOpts(v),150);}
+}
+function vfShowOpts(v){
+  const deckEl=document.getElementById('vf-deck');if(!deckEl)return;
+  const ov=document.createElement('div');ov.className='vf-opts';
+  ov.innerHTML='<div style="color:#fff;font-size:15px;font-weight:600;margin-bottom:4px">'+vfEsc(v.col)+' '+vfEsc(v.cot||'')+' — que faire ?</div>'
+    +'<button class="vf-opt" style="background:#3b82f6;color:#fff" onclick="verifModifier(\''+v.id+'\')">✏️ Modifier les infos</button>'
+    +'<button class="vf-opt" style="background:#ef4444;color:#fff" onclick="verifRetirer(\''+v.id+'\')">🗑 Retirer la voie</button>'
+    +'<button class="vf-opt" style="background:#fff;color:#111" onclick="rVerif()">↩ Annuler</button>';
+  deckEl.appendChild(ov);
+}
+function vfSelect(label,id,opts,val){return '<div><label>'+label+'</label><select id="'+id+'">'+opts.map(o=>'<option'+(o===val?' selected':'')+'>'+vfEsc(o)+'</option>').join('')+'</select></div>';}
+function vfInput(label,id,val,type){return '<div><label>'+label+'</label><input id="'+id+'" type="'+(type||'text')+'" value="'+vfEsc(val)+'" placeholder="AAAA-MM-JJ"></div>';}
+function verifModifier(id){
+  const v=V.find(x=>x.id===id);if(!v)return;
+  document.getElementById('vf-actions').style.display='none';
+  const cols=Object.keys(CC),ous=OUS.map(o=>o.name);
+  document.getElementById('vf-deck').innerHTML='<div class="vf-form"><div style="font-weight:700;text-align:center;margin-bottom:2px">Corriger la voie (C'+v.c+')</div>'
+    +vfSelect('Couleur','vf-f-col',cols,v.col)
+    +vfSelect('Cotation','vf-f-cot',COT,v.cot)
+    +vfInput('Nom','vf-f-nom',v.n||'')
+    +vfSelect('Ouvreur','vf-f-ou',[''].concat(ous),v.ou||'')
+    +vfInput('Date de pose','vf-f-date',v.date||'')
+    +'<div style="display:flex;gap:8px;margin-top:4px"><button class="vf-opt" style="background:#16a34a;color:#fff;flex:1" onclick="verifSaveEdit(\''+id+'\')">Enregistrer ✓</button><button class="vf-opt" style="background:#e5e5e5;color:#111;flex:1" onclick="rVerif()">Annuler</button></div></div>';
+}
+function verifSaveEdit(id){
+  const v=V.find(x=>x.id===id);if(!v)return;
+  v.col=document.getElementById('vf-f-col').value;
+  v.cot=document.getElementById('vf-f-cot').value;
+  v.n=document.getElementById('vf-f-nom').value.trim();
+  v.ou=document.getElementById('vf-f-ou').value;
+  const d=document.getElementById('vf-f-date').value.trim();if(d){v.date=d;v.age=cAge(d);}
+  v.validated=true;v.lastCheck=TODAY;verifTreated.add(v.id);
+  saveV();toast('Infos corrigées ✓');rVerif();
+}
+function verifRetirer(id){
+  const deckEl=document.getElementById('vf-deck');const ov=deckEl&&deckEl.querySelector('.vf-opts');if(!ov)return;
+  ov.innerHTML='<div style="color:#fff;text-align:center;font-size:15px">Retirer définitivement cette voie ?<br><span style="font-size:12px;opacity:.8">(elle part à la corbeille)</span></div>'
+    +'<button class="vf-opt" style="background:#ef4444;color:#fff" onclick="verifRetirerOK(\''+id+'\')">Oui, retirer</button>'
+    +'<button class="vf-opt" style="background:#fff;color:#111" onclick="rVerif()">Non, annuler</button>';
+}
+function verifRetirerOK(id){
+  const v=V.find(x=>x.id===id);if(!v)return;
+  CORBEILLE.push({...v,dateSuppression:TODAY});V=V.filter(x=>x.id!==id);verifTreated.add(id);
+  saveV();saveCorbeille();toast('Voie retirée');rVerif();
+}
+function verifAjouter(){
+  const cs=vfCordes();if(!cs.includes(verifCorde))verifCorde=cs[0]||1;
+  document.getElementById('vf-actions').style.display='none';
+  const cols=Object.keys(CC),ous=OUS.map(o=>o.name);
+  document.getElementById('vf-deck').innerHTML='<div class="vf-form"><div style="font-weight:700;text-align:center;margin-bottom:2px">Ajouter une voie — Corde '+verifCorde+'</div>'
+    +vfSelect('Couleur','vf-a-col',cols,cols[0])
+    +vfSelect('Cotation','vf-a-cot',COT,'6a')
+    +vfInput('Nom','vf-a-nom','')
+    +vfSelect('Ouvreur','vf-a-ou',[''].concat(ous),'')
+    +vfInput('Date de pose','vf-a-date',TODAY)
+    +'<div style="display:flex;gap:8px;margin-top:4px"><button class="vf-opt" style="background:#16a34a;color:#fff;flex:1" onclick="verifSaveAjout()">Ajouter ✓</button><button class="vf-opt" style="background:#e5e5e5;color:#111;flex:1" onclick="rVerif()">Annuler</button></div></div>';
+}
+function verifSaveAjout(){
+  const col=document.getElementById('vf-a-col').value;
+  const cot=document.getElementById('vf-a-cot').value;
+  const n=document.getElementById('vf-a-nom').value.trim();
+  const ou=document.getElementById('vf-a-ou').value;
+  const d=document.getElementById('vf-a-date').value.trim()||TODAY;
+  V.push({id:uid(),c:verifCorde,col,cot,s:'Actuelle',n,ou,age:cAge(d),dur:108,date:d,validated:true,lastCheck:TODAY});
+  saveV();toast('Voie ajoutée ✓');rVerif();
+}
+
 function gv(id,el){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
   document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));
@@ -1009,6 +1196,7 @@ function gv(id,el){
   else if(id==='corbeille')rCorbeille();
   else if(id==='simulation'){rSim();}
   else if(id==='regles')rRegles();
+  else if(id==='verif')rVerif();
   else if(id==='agent'&&!hist.length)bootMsg();
 }
 function gss(id,el){
