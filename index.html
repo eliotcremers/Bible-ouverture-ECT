@@ -562,6 +562,7 @@ async function checkStale(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkStale();});
 window.addEventListener('focus',checkStale);
+window.addEventListener('pageshow',checkStale); // fiable sur mobile (retour depuis le cache bfcache)
 console.log('Supabase OK (garde-fou de version actif)');
 
 // ═══════════════════════════════════════════════════════════════════
