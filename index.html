@@ -476,10 +476,24 @@ let conflictShown=false;
 const NO_GUARD=new Set(['ect_api_key_v1']); // la clé API n'est pas protégée (pas une donnée de contenu)
 async function supaVersion(key){try{const r=await fetch(SUPA_URL+'/rest/v1/ect_storage?key=eq.'+encodeURIComponent(key)+'&select=updated_at',{headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});if(!r.ok)return undefined;const d=await r.json();return d&&d.length?(d[0].updated_at||null):null;}catch(e){return undefined;}}
 async function supaGet(key){try{const r=await fetch(SUPA_URL+'/rest/v1/ect_storage?key=eq.'+encodeURIComponent(key)+'&select=value,updated_at',{headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});if(!r.ok)return null;const d=await r.json();if(d&&d.length){dataVersions[key]=d[0].updated_at||null;return{value:d[0].value,updated_at:d[0].updated_at};}return null;}catch(e){console.error('supaGet:',e);return null;}}
-async function supaSet(key,value){
-  // Vérif concurrence : si le serveur a bougé depuis le chargement de cet onglet, on n'écrase pas.
+// Les écritures d'une même clé sont SÉRIALISÉES (file d'attente) : sans ça, deux
+// sauvegardes rapprochées du même onglet se « voient » mutuellement et déclenchent
+// un faux conflit. On relit aussi la version réellement stockée par le serveur après
+// écriture (au cas où un trigger Supabase réécrit updated_at), pour que le suivi local
+// corresponde toujours exactement au serveur.
+let _writeChains={};
+let _writePending=0;
+function supaSet(key,value){
+  _writePending++;
+  const prev=_writeChains[key]||Promise.resolve();
+  const next=prev.catch(()=>{}).then(()=>_supaSetInner(key,value)).finally(()=>{_writePending--;});
+  _writeChains[key]=next.catch(()=>{});
+  return next;
+}
+async function _supaSetInner(key,value){
+  // Vérif concurrence : si le serveur a bougé depuis la dernière synchro de CET onglet, on n'écrase pas.
   try{
-    if(!NO_GUARD.has(key) && typeof dataVersions[key]==='string' && dataVersions[key]!==null){
+    if(!NO_GUARD.has(key) && typeof dataVersions[key]==='string'){
       const sv=await supaVersion(key);
       if(typeof sv==='string' && sv!==dataVersions[key]){
         console.warn('supaSet BLOQUÉ (conflit de version)',key,'local=',dataVersions[key],'serveur=',sv);
@@ -488,7 +502,18 @@ async function supaSet(key,value){
       }
     }
   }catch(e){}
-  try{const now=new Date().toISOString();const r=await fetch(SUPA_URL+'/rest/v1/ect_storage',{method:'POST',headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({key,value,updated_at:now})});if(!r.ok){const e=await r.text();console.error('supaSet',r.status,e);}else{dataVersions[key]=now;console.log('supaSet OK:',key,value.length+'chars');}}catch(e){console.error('supaSet:',e);}return{value};
+  try{
+    const now=new Date().toISOString();
+    const r=await fetch(SUPA_URL+'/rest/v1/ect_storage',{method:'POST',headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=representation'},body:JSON.stringify({key,value,updated_at:now})});
+    if(!r.ok){const e=await r.text();console.error('supaSet',r.status,e);}
+    else{
+      let stored=now;
+      try{const row=await r.json();if(row&&row.length&&row[0].updated_at)stored=row[0].updated_at;}catch(e){}
+      dataVersions[key]=stored; // version RÉELLE renvoyée par le serveur
+      console.log('supaSet OK:',key,value.length+'chars');
+    }
+  }catch(e){console.error('supaSet:',e);}
+  return{value};
 }
 window.storage={get:(key)=>supaGet(key),set:(key,value)=>supaSet(key,value),delete:async(key)=>{await fetch(SUPA_URL+'/rest/v1/ect_storage?key=eq.'+encodeURIComponent(key),{method:'DELETE',headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});return{key,deleted:true};}};
 
@@ -529,9 +554,10 @@ async function forceOverwrite(key){
 }
 // Au réveil / retour sur l'onglet, vérifier si le serveur a changé
 async function checkStale(){
-  if(conflictShown)return;
+  if(conflictShown||_writePending>0)return;
   if(typeof dataVersions['ect_voies_v3']!=='string')return;
   const sv=await supaVersion('ect_voies_v3');
+  if(_writePending>0)return; // une écriture a démarré entre-temps
   if(typeof sv==='string' && sv!==dataVersions['ect_voies_v3'])notifyStale();
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkStale();});
