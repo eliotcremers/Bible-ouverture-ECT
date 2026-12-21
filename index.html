@@ -101,6 +101,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
    Apparition/disparition en fondu ; pointer-events:none pour ne jamais bloquer un clic. */
 .toast-el{position:fixed;left:50%;bottom:22px;transform:translate(-50%,14px);background:var(--t1);color:#fff;padding:9px 18px;border-radius:var(--r);font-size:12px;text-align:center;z-index:2000;box-shadow:0 6px 22px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;max-width:90vw}
 .toast-el.on{opacity:1;transform:translate(-50%,0)}
+/* ===== Fenêtre d'explication d'une ligne (bouton 💬) ===== */
+.expli-sec{margin-bottom:11px}
+.expli-h{font-size:12px;font-weight:700;color:var(--t1);margin-bottom:3px}
+.expli-txt{font-size:13px;line-height:1.5;color:var(--t2);background:var(--s2,#f5f5f5);border-radius:8px;padding:8px 10px}
 /* ===== MODE VÉRIF (swipe façon Tinder) ===== */
 #view-verif{padding:10px 12px 90px}
 .vf-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
@@ -1695,6 +1699,44 @@ function ancrerDemontage(v){
   const dem=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
   if(dem)v.demId=dem.id;
 }
+// ── EXPLICATION D'UNE LIGNE DU PLANNING (bouton 💬) ──────────────────────────
+// Raison du démontage : 100% calculée localement (âge/usure), aucun token.
+function raisonDemontage(v){
+  if(!v)return '';
+  const us=Math.round((v.age||0)/(v.dur||108)*100);
+  const prio=v.prioDem?' · priorité que tu as marquée 🎯':'';
+  if(v.fige)return 'Démontage forcé manuellement (verrouillé 🔒)'+prio+'.';
+  if(us>=130)return 'Très usée : '+us+'% de sa durée de vie estimée ('+v.age+' j posée, cycle '+(v.dur||108)+' j)'+prio+'.';
+  if(us>=100)return 'Usée : '+us+'% de sa durée de vie estimée ('+v.age+' j posée)'+prio+'.';
+  return 'Rotation de la corde : '+v.age+' j ('+us+'%), descendue pour rafraîchir le secteur ou laisser place à une nouvelle ouverture'+prio+'.';
+}
+// Raison de la cotation : écrite par l'IA pendant la génération (ou fixée par toi si figée).
+function raisonCotation(v){
+  if(!v)return '';
+  if(v.fige)return 'Cotation fixée manuellement (verrouillée 🔒) — ce n\'est pas un choix de l\'IA.';
+  if(v.raisonCot&&v.raisonCot.trim())return v.raisonCot.charAt(0).toUpperCase()+v.raisonCot.slice(1)+'.';
+  return 'Pas de justification enregistrée (voie ajoutée à la main, ou plan généré avant cette fonction). Relance une génération pour l\'obtenir.';
+}
+function expliquerVoie(id){
+  const v=V.find(x=>x.id===id);if(!v)return;
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  let body='';
+  if(v.s==='A ouvrir'){
+    body+='<div class="expli-sec"><div class="expli-h">🧗 Pourquoi cette cotation ('+esc(v.cot||'—')+')</div><div class="expli-txt">'+esc(raisonCotation(v))+'</div></div>';
+    const anc=demontageDe(v);
+    if(anc&&anc.id!==v.id)body+='<div class="expli-sec"><div class="expli-h">⬇ Pourquoi on démonte l\'ancienne ('+esc(anc.col)+' '+esc(anc.cot||'?')+')</div><div class="expli-txt">'+esc(raisonDemontage(anc))+'</div></div>';
+    else body+='<div class="expli-sec"><div class="expli-h">⬇ Démontage</div><div class="expli-txt">Nouvelle ouverture — aucune voie à démonter derrière.</div></div>';
+  } else {
+    body+='<div class="expli-sec"><div class="expli-h">⬇ Pourquoi on la démonte</div><div class="expli-txt">'+esc(raisonDemontage(v))+'</div></div>';
+  }
+  let ov=document.getElementById('expli-overlay');
+  if(!ov){ov=document.createElement('div');ov.id='expli-overlay';ov.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px';ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});document.body.appendChild(ov);}
+  ov.innerHTML='<div style="background:var(--s1,#fff);color:var(--t1,#111);max-width:380px;width:100%;border-radius:15px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.45)">'
+    +'<div style="display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px;margin-bottom:12px"><span class="dot" style="background:'+getCCBackground(v.col)+';width:14px;height:14px;border-radius:50%;display:inline-block"></span>C'+v.c+' '+esc(v.col)+' '+esc(v.cot||'')+'</div>'
+    +body
+    +'<button onclick="document.getElementById(\'expli-overlay\').remove()" style="margin-top:14px;width:100%;padding:9px;border:none;border-radius:9px;background:var(--ac,#3b82f6);color:#fff;font-weight:600;font-size:13px;cursor:pointer">Fermer</button>'
+    +'</div>';
+}
 function rPlan(){
   const aOuvrir=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).sort(sortPlanVoies),nb=aOuvrir.length;
   const enAttente=V.filter(v=>v.s==='A ouvrir'&&v.enAttente).sort((a,b)=>a.c-b.c);
@@ -1712,7 +1754,7 @@ function rPlan(){
     const bordCoul=v.prioDem?'#ec4899':(tresVieille?'#ea580c':'var(--dem)');
     const card=document.createElement('div');card.className='plan-card';card.style.borderLeft='4px solid '+bordCoul;
     const bandeauDem=tresVieille?'<div style="background:#ea580c;color:#fff;font-size:10px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:6px 6px 0 0">⏳ TRÈS VIEILLE ('+Math.round(gr(v)*100)+'%)</div>':'';
-    card.innerHTML=bandeauDem+'<div class="plan-card-h"><div class="plan-prio" style="background:var(--dem)"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px"><span class="dot" style="background:'+getCCBackground(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+' <span class="ck" style="color:var(--dem)">'+(v.cot||'?')+'</span> <span style="color:var(--t3)">→</span> <span style="color:var(--dem);font-weight:700;font-size:12px;letter-spacing:.03em">DÉMONTAGE</span>'+(v.prioDem?' <span style="background:#ec4899;color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px">🎯 PRIO</span>':'')+'</div><div class="plan-reason" style="margin-top:2px">À démonter sans réouverture'+(tresVieille?'':' · '+Math.round(gr(v)*100)+'%')+'</div></div><div class="plan-actions"><button class="plan-action-btn prio-dem" title="Priorité démontage — le démonteur démonte ça en premier (rose fluo à l\'impression)" style="'+(v.prioDem?'background:#ec4899;color:#fff;border-color:#ec4899':'')+'">🎯</button><button class="plan-action-btn done-dem" title="Marquer comme descendue (démontée)" style="color:#16a34a">✓</button><button class="plan-action-btn add-ouv" title="Rajouter une voie à ouvrir derrière">➕</button><button class="plan-action-btn del-dem" title="Annuler le démontage">🗑</button></div></div>';
+    card.innerHTML=bandeauDem+'<div class="plan-card-h"><div class="plan-prio" style="background:var(--dem)"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px"><span class="dot" style="background:'+getCCBackground(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+' <span class="ck" style="color:var(--dem)">'+(v.cot||'?')+'</span> <span style="color:var(--t3)">→</span> <span style="color:var(--dem);font-weight:700;font-size:12px;letter-spacing:.03em">DÉMONTAGE</span>'+(v.prioDem?' <span style="background:#ec4899;color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px">🎯 PRIO</span>':'')+'</div><div class="plan-reason" style="margin-top:2px">À démonter sans réouverture'+(tresVieille?'':' · '+Math.round(gr(v)*100)+'%')+'</div></div><div class="plan-actions"><button class="plan-action-btn" onclick="expliquerVoie(\''+v.id+'\')" title="Expliquer ce démontage">💬</button><button class="plan-action-btn prio-dem" title="Priorité démontage — le démonteur démonte ça en premier (rose fluo à l\'impression)" style="'+(v.prioDem?'background:#ec4899;color:#fff;border-color:#ec4899':'')+'">🎯</button><button class="plan-action-btn done-dem" title="Marquer comme descendue (démontée)" style="color:#16a34a">✓</button><button class="plan-action-btn add-ouv" title="Rajouter une voie à ouvrir derrière">➕</button><button class="plan-action-btn del-dem" title="Annuler le démontage">🗑</button></div></div>';
     card.querySelector('.prio-dem').addEventListener('click',async()=>{
       if(v.prioDem)delete v.prioDem;else v.prioDem=true;
       await saveV();rPlan();
@@ -1765,7 +1807,7 @@ function rPlan(){
     } else if(urg.niv>0){
       bandeau='<div style="background:'+urg.c+';color:#fff;font-size:10px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:6px 6px 0 0;display:flex;align-items:center;gap:5px">'+(urg.niv===3?'⚡':urg.niv===2?'🔴':'⏳')+' '+urg.txt+'</div>';
     }
-    card.innerHTML=bandeau+'<div class="plan-card-h"><div class="plan-prio '+(actuelle?'orange':'vert')+'"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px">'+demHtml+'<span class="dot" style="background:'+getCCBackground(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+(isFige?'<span style="font-family:var(--mono);font-size:13px;color:var(--acc);font-weight:600">'+v.cot+'</span><span style="font-size:10px;color:#f97316">🔒 figé</span>':'<select class="cot-sel" style="font-size:12px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:1px 4px;background:var(--s2);color:var(--t1);cursor:pointer"><option value="">— cotation</option>'+cotOptions+(actuelle?'<option value="__DEM__">⊘ Démontage seul</option>':'')+'</select>')+'</div><div class="plan-reason" style="margin-top:2px">'+(actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture')+'</div></div><div class="plan-actions">'+((actuelle&&actuelle.s==='A démonter')?'<button class="plan-action-btn prio-dem-ouv" title="Priorité démontage de l\'ancienne voie (rose fluo à l\'impression)" style="'+(actuelle.prioDem?'background:#ec4899;color:#fff;border-color:#ec4899':'')+'">🎯</button><button class="plan-action-btn done-old" title="Vieille voie descendue → archiver et laisser ouverture pure" style="color:#16a34a">⬇</button>':'')+'<button class="plan-action-btn attente-btn" title="Mettre en attente (à ouvrir plus tard, ex: pas les prises)">⏸</button><button class="plan-action-btn lock-btn" title="'+(isFige?'Défiger':'Figer')+'" style="'+(isFige?'color:#f97316;border-color:#f97316':'')+'">'+( isFige?'🔒':'🔓')+'</button><button class="plan-action-btn regen-btn" title="Regénérer" style="'+(isFige?'opacity:.3':'')+'">↻</button><button class="plan-action-btn del">🗑</button></div></div><div class="plan-footer"></div>';
+    card.innerHTML=bandeau+'<div class="plan-card-h"><div class="plan-prio '+(actuelle?'orange':'vert')+'"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px">'+demHtml+'<span class="dot" style="background:'+getCCBackground(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+(isFige?'<span style="font-family:var(--mono);font-size:13px;color:var(--acc);font-weight:600">'+v.cot+'</span><span style="font-size:10px;color:#f97316">🔒 figé</span>':'<select class="cot-sel" style="font-size:12px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:1px 4px;background:var(--s2);color:var(--t1);cursor:pointer"><option value="">— cotation</option>'+cotOptions+(actuelle?'<option value="__DEM__">⊘ Démontage seul</option>':'')+'</select>')+'</div><div class="plan-reason" style="margin-top:2px">'+(actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture')+'</div></div><div class="plan-actions"><button class="plan-action-btn" onclick="expliquerVoie(\''+v.id+'\')" title="Expliquer ce choix (cotation + démontage)">💬</button>'+((actuelle&&actuelle.s==='A démonter')?'<button class="plan-action-btn prio-dem-ouv" title="Priorité démontage de l\'ancienne voie (rose fluo à l\'impression)" style="'+(actuelle.prioDem?'background:#ec4899;color:#fff;border-color:#ec4899':'')+'">🎯</button><button class="plan-action-btn done-old" title="Vieille voie descendue → archiver et laisser ouverture pure" style="color:#16a34a">⬇</button>':'')+'<button class="plan-action-btn attente-btn" title="Mettre en attente (à ouvrir plus tard, ex: pas les prises)">⏸</button><button class="plan-action-btn lock-btn" title="'+(isFige?'Défiger':'Figer')+'" style="'+(isFige?'color:#f97316;border-color:#f97316':'')+'">'+( isFige?'🔒':'🔓')+'</button><button class="plan-action-btn regen-btn" title="Regénérer" style="'+(isFige?'opacity:.3':'')+'">↻</button><button class="plan-action-btn del">🗑</button></div></div><div class="plan-footer"></div>';
     const cotSel=card.querySelector('.cot-sel');if(cotSel)cotSel.addEventListener('change',async e=>{
       if(e.target.value==='__DEM__'){
         // Démontage seul: retirer cette ouverture, garder juste la vieille voie à démonter.
@@ -2200,6 +2242,7 @@ async function regenLigneAuto(p, raison, ct, interdits){
     const respecteEcart=iNew>=0&&!restentSurCorde.some(c=>Math.abs(COT.indexOf(c)-iNew)<2);
     if(m&&m[1]&&cotValidePourCorde(p.corde,m[1])&&!interditsAJour.includes(m[1])&&respecteEcart){
       voie.cot=m[1];
+      const mr=reply.match(/"raison"\s*:\s*"([^"]+)"/);if(mr)voie.raisonCot=mr[1];
       console.log('Auto-corrigé C'+p.corde+' '+p.couleur+': '+p.cotNew+' → '+m[1]);
     } else {
       // Fallback déterministe: l'IA a échoué → le code choisit lui-même la meilleure cotation
@@ -2764,10 +2807,11 @@ async function genPlanFull(){
       if(ouverturePureSansCot&&!ex){
         // Coter l'ouverture pure existante en conservant sa couleur
         ouverturePureSansCot.cot=p.cotNew;
+        if(p.raison)ouverturePureSansCot.raisonCot=p.raison;
       } else if(ex){
-        if(!ex.fige)ex.cot=p.cotNew;
+        if(!ex.fige){ex.cot=p.cotNew;if(p.raison)ex.raisonCot=p.raison;}
       } else {
-        V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
+        V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:'',raisonCot:p.raison||''});
       }
       // Si cette proposition remplace une vieille voie (même corde+couleur, statut Actuelle),
       // la faire passer automatiquement en "A démonter" pour que le planning reste cohérent
