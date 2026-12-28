@@ -418,7 +418,7 @@ body[data-role=ouvreur] #view-planning .outils,body[data-role=lecteur] #view-pla
 <nav aria-label="Navigation principale">
   <div class="logo">ECT<small>Ouvertures Grande Salle</small></div>
   <button class="nb" data-r="accueil" onclick="rubrique('accueil')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-6v-6h-4v6H4z"/></svg>Accueil</button>
-  <button class="nb" data-r="planning" onclick="rubrique('planning')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v15H5zM5 9.5h14M9 3v4M15 3v4M8.5 14l2.2 2.2L15.5 12"/></svg>Planning</button>
+  <button class="nb" data-r="planning" onclick="rubrique('planning')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 10A8 8 0 0 0 5.300 7.500L4 9M4 4v5h5M4.500 14a8 8 0 0 0 14.200 2.500L20 15M20 20v-5h-5"/></svg>Rotations</button>
   <button class="nb" data-r="mur" onclick="rubrique('mur')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v18M12 3v18M18 3v18"/><circle cx="6" cy="9" r="2.4" fill="currentColor"/><circle cx="12" cy="15" r="2.4" fill="currentColor"/><circle cx="18" cy="7" r="2.4" fill="currentColor"/></svg>Mur</button>
   <button class="nb" data-r="equipe" onclick="rubrique('equipe')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3 20c0-4 2.6-6 6-6s6 2 6 6M15.5 5.2a3.4 3.4 0 0 1 0 5.8M17.5 14.4c2.2.7 3.5 2.600 3.500 5.600"/></svg>Équipe<span class="pastille" id="nb-notes"></span></button>
   <button class="nb" data-r="plus" onclick="rubrique('plus')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Plus</button>
@@ -440,7 +440,7 @@ body[data-role=ouvreur] #view-planning .outils,body[data-role=lecteur] #view-pla
     <button class="btn btnp chef-only" onclick="ouvrirAjout('ouvrir')">Ajouter une voie</button>
     <button class="btn chef-only" onclick="ouvrirAttribution()">Attribuer</button>
     <button class="btn chef-only" onclick="ouvrirDemontages()">Démontages</button>
-    <button class="btn chef-only" id="btn-gen" onclick="ouvrirGeneration()">Générer planning</button><input type="hidden" id="nb-voies-cible" value="12">
+    <button class="btn chef-only" id="btn-gen" onclick="ouvrirGeneration()">Proposer des rotations</button><input type="hidden" id="nb-voies-cible" value="12">
     <span class="fin" style="display:inline-flex;gap:6px;align-items:center"><select onchange="TRI_PLAN=this.value;rPlan()" aria-label="Trier" style="width:auto"><option value="urgence">Urgentes d'abord</option><option value="corde">Par corde</option></select>
     <details class="menu"><summary aria-label="Autres actions">⋯</summary><div><button class="mi" onclick="printPlan()">Imprimer</button><button class="mi chef-only" id="btn-regen" onclick="regenAll()">Refaire toutes les cotations</button></div></details></span>
   </div>
@@ -490,7 +490,7 @@ body[data-role=ouvreur] #view-planning .outils,body[data-role=lecteur] #view-pla
       <button class="btn btnp" onclick="saveReglesEdit()" style="font-size:13px">Enregistrer ✓</button>
     </div>
   </div>
-  <div style="font-size:13px;color:var(--t2);margin-bottom:12px">Ces règles définissent les cotations autorisées par corde. Elles sont utilisées par l'IA lors de la génération du planning.</div>
+  <div style="font-size:13px;color:var(--t2);margin-bottom:12px">Ces règles définissent les cotations autorisées par corde. Elles sont utilisées par l'IA pour proposer les rotations.</div>
   <div style="background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:12px;margin-bottom:14px">
     <div style="font-size:13px;font-weight:600;margin-bottom:4px">🧊 Cordes gelées (chantier à venir)</div>
     <div style="font-size:13px;color:var(--t2);margin-bottom:8px">Le générateur ignore totalement ces cordes : aucune ouverture ni démontage proposé dessus, jusqu'à ce que tu les retires. Sépare les numéros par des virgules (ex: 24, 25, 26).</div>
@@ -830,7 +830,7 @@ async function saveCordesGelees(){
   });
   if(nettoye){try{await saveV();}catch(e){} if(typeof all==='function')all(); if(typeof rPlan==='function')rPlan();}
   renderCordesGelees();
-  const suffixe=nettoye?(' ✓ ('+nettoye+' voie(s) de planning retirée(s))'):' ✓';
+  const suffixe=nettoye?(' ✓ ('+nettoye+' voie(s) retirée(s) des rotations)'):' ✓';
   toast(CORDES_GELEES.length?('Cordes gelées: C'+CORDES_GELEES.join(', C')+suffixe):'Aucune corde gelée');
 }
 function renderCordesGelees(){
@@ -1055,7 +1055,7 @@ let ouCourant=null;
 // ═══════════════════════════════════════════════════════════════════
 const RUBRIQUES={
   accueil:{l:'',v:[['accueil','']]},
-  planning:{l:'Planning',v:[['planning','']]},
+  planning:{l:'Rotations',v:[['planning','']]},
   mur:{l:'Mur',v:[['salle','Plan'],['voies','Liste'],['verif','Vérif']]},
   equipe:{l:'Équipe',v:[['calendrier','Calendrier'],['ouvreurs','Ouvreurs'],['notes','Notes']]},
   plus:{l:'Plus',v:[['stats','Équilibre'],['avis','Avis clients'],['regles','Règles'],['corbeille','Corbeille'],['api','Clé API','chef-only']]},
@@ -1132,7 +1132,7 @@ function rAccueil(){
     n=ouv.filter(v=>v.cot&&(!v.ou||!v.dateCible)&&v.ou!=='Invité').length;aj(n,s(n,'ouverture à attribuer','ouvertures à attribuer'),'ouvrirAttribution()');
     n=dem.filter(v=>!v.demDate).length;aj(n,s(n,'démontage à planifier','démontages à planifier'),'ouvrirDemontages()');
     n=V.filter(v=>isProvisoire(v)).length;aj(n,s(n,'cotation à confirmer','cotations à confirmer'),"filtrerVoies('prov')");
-    n=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1.5).length;aj(n,s(n,'voie à plus de 150 % d\'usure, hors planning','voies à plus de 150 % d\'usure, hors planning'),"filtrerVoies('old')");
+    n=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1.5).length;aj(n,s(n,'voie à plus de 150 % d\'usure, hors rotations','voies à plus de 150 % d\'usure, hors rotations'),"filtrerVoies('old')");
   }else if(moi){
     let n=ouv.filter(v=>v.ou===moi).length;aj(n,s(n,'voie à ouvrir à ton nom','voies à ouvrir à ton nom'),"gv('planning')");
     n=dem.filter(v=>v.demPar===moi).length;aj(n,s(n,'voie à démonter','voies à démonter'),'maFiche()');
@@ -1176,7 +1176,7 @@ function closePopup(){document.getElementById('popup').style.display='none';docu
 async function peFaire(q){
   const v=V.find(x=>x.id===peId);if(!v)return;const t='Corde '+v.c+' '+nomCol(v.col).toLowerCase()+' : ';let m;
   if(q==='ok'){v.validated=true;m='cotation confirmée';}
-  if(q==='dem'){v.s='A démonter';delete v.demPlan;autoAddAOuvrir(v);m='à démonter, ouverture ajoutée au planning';}
+  if(q==='dem'){v.s='A démonter';delete v.demPlan;autoAddAOuvrir(v);m='à démonter, ouverture ajoutée aux rotations';}
   if(q==='demseul'){v.s='A démonter';delete v.demPlan;m='à démonter';}
   if(q==='desc'){v.s='Démontée';v.dateDem=TODAY;delete v.demPlan;delete v.prioDem;m='démontée';}
   if(q==='garder'){v.s='Actuelle';delete v.demPlan;delete v.prioDem;delete v.demDate;delete v.demPar;delete v.demAuto;m='reste au mur';}
@@ -1185,7 +1185,7 @@ async function peFaire(q){
 
 function ouvrirGeneration(){
   if(!guard({chef:true}))return;const n=document.getElementById('nb-voies-cible');
-  fenetre('<div class="auth-title">Générer le planning</div><div class="sec" style="margin-bottom:12px;line-height:1.5">Le programme choisit les voies à démonter et propose une cotation pour chaque ouverture. Les voies verrouillées et celles que tu as cotées ne bougent pas.</div><label>Nombre de voies au total</label><input type="number" id="gen-nb" min="1" max="40" value="'+n.value+'"><button class="btn btnp gros" id="gen-go">Générer</button><button class="btn gros" onclick="fermerFenetre()">Annuler</button>');
+  fenetre('<div class="auth-title">Proposer des rotations</div><div class="sec" style="margin-bottom:12px;line-height:1.5">Le programme choisit les voies à démonter et propose une cotation pour chaque ouverture. Les voies verrouillées et celles que tu as cotées ne bougent pas.</div><label>Nombre de voies au total</label><input type="number" id="gen-nb" min="1" max="40" value="'+n.value+'"><button class="btn btnp gros" id="gen-go">Générer</button><button class="btn gros" onclick="fermerFenetre()">Annuler</button>');
   document.getElementById('gen-go').onclick=()=>{n.value=Math.max(1,Math.min(40,parseInt(document.getElementById('gen-nb').value)||12));fermerFenetre();genPlanFull();};
 }
 
@@ -1218,13 +1218,13 @@ function rAjout(){
 async function validerAjout(){
   if(!aj.c||!aj.col){toast('Choisis une corde et une couleur');return;}const c=+aj.c,mur=aj.mode==='mur';
   if(mur&&!aj.cot){toast('Choisis la cotation');return;}
-  if(!mur&&V.some(v=>v.c===c&&v.col===aj.col&&v.s==='A ouvrir')){toast('Cette voie est déjà au planning');return;}
+  if(!mur&&V.some(v=>v.c===c&&v.col===aj.col&&v.s==='A ouvrir')){toast('Cette voie est déjà dans les rotations');return;}
   if(mur){const d=aj.date||TODAY;V.push({id:uid(),c,col:aj.col,cot:aj.cot,s:'Actuelle',n:aj.n.trim(),ou:aj.ou,age:cAge(d),dur:parseInt(aj.dur)||108,date:d});}
   else{
     const o=V.find(v=>v.c===c&&v.col===aj.col&&v.s==='Actuelle');if(o){o.s='A démonter';delete o.demPlan;}
     const v={id:uid(),c,col:aj.col,cot:aj.cot,s:'A ouvrir',n:'',ou:aj.ou,age:0,dur:108,date:''};if(aj.cot)v.cotManuelle=true;if(aj.date)v.dateCible=aj.date;V.push(v);
   }
-  const t='Corde '+c+' '+nomCol(aj.col).toLowerCase()+(mur?' ajoutée au mur':' ajoutée au planning');fermerFenetre();const p=saveV();refreshCurrentView();await p;toast(t);
+  const t='Corde '+c+' '+nomCol(aj.col).toLowerCase()+(mur?' ajoutée au mur':' ajoutée aux rotations');fermerFenetre();const p=saveV();refreshCurrentView();await p;toast(t);
 }
 
 function refreshCurrentView(){
@@ -1437,7 +1437,7 @@ function renderProfil(name){
     if(d<TODAY)return;if(estFerme(d)){toast('Salle fermée ce jour-là');return;}
     const on=SUITE[presence(name,d)||''],n=prevues(name,d).length;
     mettreDispo(name,[d],on);dessiner();
-    if(!on&&n)toast('Retiré — attention, '+n+' voie(s) prévue(s) ce jour-là. Le chef le verra au planning.',4500);
+    if(!on&&n)toast('Retiré — attention, '+n+' voie(s) prévue(s) ce jour-là. Le chef le verra dans les rotations.',4500);
   }:null,dessiner);
   dessiner();
 }
@@ -1463,7 +1463,7 @@ function brancherLimites(name){
     if(!l.min&&!l.max&&!l.parJour&&!l.types){toast('Choisis au moins une limite');return;}
     if((profil(name).limites||[]).some(x=>x.du<=l.au&&l.du<=x.au)){toast('Il y a déjà une limitation sur ces dates : supprime-la d\'abord',3500);return;}
     majProfil(name,q=>{q.limites=(q.limites||[]).filter(x=>x.au>=plusJours(TODAY,-60)&&x.id!==l.id).concat(l);});renderProfil(name);
-    const n=V.filter(v=>v.ou===name&&probleme(v).startsWith('hors')).length;toast(n?'Ajoutée. '+n+' voie(s) à ton nom ne conviennent plus : signalées au planning':'Limitation ajoutée ✓',n?4500:2500);
+    const n=V.filter(v=>v.ou===name&&probleme(v).startsWith('hors')).length;toast(n?'Ajoutée. '+n+' voie(s) à ton nom ne conviennent plus : signalées dans les rotations':'Limitation ajoutée ✓',n?4500:2500);
   };
 }
 function demontageHTML(name,p,dm){
@@ -1651,7 +1651,7 @@ function rAttribution(){
     +(ok.length?'<div class="tit">Proposition ('+ok.length+')</div>'+ok.map((r,i)=>'<label class="ou-row at"><input type="checkbox" data-i="'+i+'" checked><span>'+libPuce(r.v)+'</span><span style="margin-left:auto;text-align:right"><b>'+vfEsc(r.ou)+'</b><br>'+frJour(r.d)+(r.m==='m'||r.m==='a'?' ('+MOMENTS[r.m].c+')':'')+(r.avant?'<br><span style="color:var(--dem)">avant : '+vfEsc(r.avant.pb)+'</span>':'')+'</span></label>').join(''):'<div style="color:var(--t2);margin:8px 0">'+(res.length?'Aucune voie ne peut être attribuée sur cette période.':'Aucune voie cotée à attribuer.')+'</div>')
     +(non.length?'<div class="tit" style="margin-top:14px">Sans solution ('+non.length+')</div>'+non.map(r=>'<div class="ou-row at"><span>'+libPuce(r.v)+'</span><span style="margin-left:auto;text-align:right;color:var(--dem);max-width:55%">'+vfEsc(r.raison)+'</span></div>').join(''):'')
     +(rem.length?'<div class="tit" style="margin-top:14px">À savoir</div>'+rem.map(o=>'<div class="ou-row"><span><b>'+vfEsc(o.name)+'</b> : '+vfEsc(profil(o.name).remarque)+'</span></div>').join(''):'')
-    +(sansCot?'<div style="font-size:12px;color:var(--t2);margin-top:10px">'+sansCot+' voie(s) sans cotation ignorée(s) : génère le planning d\'abord.</div>':'')
+    +(sansCot?'<div style="font-size:12px;color:var(--t2);margin-top:10px">'+sansCot+' voie(s) sans cotation ignorée(s) : propose des rotations d\'abord.</div>':'')
     +(ok.length?'<button class="btn btnp gros" id="at-ok">Appliquer</button>':'')+'<button class="btn gros" onclick="fermerFenetre()">Annuler</button>',true);
   const g=i=>document.getElementById(i);
   g('at-du').onchange=e=>{if(!e.target.value)return;attr.du=e.target.value<TODAY?TODAY:e.target.value;if(attr.au<attr.du)attr.au=attr.du;rAttribution();};
@@ -2162,7 +2162,7 @@ async function ajouterVoiePlanning(id){
     V.push({id:uid(),c:v.c,col:v.col,cot:'',s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
   }
   await saveV();all();
-  toast('C'+v.c+' '+v.col+' ajoutée au planning');
+  toast('C'+v.c+' '+v.col+' ajoutée aux rotations');
 }
 
 // Crée une NOUVELLE voie à ouvrir (corde + couleur choisies), sans cotation ni démontage derrière.
@@ -2334,7 +2334,7 @@ function raisonDemontage(v){
   if(!v)return '';
   const us=Math.round((v.age||0)/(v.dur||108)*100);
   const prio=v.prioDem?' · priorité que tu as marquée 🎯':'';
-  if(v.s==='A démonter'&&!v.demPlan)return 'Mise à démonter à la main, pas par le planning. Usure : '+us+'% ('+v.age+' j)'+prio+'.';
+  if(v.s==='A démonter'&&!v.demPlan)return 'Mise à démonter à la main, pas par le programme. Usure : '+us+'% ('+v.age+' j)'+prio+'.';
   if(us>=130)return 'Très usée : '+us+'% de sa durée de vie estimée ('+v.age+' j posée, cycle '+(v.dur||108)+' j)'+prio+'.';
   if(us>=100)return 'Usée : '+us+'% de sa durée de vie estimée ('+v.age+' j posée)'+prio+'.';
   return 'Rotation de la corde : '+v.age+' j ('+us+'%), descendue pour rafraîchir le secteur ou laisser place à une nouvelle ouverture'+prio+'.';
@@ -2388,7 +2388,7 @@ function rPlanCartes(){
   const btnRegen=document.getElementById('btn-regen');if(btnRegen)btnRegen.style.display=nb>0?'':'none';
   const cont=document.getElementById('plan-cards');if(!cont)return;cont.innerHTML='';
   const demSeulsCount=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.s==='A ouvrir'&&!a.enAttente&&(a.demId===v.id||(!a.demId&&a.c===v.c&&a.col===v.col)))).length;
-  if(!nb&&!demSeulsCount){cont.innerHTML='<div class="plan-empty"><div class="plan-empty-icon">🗓</div><div class="plan-empty-title">Aucune voie à ouvrir</div><div style="font-size:12px;margin-top:4px">Ajoute une voie, ou laisse le programme proposer avec « Générer planning »</div></div>';return;}
+  if(!nb&&!demSeulsCount){cont.innerHTML='<div class="plan-empty"><div class="plan-empty-icon">🗓</div><div class="plan-empty-title">Aucune voie à ouvrir</div><div style="font-size:12px;margin-top:4px">Ajoute une voie, ou laisse le programme proposer avec « Proposer des rotations »</div></div>';return;}
   // Cartes de DÉMONTAGE SEUL (voies À démonter sans ouverture derrière)
   const demSeuls=V.filter(v=>v.s==='A démonter'&&!V.some(a=>a.s==='A ouvrir'&&!a.enAttente&&(a.demId===v.id||(!a.demId&&a.c===v.c&&a.col===v.col)))).sort((a,b)=>a.c-b.c);
   // Trier les démontages seuls par urgence (les plus vieilles d'abord)
@@ -2415,7 +2415,7 @@ function rPlanCartes(){
         V.push({id:uid(),c:v.c,col:v.col,cot:'',s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
       }
       await saveV();all();rPlan();
-      toast('C'+v.c+' '+v.col+' — ouverture rajoutée (à coter au prochain planning)');
+      toast('C'+v.c+' '+v.col+' — ouverture rajoutée (à coter à la prochaine proposition)');
     });
     card.querySelector('.done-dem').addEventListener('click',async()=>{
       // Marquer la voie comme réellement descendue → passe en Démontée (historique)
@@ -2453,7 +2453,7 @@ function rPlanCartes(){
       bandeau='<div style="background:'+urg.c+';color:#fff;font-size:13px;font-weight:700;padding:2px 8px;border-radius:6px 6px 0 0;display:flex;align-items:center;gap:5px">'+(urg.niv===3?'⚡':urg.niv===2?'🔴':'⏳')+' '+urg.txt+'</div>';
     }
     card.innerHTML='<div class="pc">'+(isFige?prise({col:v.col,cot:v.cot,s:''},'xl'):'<select class="cot-sel prise xl" style="'+styleCol(v.col)+'" aria-label="Cotation"><option value="">?</option>'+cotOptions+(actuelle?'<option value="__DEM__">Démonter sans rouvrir</option>':'')+'</select>')+'<div class="plan-info"><div class="pc-t">Corde '+v.c+' '+nomCol(v.col).toLowerCase()+(alerteProche?' <span class="tag r">trop proche du '+alerteProche+' de la corde</span>':urg.niv===2?' <span class="tag r">comble un manque</span>':urg.niv===1?' <span class="tag o">ancienne très usée</span>':'')+(isFige?' <span class="tag">verrouillée</span>':'')+(nbNotes(v.id)?' <span class="tag o">'+nbNotes(v.id)+' note'+(nbNotes(v.id)>1?'s':'')+'</span>':'')+'</div><div class="pc-s">'+(actuelle?'remplace '+prise(actuelle.s==='A démonter'?{col:actuelle.col,cot:actuelle.cot,s:''}:actuelle,'s')+(actuelle.c!==v.c?' de la corde '+actuelle.c:'')+' de '+actuelle.age+' jours'+(actuelle.prioDem?' <span class="tag o">démontage prioritaire</span>':''):'corde libre, rien à démonter')+'</div></div>'
-      +menuCarte(v,((actuelle&&actuelle.s==='A démonter')?'<button class="plan-action-btn done-old">Ancienne voie descendue</button><button class="plan-action-btn prio-dem-ouv">'+(actuelle.prioDem?'Retirer la priorité de démontage':'Démonter l\'ancienne en priorité')+'</button>':'')+'<button class="plan-action-btn lock-btn">'+(isFige?'Déverrouiller':'Verrouiller')+'</button><button class="plan-action-btn regen-btn">Proposer une autre cotation</button><button class="plan-action-btn attente-btn">Mettre en attente</button><button class="plan-action-btn del">Retirer du planning</button>')+'</div><div class="plan-footer"></div>';
+      +menuCarte(v,((actuelle&&actuelle.s==='A démonter')?'<button class="plan-action-btn done-old">Ancienne voie descendue</button><button class="plan-action-btn prio-dem-ouv">'+(actuelle.prioDem?'Retirer la priorité de démontage':'Démonter l\'ancienne en priorité')+'</button>':'')+'<button class="plan-action-btn lock-btn">'+(isFige?'Déverrouiller':'Verrouiller')+'</button><button class="plan-action-btn regen-btn">Proposer une autre cotation</button><button class="plan-action-btn attente-btn">Mettre en attente</button><button class="plan-action-btn del">Retirer des rotations</button>')+'</div><div class="plan-footer"></div>';
     const cotSel=card.querySelector('.cot-sel');if(cotSel)cotSel.addEventListener('change',async e=>{
       if(!guard({voie:v})){rPlan();return;}
       if(e.target.value==='__DEM__'){
@@ -2509,7 +2509,7 @@ function rPlanCartes(){
       regenLigne(v.id);
     });
     card.querySelector('.plan-action-btn.del').addEventListener('click',async()=>{
-      // Retirer du planning : supprimer la voie À ouvrir de V
+      // Retirer des rotations : supprimer la voie À ouvrir de V
       // Si elle avait une vieille voie correspondante passée en "A démonter" pour ce remplacement,
       // celle-ci doit redevenir "Actuelle" puisque le remplacement est annulé.
       const vieilleADemonter=demontageDe(v);
@@ -2518,7 +2518,7 @@ function rPlanCartes(){
       }
       V=V.filter(x=>x.id!==v.id);
       await saveV();all();rPlan();
-      toast('C'+v.c+' '+v.col+' retiré du planning'+(vieilleADemonter?' — ancienne voie restaurée':''));
+      toast('C'+v.c+' '+v.col+' retirée des rotations'+(vieilleADemonter?' — ancienne voie restaurée':''));
     });
     const footer=card.querySelector('.plan-footer');
     // ── Ouvreur assigné + commentaire (groupe à gauche, pousse les boutons à droite) ──
@@ -2562,12 +2562,12 @@ function rPlanCartes(){
   if(enAttente.length){
     const sep=document.createElement('div');
     sep.style.cssText='margin:18px 0 8px;padding-top:12px;border-top:2px dashed var(--b2);font-size:13px;font-weight:700;color:var(--t2);';
-    sep.innerHTML='⏸ En attente ('+enAttente.length+') — hors planning, à ouvrir plus tard';
+    sep.innerHTML='⏸ En attente ('+enAttente.length+') — hors rotations, à ouvrir plus tard';
     cont.appendChild(sep);
     enAttente.forEach(v=>{
       const card=document.createElement('div');card.className='plan-card';card.dataset.vid=v.id;card.style.borderLeft='4px solid #94a3b8';card.style.opacity='.8';
-      card.innerHTML='<div class="pc">'+prise({col:v.col,cot:v.cot,s:''},'xl')+'<div class="plan-info"><div class="pc-t">Corde '+v.c+' '+nomCol(v.col).toLowerCase()+'</div><div class="pc-s">'+vfEsc(v.attenteNote||'à ouvrir plus tard')+'</div></div>'+menuCarte(v,'<button class="plan-action-btn reactiver">Remettre au planning</button><button class="plan-action-btn del-att">Supprimer</button>')+'</div>';
-      card.querySelector('.reactiver').addEventListener('click',async()=>{delete v.enAttente;delete v.attenteNote;await saveV();all();rPlan();toast('C'+v.c+' '+v.col+' remise dans le planning');});
+      card.innerHTML='<div class="pc">'+prise({col:v.col,cot:v.cot,s:''},'xl')+'<div class="plan-info"><div class="pc-t">Corde '+v.c+' '+nomCol(v.col).toLowerCase()+'</div><div class="pc-s">'+vfEsc(v.attenteNote||'à ouvrir plus tard')+'</div></div>'+menuCarte(v,'<button class="plan-action-btn reactiver">Remettre dans les rotations</button><button class="plan-action-btn del-att">Supprimer</button>')+'</div>';
+      card.querySelector('.reactiver').addEventListener('click',async()=>{delete v.enAttente;delete v.attenteNote;await saveV();all();rPlan();toast('C'+v.c+' '+v.col+' remise dans les rotations');});
       card.querySelector('.del-att').addEventListener('click',async()=>{if(confirm('Supprimer définitivement C'+v.c+' '+v.col+' ?')){V=V.filter(x=>x.id!==v.id);await saveV();all();rPlan();toast('Voie supprimée');}});
       cont.appendChild(card);
     });
@@ -3123,7 +3123,7 @@ async function genPlanFull(){
   const sansOuv=cotsSansOuvreur();if(sansOuv.length)lignes.push('COTATIONS_SANS_OUVREUR_DISPONIBLE (4 prochaines semaines): '+sansOuv.join(', ')+' → a eviter, sauf manque critique');
   lignes.push('CORDES_DEJA_A_OUVRIR: '+cordesDejaOuv.join(', '));
   lignes.push('ELITE_>=8b: '+eliteN+(eliteN>=2?' → NE PAS proposer >=8b':''));
-  if(!lignes.length){hideLoad();btn.disabled=false;btn.textContent='Générer planning';toast('Encode des voies À ouvrir d abord');return;}
+  if(!lignes.length){hideLoad();btn.disabled=false;btn.textContent='Proposer des rotations';toast('Encode des voies À ouvrir d abord');return;}
 
   // ═══════════════════════════════════════════════════════════════════
   // BUDGET DE COTATIONS — calcul déterministe de la répartition CIBLE
@@ -3946,11 +3946,11 @@ async function genPlanFull(){
     await saveV();all();rPlan();hideLoad();
     const nbTotal=planFiltre.length+violations.length;
     const msg=violations.length>0
-      ?'Planning généré — '+planFiltre.length+'/'+nbTotal+' voies ✓ ('+violations.length+' corrigées auto)'
-      :'Planning généré — '+planFiltre.length+' voies ✓';
+      ?'Rotations proposées : '+planFiltre.length+'/'+nbTotal+' voies ✓ ('+violations.length+' corrigées auto)'
+      :'Rotations proposées : '+planFiltre.length+' voies ✓';
     toast(msg);
   }catch(e){hideLoad();toast('Erreur: '+e.message);console.error(e);}
-  btn.disabled=false;btn.textContent='Générer planning';
+  btn.disabled=false;btn.textContent='Proposer des rotations';
 }
 
 async function regenAll(){if(!guard({chef:true}))return;V.filter(v=>v.s==='A ouvrir'&&!v.fige).forEach(v=>v.cot='');await saveV();genPlanFull();}
@@ -4008,9 +4008,9 @@ function printPlan(){
   const manqueCol=manquesP.length?'<div style="flex:1;min-width:250px;padding:8px 11px;border:1px solid #e0a000;border-radius:6px;background:#fff8e6;-webkit-print-color-adjust:exact;print-color-adjust:exact"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#7a5a00;margin-bottom:6px">⚠ Manques — à ouvrir en priorité</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+manquesP.map(x=>chip(x.c,'−'+x.m,x.m>=2?'#dc2626':'#ea580c')).join('')+'</div></div>':'';
   const surplusCol=surplusP.length?'<div style="flex:1;min-width:250px;padding:8px 11px;border:1px solid #94a3b8;border-radius:6px;background:#f1f5f9;-webkit-print-color-adjust:exact;print-color-adjust:exact"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#475569;margin-bottom:6px">⊕ Surplus — déjà en trop</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+surplusP.map(x=>chip(x.c,'+'+x.m,'#2563eb')).join('')+'</div></div>':'';
   const manquesBloc=(manquesP.length||surplusP.length)?'<div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px">'+manqueCol+surplusCol+'</div>':'';
-  const html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Planning ECT GS</title><style>'+css+'</style></head><body>'
+  const html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Rotations ECT GS</title><style>'+css+'</style></head><body>'
     +'<button class="close" onclick="'+closePrintFn+'">✕ Fermer</button>'
-    +'<h1>Planning des rotations — GS ECT LLN</h1>'
+    +'<h1>Rotations — GS ECT LLN</h1>'
     +'<div class="sub">'+TODAY+' &nbsp;·&nbsp; '+aOuvrir.length+' à ouvrir'+(demSeuls.length?' + '+demSeuls.length+' démontage(s)':'')+' &nbsp;·&nbsp; <button class="print-btn" onclick="window.print()" style="background:#222;color:white;border:none;border-radius:3px;padding:3px 12px;cursor:pointer;font-size:11px">🖨 Imprimer</button></div>'
     +(V.some(x=>x.s==='A démonter'&&x.prioDem)?'<div style="font-size:12px;color:#444;margin:-4px 0 10px;display:flex;align-items:center;gap:7px"><span style="display:inline-block;width:24px;height:14px;border-radius:3px;background:'+PRIO_BG+';-webkit-print-color-adjust:exact;print-color-adjust:exact"></span><b style="color:#db2777">★</b> Lignes en rose = voies à démonter en priorité</div>':'')
     +manquesBloc
@@ -4195,7 +4195,7 @@ function rStats(){
         const manquesCombles=manquesSec.filter(cot=>voiesOuvCot.some(v=>v.cot===cot));
         const manquesRestants=manquesSec.filter(cot=>!voiesOuvCot.some(v=>v.cot===cot));
         if(manquesCombles.length){
-          h+='<div style="font-size:13px;color:var(--acc);margin-top:2px">✓ Planning comble: '+manquesCombles.join(', ')+'</div>';
+          h+='<div style="font-size:13px;color:var(--acc);margin-top:2px">✓ Les rotations comblent: '+manquesCombles.join(', ')+'</div>';
         }
         if(manquesRestants.length&&voiesOuv.length){
           h+='<div style="font-size:13px;color:var(--dem);margin-top:1px">Encore absent après: '+manquesRestants.join(', ')+'</div>';
