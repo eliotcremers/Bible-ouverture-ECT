@@ -200,7 +200,7 @@ label.at{text-transform:none;letter-spacing:0;font-weight:400;color:var(--t1);cu
 .cal-j small{font-size:10px}
 .cal-j em{font-style:normal;display:flex;flex-wrap:wrap;gap:2px;font-size:10px;color:var(--t2)}
 .cal-j u{text-decoration:none;color:#fff;font-size:9px;font-weight:600;border-radius:3px;padding:0 3px}
-.cal-j.dispo{background:var(--accl);border-color:var(--accb)}
+.cal-j.dispo{background:#a9dbb8;border-color:var(--accb)}
 .cal-j.ferme{background:var(--deml);border-color:var(--demb)}
 .cal-j.passe{opacity:.4!important}
 .cal-j.auj{border:2px solid var(--t1)}
@@ -211,7 +211,9 @@ label.at{text-transform:none;letter-spacing:0;font-weight:400;color:var(--t1);cu
 #ou-detail .ou-av{margin:0}
 .vf-opts{background:rgba(26,24,20,.95)}
 .aide{margin-bottom:8px;font-size:12px;color:var(--t2);line-height:1.45}
-.cal-j.demi{background:linear-gradient(135deg,var(--accl) 50%,var(--s1) 50%)}
+.cal-j{touch-action:manipulation}
+.cal-j.demi-m{background:linear-gradient(to right,#a9dbb8 50%,var(--s1) 50%)}
+.cal-j.demi-a{background:linear-gradient(to right,var(--s1) 50%,#a9dbb8 50%)}
 details summary{cursor:pointer;font-size:13px;padding:6px 0;font-weight:500}
 @media(max-width:760px){
   #ou-profil textarea{font-size:16px}
@@ -1176,7 +1178,6 @@ async function marquerDemontee(id){
   v.s='Démontée';v.dateDem=TODAY;delete v.demPlan;delete v.prioDem;
   const p=saveV();refreshCurrentView();await p;toast('C'+v.c+' '+v.col+' démontée ✓');
 }
-let momentChoisi='1';
 
 function renderProfil(name){
   const el=document.getElementById('ou-profil');if(!el)return;
@@ -1195,8 +1196,8 @@ function renderProfil(name){
     +'<label style="margin-top:10px">Autre chose à savoir</label><textarea id="pf-rem" rows="2" maxlength="300" placeholder="ex: préfère ouvrir à deux"'+dis+'>'+vfEsc(p.remarque||'')+'</textarea><div class="aide">Texte affiché au chef au moment d\'attribuer. Le programme ne le calcule pas.</div></div>'
     +limitesHTML(name,ed)+demontageHTML(name,p,dm)
     +'<div class="fc"><div class="tit">Ouvertures prévues ('+mes.length+')</div>'+(mes.length?mes.map(v=>'<div class="ou-row"><b style="font-family:var(--mono)">C'+v.c+'</b><span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(v.col)+' <span class="ck">'+(v.cot||'?')+'</span><span style="margin-left:auto">'+(v.dateCible?frJour(v.dateCible)+(probleme(v)?' <span style="color:var(--dem)">⚠️ '+vfEsc(probleme(v))+'</span>':''):'<span style="color:var(--t2)">pas de date</span>')+'</span></div>').join(''):'<div style="font-size:12px;color:var(--t2)">Rien pour l\'instant.</div>')+'</div>'
-    +'<div class="fc"><div class="tit">Disponibilités</div>'+(ed?'<div style="font-size:12px;color:var(--t2);margin-bottom:8px">Choisis quand tu viens, puis touche les jours. Retouche un jour pour te retirer.</div><div class="pills" id="pf-mom">'+Object.keys(MOMENTS).map(m=>'<button class="pill'+(m===momentChoisi?' on':'')+'" data-mom="'+m+'">'+MOMENTS[m].l+'</button>').join('')+'</div>':'')+'<div id="pf-cal"></div>'
-    +(ed?'<div class="rep"><span>Tous les</span><select id="rp-j">'+['lundis','mardis','mercredis','jeudis','vendredis','samedis','dimanches'].map((j,i)=>'<option value="'+((i+1)%7)+'">'+j+'</option>').join('')+'</select><span>jusqu\'au</span><input type="date" id="rp-fin" min="'+TODAY+'" value="'+plusJours(TODAY,90)+'"><button class="btn btnp" id="rp-oui">Dispo</button><button class="btn" id="rp-non">Me retirer</button></div>':'')+'</div>';
+    +'<div class="fc"><div class="tit">Disponibilités</div>'+(ed?'<div style="font-size:12px;color:var(--t2);margin-bottom:8px">Touche un jour : 1 fois = toute la journée, 2 fois = matin / début d\'aprem, 3 fois = après-midi, 4 fois = pas là.</div>':'')+'<div id="pf-cal"></div>'
+    +(ed?'<div class="rep"><span>Tous les</span><select id="rp-j" aria-label="Jour">'+['lundis','mardis','mercredis','jeudis','vendredis','samedis','dimanches'].map((j,i)=>'<option value="'+((i+1)%7)+'">'+j+'</option>').join('')+'</select><select id="rp-m" aria-label="Moment">'+Object.keys(MOMENTS).map(m=>'<option value="'+m+'">'+MOMENTS[m].l.toLowerCase()+'</option>').join('')+'</select><span>jusqu\'au</span><input type="date" id="rp-fin" min="'+TODAY+'" value="'+plusJours(TODAY,90)+'"><button class="btn btnp" id="rp-oui">Dispo</button><button class="btn" id="rp-non">Me retirer</button></div>':'')+'</div>';
   if(ed){
     const sauver=(id,fn)=>{document.getElementById(id).onchange=e=>{const x=e.target.value;majProfil(name,q=>fn(q,x));toast('Fiche mise à jour ✓');};};
     sauver('pf-min',(q,x)=>{if(x)q.min=x;else delete q.min;});
@@ -1206,7 +1207,6 @@ function renderProfil(name){
     relire('pf-fac',(q,x)=>{if(x)q.facile=x;else delete q.facile;});
     relire('pf-moy',(q,x)=>{if(x)q.moyenne=x;else delete q.moyenne;});
     sauver('pf-rem',(q,x)=>{if(x.trim())q.remarque=x.trim();else delete q.remarque;});
-    el.querySelectorAll('[data-mom]').forEach(b=>b.onclick=()=>{momentChoisi=b.dataset.mom;el.querySelectorAll('[data-mom]').forEach(x=>x.classList.toggle('on',x===b));});
     brancherLimites(name);
     el.querySelectorAll('.t-base [data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t,on=!b.classList.contains('on');b.classList.toggle('on',on);
       majProfil(name,q=>{q.types=(q.types||[]).filter(x=>x!==t);if(on)q.types.push(t);});});
@@ -1214,17 +1214,17 @@ function renderProfil(name){
       const j=+document.getElementById('rp-j').value,fin=document.getElementById('rp-fin').value;if(!fin)return;
       const max=plusJours(TODAY,731),l=[];for(let d=TODAY;d<=fin&&d<=max;d=plusJours(d,1))if(new Date(d+'T12:00').getDay()===j&&!(on&&estFerme(d)))l.push(d);
       if(!l.length){toast('Aucun jour dans cette période');return;}
-      mettreDispo(name,l,on?momentChoisi:null);dessiner();toast(l.length+' jour(s) '+(on?'ajouté(s) ✓':'retiré(s)'));
+      mettreDispo(name,l,on?document.getElementById('rp-m').value:null);dessiner();toast(l.length+' jour(s) '+(on?'ajouté(s) ✓':'retiré(s)'));
     };
     document.getElementById('rp-oui').onclick=()=>rep(true);document.getElementById('rp-non').onclick=()=>rep(false);
   }
   const dessiner=()=>grille(document.getElementById('pf-cal'),d=>{
     const m=momentDe(name,d),n=prevues(name,d).length,k=demPrevus(name,d).length;
-    return{cls:m?'dispo'+(m==='m'||m==='a'?' demi':''):'',txt:[m?MOMENTS[m].c:'',n?n+' voie'+(n>1?'s':''):'',k?k+' dém.':''].filter(Boolean).join('<br>')};
+    return{cls:m?'dispo'+(m==='m'||m==='a'?' demi-'+m:''):'',txt:[m?MOMENTS[m].c:'',n?n+' voie'+(n>1?'s':''):'',k?k+' dém.':''].filter(Boolean).join('<br>')};
   },ed?d=>{
     if(d<TODAY)return;if(estFerme(d)){toast('Salle fermée ce jour-là');return;}
-    const on=String((profil(name).dispos||{})[d]||'')!==momentChoisi,n=prevues(name,d).length;
-    mettreDispo(name,[d],on?momentChoisi:null);dessiner();
+    const on={'':'1',1:'m',m:'a',a:null}[(profil(name).dispos||{})[d]||''],n=prevues(name,d).length;
+    mettreDispo(name,[d],on);dessiner();
     if(!on&&n)toast('Retiré — attention, '+n+' voie(s) prévue(s) ce jour-là. Le chef le verra au planning.',4500);
   }:null,dessiner);
   dessiner();
