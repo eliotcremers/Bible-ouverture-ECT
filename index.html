@@ -210,7 +210,12 @@ label.at{text-transform:none;letter-spacing:0;font-weight:400;color:var(--t1);cu
 .nb{padding:10px 11px}
 #ou-detail .ou-av{margin:0}
 .vf-opts{background:rgba(26,24,20,.95)}
+.aide{margin-bottom:8px;font-size:12px;color:var(--t2);line-height:1.45}
+.cal-j.demi{background:linear-gradient(135deg,var(--accl) 50%,var(--s1) 50%)}
+details summary{cursor:pointer;font-size:13px;padding:6px 0;font-weight:500}
 @media(max-width:760px){
+  #ou-profil textarea{font-size:16px}
+  .pill{padding:7px 12px}
   nav{flex-wrap:nowrap;overflow-x:auto;padding:0 4px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
   .nb{flex-shrink:0;padding:12px 11px}
   #auth-btn{position:sticky;right:-4px;background:var(--s1);box-shadow:-8px 0 10px var(--s1);order:9}
@@ -292,6 +297,7 @@ label.at{text-transform:none;letter-spacing:0;font-weight:400;color:var(--t1);cu
     <button class="btn btnp chef-only" id="btn-gen" onclick="genPlanFull()">🗓 Générer planning</button>
     <button class="btn chef-only" id="btn-regen" onclick="regenAll()" style="display:none">🔄 Regénérer tout</button>
     <button class="btn chef-only" onclick="ouvrirAttribution()">👥 Attribuer</button>
+    <button class="btn chef-only" onclick="ouvrirDemontages()">⬇ Démontages</button>
     <button class="btn" onclick="printPlan()">🖨 Imprimer</button>
     <span style="display:inline-flex;gap:4px;align-items:center;font-size:11px">
       <span style="color:var(--t2)">Tri:</span>
@@ -955,6 +961,7 @@ function modifPermise(av,ap,liees){
   const ch=champsChanges(av,ap);
   if(av.ou===moi)return !ch.includes('ou')||!ap.ou;                            // sa voie : tout, sauf la donner à un autre
   if(ch.every(k=>k==='validated'||k==='lastCheck')&&ap.validated)return true;   // validation en salle
+  if(av.demPar===moi&&av.s==='A démonter'&&ap.s==='Démontée'&&ch.every(k=>['s','dateDem','demPlan','prioDem'].includes(k)))return true; // démontage confié
   return liees.has(av.id)&&ch.every(k=>['s','dateDem','demPlan','prioDem'].includes(k)); // ancienne voie derrière son ouverture
 }
 // Annule les modifs non permises. Renvoie true si tout était permis.
@@ -1068,61 +1075,194 @@ function majProfil(name,fn){
 }
 
 // ── Compétences ──
-function saitOuvrir(name,v){
-  const p=profil(name),i=COT.indexOf(v.cot);
+// Fiche valable à une date : une limitation temporaire remplace les valeurs qu'elle précise.
+const limiteLe=(n,d)=>(profil(n).limites||[]).find(l=>l.du<=d&&d<=l.au);
+function ficheLe(n,d){
+  const p=Object.assign({},profil(n)),l=d&&limiteLe(n,d);
+  if(l)['min','max','parJour','types'].forEach(k=>{if(l[k]&&(k!=='types'||l[k].length))p[k]=l[k];});
+  return p;
+}
+function saitOuvrir(name,v,d){
+  const p=ficheLe(name,d),i=COT.indexOf(v.cot);
   if(p.min&&i<COT.indexOf(p.min))return false;
   if(p.max&&i>COT.indexOf(p.max))return false;
   const t=(REGLES[v.c]||{}).type;
   return !(p.types&&p.types.length&&t&&!p.types.includes(t));
 }
-const parJour=n=>{const x=profil(n).parJour;return x>0?x:VOIES_JOUR_DEFAUT;};
+// Charge d'une journée : facile = 1, moyenne = 2, grosse = 3. Une journée contient 3, une demi-journée 2.
+// → 1 grosse, ou 1 moyenne + 1 facile, ou plusieurs faciles (dans la limite de « voies par jour »).
+const FACILE_DEFAUT='5b';
+function poidsVoie(name,cot){
+  const p=profil(name);if(!p.moyenne)return 0; // règle non remplie : seul le nombre de voies compte
+  const i=COT.indexOf(cot);
+  return i<=COT.indexOf(p.facile||FACILE_DEFAUT)?1:i<=COT.indexOf(p.moyenne)?2:3;
+}
+const MOMENTS={1:{l:'Toute la journée',c:'journée'},m:{l:'Matin / début d\'aprem',c:'matin'},a:{l:'Après-midi',c:'aprem'}};
 const estFerme=d=>CAL.some(e=>e.type==='ferme'&&e.du<=d&&d<=e.au);
-const estDispo=(n,d)=>!!(profil(n).dispos||{})[d]&&!estFerme(d);
+const momentDe=(n,d)=>estFerme(d)?null:((profil(n).dispos||{})[d]||null);
+const estDispo=(n,d)=>!!momentDe(n,d);
+const parJour=(n,d)=>{const x=ficheLe(n,d).parJour,nb=x>0?x:VOIES_JOUR_DEFAUT,m=d?momentDe(n,d):1;return m==='m'||m==='a'?Math.ceil(nb/2):nb;};
+const chargeMax=(n,d)=>{const m=momentDe(n,d);return m==='m'||m==='a'?2:3;};
+const tient=(n,d,voies)=>voies.length<=parJour(n,d)&&voies.reduce((t,v)=>t+poidsVoie(n,v.cot),0)<=chargeMax(n,d);
 const prevues=(n,d)=>V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.ou===n&&v.dateCible===d);
+// Ce qui cloche dans une attribution existante ('' si tout va bien)
+function probleme(v){
+  if(v.s!=='A ouvrir'||v.enAttente||!v.ou||v.ou==='Invité'||!OUS.some(o=>o.name===v.ou))return '';
+  const d=v.dateCible;
+  if(d&&estFerme(d))return 'salle fermée';
+  if(d&&!estDispo(v.ou,d))return v.ou+' pas dispo';
+  if(v.cot&&limiteLe(v.ou,d||TODAY)&&!saitOuvrir(v.ou,v,d||TODAY))return 'hors limitation de '+v.ou;
+  if(d&&!tient(v.ou,d,prevues(v.ou,d).filter(x=>x.cot)))return 'journée trop chargée pour '+v.ou;
+  return '';
+}
+
+// ── Démontages de la semaine ──
+// Ne choisit QUE parmi les voies déjà « À démonter » : le planning reste seul à décider lesquelles.
+const DEM_VIEILLE=1.5,DEM_COULEUR=3,JOURS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const demonteurs=()=>OUS.filter(o=>profil(o.name).dem);
+const couleursDe=v=>Object.keys(CC).filter(k=>(v.col||'').includes(k));
+const demPrevus=(n,d)=>V.filter(v=>v.s==='A démonter'&&v.demPar===n&&v.demDate===d);
+function datesDemontage(name,nb){
+  const c=profil(name).dem,l=[];if(!c)return l;
+  for(let d=TODAY,i=0;l.length<nb&&i<120;d=plusJours(d,1),i++)if(new Date(d+'T12:00').getDay()===c.jour&&!estFerme(d))l.push(d);
+  return l;
+}
+function choisirDemontages(name,date){
+  const c=profil(name).dem,faits=V.filter(v=>v.s==='Démontée'&&v.demPar===name&&v.demDate===date).length;
+  const besoin={};V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).forEach(v=>couleursDe(v).forEach(k=>{besoin[k]=(besoin[k]||0)+1;}));
+  const total=Object.assign({},besoin);
+  // Prises bientôt récupérées par un démontage déjà prévu un autre jour : le besoin baisse d'autant.
+  const ailleurs=v=>v.demDate&&v.demDate>=TODAY&&!(v.demPar===name&&v.demDate===date);
+  let cand=V.filter(v=>v.s==='A démonter');
+  cand.filter(ailleurs).forEach(v=>couleursDe(v).forEach(k=>{besoin[k]--;}));
+  cand=cand.filter(v=>!ailleurs(v));const out=[];
+  while(out.length<Math.max(0,c.nb-faits)&&cand.length){
+    const note=v=>{const u=gr(v),n=Math.max(0,...couleursDe(v).map(k=>besoin[k]||0));
+      return (v.prioDem&&!v.demAuto?1000:0)+(u>=DEM_VIEILLE?100+(u-DEM_VIEILLE)*100:0)+(n>=DEM_COULEUR?n*30:0)+u*10;};
+    cand.sort((a,b)=>note(b)-note(a));const v=cand.shift(),r=[],u=gr(v);
+    if(v.prioDem&&!v.demAuto)r.push('marquée 🎯 par toi');
+    if(u>=DEM_VIEILLE)r.push('beaucoup trop vieille ('+Math.round(u*100)+'%)');
+    const k=couleursDe(v).find(k=>(besoin[k]||0)>=DEM_COULEUR);if(k)r.push(total[k]+' ouvertures prévues en '+k);
+    if(!r.length)r.push('complète la semaine ('+Math.round(u*100)+'% d\'usure)');
+    couleursDe(v).forEach(k=>{besoin[k]--;});
+    const ouv=V.find(o=>o.s==='A ouvrir'&&!o.enAttente&&o.dateCible&&demontageDe(o)===v);
+    out.push({v,raison:r.join(', '),avant:ouv&&ouv.dateCible<date?ouv.dateCible:null});
+  }
+  return out;
+}
+let demSel={n:'',d:''};
+function ouvrirDemontages(){
+  if(!guard({chef:true}))return;const l=demonteurs();
+  if(!l.length){fenetre('<div class="auth-title">⬇ Démontages</div><div style="line-height:1.5;margin-bottom:6px">Personne n\'est encore indiqué comme démonteur. Ouvre la fiche de la personne et remplis « Démontage » : son jour et le nombre de voies par semaine.</div><button class="btn btnp gros" onclick="fermerFenetre();gv(\'ouvreurs\',[...document.querySelectorAll(\'.nb\')].find(b=>b.textContent===\'Ouvreurs\'))">Aller aux fiches</button><button class="btn gros" onclick="fermerFenetre()">Fermer</button>');return;}
+  if(!l.some(o=>o.name===demSel.n))demSel.n=l[0].name;demSel.d=datesDemontage(demSel.n,1)[0]||'';rDemontages();
+}
+const libPuce=v=>'<b style="font-family:var(--mono)">C'+v.c+'</b> <span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(v.col)+' <span class="ck">'+(v.cot||'?')+'</span>';
+function rDemontages(){
+  const {n,d}=demSel,res=d?choisirDemontages(n,d):[];
+  fenetre('<div class="auth-title">⬇ Démontages de la semaine</div><div class="fg"><div><label>Qui démonte</label><select id="dm-n">'+demonteurs().map(o=>'<option'+(o.name===n?' selected':'')+'>'+vfEsc(o.name)+'</option>').join('')+'</select></div><div><label>Quand</label><select id="dm-d">'+datesDemontage(n,6).map(x=>'<option value="'+x+'"'+(x===d?' selected':'')+'>'+frJour(x)+'</option>').join('')+'</select></div></div>'
+    +(res.length?res.map((r,i)=>'<label class="ou-row at"><input type="checkbox" data-i="'+i+'" checked><span>'+libPuce(r.v)+'<br><span style="color:var(--t2)">'+vfEsc(r.raison)+'</span>'+(r.avant?'<br><span style="color:var(--dem)">⚠️ Son remplacement est prévu avant, le '+frJour(r.avant)+'</span>':'')+'</span></label>').join('')+'<button class="btn btnp gros" id="dm-ok">Valider pour '+vfEsc(n)+'</button>':'<div style="color:var(--t2);margin:8px 0">Aucune voie à démonter à prévoir pour ce jour.</div>')
+    +'<button class="btn gros" onclick="fermerFenetre()">Annuler</button>',true);
+  document.getElementById('dm-n').onchange=e=>{demSel.n=e.target.value;demSel.d=datesDemontage(demSel.n,1)[0]||'';rDemontages();};
+  document.getElementById('dm-d').onchange=e=>{demSel.d=e.target.value;rDemontages();};
+  const b=document.getElementById('dm-ok');if(b)b.onclick=async()=>{
+    const l=[...document.querySelectorAll('[data-i]:checked')].map(c=>res[+c.dataset.i].v.id);
+    demPrevus(n,d).forEach(v=>{delete v.demDate;delete v.demPar;if(v.demAuto){delete v.demAuto;delete v.prioDem;}});
+    l.forEach(id=>{const v=V.find(x=>x.id===id);if(!v)return;v.demDate=d;v.demPar=n;if(!v.prioDem){v.prioDem=true;v.demAuto=true;}});
+    fermerFenetre();rPlan();await saveV();toast(l.length+' démontage(s) prévu(s) pour '+n+' ✓');
+  };
+}
+async function marquerDemontee(id){
+  const v=V.find(x=>x.id===id);if(!v||v.s!=='A démonter')return;
+  v.s='Démontée';v.dateDem=TODAY;delete v.demPlan;delete v.prioDem;
+  const p=saveV();refreshCurrentView();await p;toast('C'+v.c+' '+v.col+' démontée ✓');
+}
+let momentChoisi='1';
 
 function renderProfil(name){
   const el=document.getElementById('ou-profil');if(!el)return;
   const p=profil(name),ed=peutProfil(name),dis=ed?'':' disabled';
   const opt=val=>'<option value="">—</option>'+COT.map(c=>'<option'+(c===val?' selected':'')+'>'+c+'</option>').join('');
+  const dm=V.filter(v=>v.s==='A démonter'&&v.demPar===name&&v.demDate).sort((a,b)=>a.demDate.localeCompare(b.demDate));
   const mes=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.ou===name).sort((a,b)=>(a.dateCible||'9').localeCompare(b.dateCible||'9'));
   el.innerHTML='<div class="fc"><div class="tit">Compétences</div><div class="fg" style="margin-bottom:10px">'
     +'<div><label>Niveau min</label><select id="pf-min"'+dis+'>'+opt(p.min)+'</select></div>'
     +'<div><label>Niveau max</label><select id="pf-max"'+dis+'>'+opt(p.max)+'</select></div>'
-    +'<div><label>Voies par jour</label><input id="pf-nb" type="number" min="1" max="10" placeholder="'+VOIES_JOUR_DEFAUT+'" value="'+(p.parJour||'')+'"'+dis+'></div></div>'
-    +'<label>Types de mur</label><div class="pills" style="margin:4px 0 6px">'+Object.keys(TYPES_MUR).map(t=>'<button class="pill'+((p.types||[]).includes(t)?' on':'')+'" data-t="'+t+'"'+dis+'>'+TYPES_MUR[t]+'</button>').join('')+'</div>'
-    +'<div style="font-size:11px;color:var(--t2)">Rien de coché = tous les murs. Niveau vide = pas de limite. Voies par jour vide = '+VOIES_JOUR_DEFAUT+'.</div></div>'
-    +'<div class="fc"><div class="tit">Ouvertures prévues ('+mes.length+')</div>'+(mes.length?mes.map(v=>'<div class="ou-row"><b style="font-family:var(--mono)">C'+v.c+'</b><span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(v.col)+' <span class="ck">'+(v.cot||'?')+'</span><span style="margin-left:auto">'+(v.dateCible?frJour(v.dateCible)+(estDispo(name,v.dateCible)?'':' <span title="Plus disponible ce jour-là">⚠️</span>'):'<span style="color:var(--t2)">pas de date</span>')+'</span></div>').join(''):'<div style="font-size:12px;color:var(--t2)">Rien pour l\'instant.</div>')+'</div>'
-    +'<div class="fc"><div class="tit">Disponibilités</div>'+(ed?'<div style="font-size:12px;color:var(--t2);margin-bottom:8px">Touche un jour pour te mettre dispo, retouche-le pour te retirer.</div>':'')+'<div id="pf-cal"></div>'
+    +'<div><label>Voies par jour</label><input id="pf-nb" type="number" min="1" max="10" placeholder="'+VOIES_JOUR_DEFAUT+'" value="'+(p.parJour||'')+'"'+dis+'></div>'
+    +'<div><label>Voie facile jusqu\'à</label><select id="pf-fac"'+dis+'>'+opt(p.facile||(p.moyenne?FACILE_DEFAUT:''))+'</select></div><div><label>Voie moyenne jusqu\'à</label><select id="pf-moy"'+dis+'>'+opt(p.moyenne)+'</select></div></div>'
+    +'<div class="aide">'+(p.moyenne?'En une journée : 1 voie au-dessus de '+p.moyenne+' (toute la journée), <b>ou</b> 1 moyenne + 1 facile, <b>ou</b> des faciles. Maximum '+parJour(name)+' par jour.':'Remplis « moyenne » si les voies dures prennent plus de temps. Exemple : facile 5b, moyenne 6c → une 7b occupe toute la journée, une 6c laisse la place à une facile.')+'</div>'
+    +'<label>Types de mur</label><div class="pills t-base" style="margin:4px 0 6px">'+Object.keys(TYPES_MUR).map(t=>'<button class="pill'+((p.types||[]).includes(t)?' on':'')+'" data-t="'+t+'"'+dis+'>'+TYPES_MUR[t]+'</button>').join('')+'</div>'
+    +'<div style="font-size:11px;color:var(--t2)">Rien de coché = tous les murs. Niveau vide = pas de limite. Voies par jour vide = '+VOIES_JOUR_DEFAUT+'.</div>'
+    +'<label style="margin-top:10px">Autre chose à savoir</label><textarea id="pf-rem" rows="2" maxlength="300" placeholder="ex: préfère ouvrir à deux"'+dis+'>'+vfEsc(p.remarque||'')+'</textarea><div class="aide">Texte affiché au chef au moment d\'attribuer. Le programme ne le calcule pas.</div></div>'
+    +limitesHTML(name,ed)+demontageHTML(name,p,dm)
+    +'<div class="fc"><div class="tit">Ouvertures prévues ('+mes.length+')</div>'+(mes.length?mes.map(v=>'<div class="ou-row"><b style="font-family:var(--mono)">C'+v.c+'</b><span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(v.col)+' <span class="ck">'+(v.cot||'?')+'</span><span style="margin-left:auto">'+(v.dateCible?frJour(v.dateCible)+(probleme(v)?' <span style="color:var(--dem)">⚠️ '+vfEsc(probleme(v))+'</span>':''):'<span style="color:var(--t2)">pas de date</span>')+'</span></div>').join(''):'<div style="font-size:12px;color:var(--t2)">Rien pour l\'instant.</div>')+'</div>'
+    +'<div class="fc"><div class="tit">Disponibilités</div>'+(ed?'<div style="font-size:12px;color:var(--t2);margin-bottom:8px">Choisis quand tu viens, puis touche les jours. Retouche un jour pour te retirer.</div><div class="pills" id="pf-mom">'+Object.keys(MOMENTS).map(m=>'<button class="pill'+(m===momentChoisi?' on':'')+'" data-mom="'+m+'">'+MOMENTS[m].l+'</button>').join('')+'</div>':'')+'<div id="pf-cal"></div>'
     +(ed?'<div class="rep"><span>Tous les</span><select id="rp-j">'+['lundis','mardis','mercredis','jeudis','vendredis','samedis','dimanches'].map((j,i)=>'<option value="'+((i+1)%7)+'">'+j+'</option>').join('')+'</select><span>jusqu\'au</span><input type="date" id="rp-fin" min="'+TODAY+'" value="'+plusJours(TODAY,90)+'"><button class="btn btnp" id="rp-oui">Dispo</button><button class="btn" id="rp-non">Me retirer</button></div>':'')+'</div>';
   if(ed){
     const sauver=(id,fn)=>{document.getElementById(id).onchange=e=>{const x=e.target.value;majProfil(name,q=>fn(q,x));toast('Fiche mise à jour ✓');};};
     sauver('pf-min',(q,x)=>{if(x)q.min=x;else delete q.min;});
     sauver('pf-max',(q,x)=>{if(x)q.max=x;else delete q.max;});
     sauver('pf-nb',(q,x)=>{const k=parseInt(x);if(k>0)q.parJour=Math.min(10,k);else delete q.parJour;});
-    el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t,on=!b.classList.contains('on');b.classList.toggle('on',on);
+    const relire=(id,fn)=>{const f=document.getElementById(id);f.onchange=e=>{const x=e.target.value;majProfil(name,q=>fn(q,x));renderProfil(name);toast('Fiche mise à jour ✓');};};
+    relire('pf-fac',(q,x)=>{if(x)q.facile=x;else delete q.facile;});
+    relire('pf-moy',(q,x)=>{if(x)q.moyenne=x;else delete q.moyenne;});
+    sauver('pf-rem',(q,x)=>{if(x.trim())q.remarque=x.trim();else delete q.remarque;});
+    el.querySelectorAll('[data-mom]').forEach(b=>b.onclick=()=>{momentChoisi=b.dataset.mom;el.querySelectorAll('[data-mom]').forEach(x=>x.classList.toggle('on',x===b));});
+    brancherLimites(name);
+    el.querySelectorAll('.t-base [data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t,on=!b.classList.contains('on');b.classList.toggle('on',on);
       majProfil(name,q=>{q.types=(q.types||[]).filter(x=>x!==t);if(on)q.types.push(t);});});
     const rep=on=>{
       const j=+document.getElementById('rp-j').value,fin=document.getElementById('rp-fin').value;if(!fin)return;
       const max=plusJours(TODAY,731),l=[];for(let d=TODAY;d<=fin&&d<=max;d=plusJours(d,1))if(new Date(d+'T12:00').getDay()===j&&!(on&&estFerme(d)))l.push(d);
       if(!l.length){toast('Aucun jour dans cette période');return;}
-      mettreDispo(name,l,on);dessiner();toast(l.length+' jour(s) '+(on?'ajouté(s) ✓':'retiré(s)'));
+      mettreDispo(name,l,on?momentChoisi:null);dessiner();toast(l.length+' jour(s) '+(on?'ajouté(s) ✓':'retiré(s)'));
     };
     document.getElementById('rp-oui').onclick=()=>rep(true);document.getElementById('rp-non').onclick=()=>rep(false);
   }
   const dessiner=()=>grille(document.getElementById('pf-cal'),d=>{
-    const on=estDispo(name,d),n=prevues(name,d).length;
-    return{cls:on?'dispo':'',txt:n?n+' voie'+(n>1?'s':''):(on?'dispo':'')};
+    const m=momentDe(name,d),n=prevues(name,d).length,k=demPrevus(name,d).length;
+    return{cls:m?'dispo'+(m==='m'||m==='a'?' demi':''):'',txt:[m?MOMENTS[m].c:'',n?n+' voie'+(n>1?'s':''):'',k?k+' dém.':''].filter(Boolean).join('<br>')};
   },ed?d=>{
     if(d<TODAY)return;if(estFerme(d)){toast('Salle fermée ce jour-là');return;}
-    const on=!(profil(name).dispos||{})[d],n=prevues(name,d).length;
-    mettreDispo(name,[d],on);dessiner();
+    const on=String((profil(name).dispos||{})[d]||'')!==momentChoisi,n=prevues(name,d).length;
+    mettreDispo(name,[d],on?momentChoisi:null);dessiner();
     if(!on&&n)toast('Retiré — attention, '+n+' voie(s) prévue(s) ce jour-là. Le chef le verra au planning.',4500);
   }:null,dessiner);
   dessiner();
 }
-function mettreDispo(name,jours,on){
+function mettreDispo(name,jours,moment){
+  const val=moment==='m'||moment==='a'?moment:1;
   majProfil(name,q=>{q.dispos=q.dispos||{};Object.keys(q.dispos).forEach(d=>{if(d<plusJours(TODAY,-60))delete q.dispos[d];});
-    jours.forEach(d=>{if(on)q.dispos[d]=1;else delete q.dispos[d];});});
+    jours.forEach(d=>{if(moment)q.dispos[d]=val;else delete q.dispos[d];});});
+}
+function limitesHTML(name,ed){
+  const l=(profil(name).limites||[]).filter(x=>x.au>=TODAY).sort((a,b)=>a.du.localeCompare(b.du)),o='<option value="">—</option>'+COT.map(c=>'<option>'+c+'</option>').join('');
+  if(!l.length&&!ed)return '';
+  const dire=x=>[x.min?'à partir de '+x.min:'',x.max?'max '+x.max:'',x.types&&x.types.length?x.types.map(t=>TYPES_MUR[t]).join(', ')+' seulement':'',x.parJour?x.parJour+' voie(s) par jour':''].filter(Boolean).join(' · ');
+  return '<div class="fc"><div class="tit">Limitation temporaire</div>'+l.map(x=>'<div class="ou-row"><span><b>'+frJour(x.du)+' → '+frJour(x.au)+'</b><br>'+dire(x)+'</span>'+(ed?'<button class="btn btnd" style="margin-left:auto" data-lim="'+x.id+'">Supprimer</button>':'')+'</div>').join('')
+    +(ed?'<details><summary>Ajouter une limitation</summary><div class="fg" style="margin-top:8px"><div><label>Du</label><input type="date" id="lm-du" value="'+TODAY+'"></div><div><label>Au (inclus)</label><input type="date" id="lm-au" value="'+plusJours(TODAY,14)+'"></div><div><label>Niveau min</label><select id="lm-min">'+o+'</select></div><div><label>Niveau max</label><select id="lm-max">'+o+'</select></div><div><label>Voies par jour</label><input type="number" id="lm-nb" min="1" max="10"></div></div><label>Seulement sur</label><div class="pills" style="margin:4px 0 8px">'+Object.keys(TYPES_MUR).map(t=>'<button class="pill" data-lt="'+t+'">'+TYPES_MUR[t]+'</button>').join('')+'</div><button class="btn btnp" id="lm-ok">Ajouter</button><div class="aide" style="margin-top:7px">Remplis seulement ce qui change. La fiche normale revient toute seule après la date de fin.</div></details>':'')+'</div>';
+}
+function brancherLimites(name){
+  document.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
+  document.querySelectorAll('[data-lim]').forEach(b=>b.onclick=()=>{const id=b.dataset.lim;majProfil(name,q=>{q.limites=(q.limites||[]).filter(x=>x.id!==id);});renderProfil(name);toast('Limitation supprimée');});
+  document.getElementById('lm-ok').onclick=()=>{
+    const g=i=>document.getElementById(i).value,l={id:uid(),du:g('lm-du'),au:g('lm-au')},nb=parseInt(g('lm-nb')),t=[...document.querySelectorAll('[data-lt].on')].map(b=>b.dataset.lt);
+    if(!l.du||!l.au||l.au<l.du){toast('Vérifie les dates : la fin est avant le début');return;}
+    if(g('lm-min'))l.min=g('lm-min');if(g('lm-max'))l.max=g('lm-max');if(nb>0)l.parJour=Math.min(10,nb);if(t.length)l.types=t;
+    if(!l.min&&!l.max&&!l.parJour&&!l.types){toast('Choisis au moins une limite');return;}
+    if((profil(name).limites||[]).some(x=>x.du<=l.au&&l.du<=x.au)){toast('Il y a déjà une limitation sur ces dates : supprime-la d\'abord',3500);return;}
+    majProfil(name,q=>{q.limites=(q.limites||[]).filter(x=>x.au>=plusJours(TODAY,-60)&&x.id!==l.id).concat(l);});renderProfil(name);
+    const n=V.filter(v=>v.ou===name&&probleme(v).startsWith('hors')).length;toast(n?'Ajoutée. '+n+' voie(s) à ton nom ne conviennent plus : signalées au planning':'Limitation ajoutée ✓',n?4500:2500);
+  };
+}
+function demontageHTML(name,p,dm){
+  if(!isChef()&&!p.dem)return '';
+  const c=p.dem,moi=isChef()||(currentUser&&currentUser.name===name);
+  return '<div class="fc"><div class="tit">Démontage</div>'+(isChef()?'<label class="note-vu"><input type="checkbox"'+(c?' checked':'')+' onchange="reglerDemontage(\''+name+'\',this.checked?{jour:5,nb:4}:null)"> Fait du démontage</label>'+(c?'<div class="fg" style="margin-top:6px"><div><label>Jour</label><select onchange="reglerDemontage(\''+name+'\',{jour:+this.value})">'+[1,2,3,4,5,6,0].map(j=>'<option value="'+j+'"'+(j===c.jour?' selected':'')+'>'+JOURS[j]+'</option>').join('')+'</select></div><div><label>Voies par semaine</label><input type="number" min="1" max="30" value="'+c.nb+'" onchange="reglerDemontage(\''+name+'\',{nb:Math.max(1,Math.min(30,+this.value||4))})"></div></div>':''):'<div style="margin-bottom:6px">Le '+JOURS[c.jour]+', '+c.nb+' voies par semaine.</div>')
+    +dm.map(v=>'<div class="ou-row"><span>'+libPuce(v)+'<br><span style="color:'+(v.demDate<TODAY?'var(--dem)':'var(--t2)')+'">'+frJour(v.demDate)+(v.demDate<TODAY?' (en retard)':'')+'</span></span>'+(moi?'<button class="btn btnv" style="margin-left:auto" onclick="marquerDemontee(\''+v.id+'\')">Démontée ✓</button>':'')+'</div>').join('')+'</div>';
+}
+function reglerDemontage(name,x){
+  if(!guard({chef:true}))return;
+  majProfil(name,q=>{if(!x)delete q.dem;else q.dem=Object.assign({jour:5,nb:4},q.dem,x);});renderProfil(name);toast('Fiche mise à jour ✓');
 }
 
 // ── Grille de mois réutilisable ──
@@ -1145,18 +1285,19 @@ let calJour=TODAY;
 function rCal(){
   const el=document.getElementById('cal-equipe');
   grille(el,d=>{
-    const qui=OUS.filter(o=>estDispo(o.name,d)),n=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d).length;
-    return{sel:true,html:'<em>'+qui.slice(0,6).map(o=>'<u style="background:'+o.color+'">'+vfEsc(o.name.slice(0,2))+'</u>').join('')+(qui.length>6?'+'+(qui.length-6):'')+'</em>'+(n?'<small>'+n+' voie'+(n>1?'s':'')+'</small>':'')};
+    const qui=OUS.filter(o=>estDispo(o.name,d)),n=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d).length,k=V.filter(v=>v.s==='A démonter'&&v.demDate===d).length;
+    return{sel:true,html:'<em>'+qui.slice(0,6).map(o=>'<u style="background:'+o.color+'">'+vfEsc(o.name.slice(0,2))+({m:' ◐',a:' ◑'}[momentDe(o.name,d)]||'')+'</u>').join('')+(qui.length>6?'+'+(qui.length-6):'')+'</em>'+(n?'<small>'+n+' voie'+(n>1?'s':'')+'</small>':'')+(k?'<small>'+k+' dém.</small>':'')};
   },d=>{calJour=d;rCal();},rCal);
   const d=calJour,ev=CAL.filter(e=>e.du<=d&&d<=e.au),qui=OUS.filter(o=>estDispo(o.name,d)),vs=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d);
-  const moi=currentUser&&currentUser.name;
+  const moi=currentUser&&currentUser.name,ds=V.filter(v=>v.s==='A démonter'&&v.demDate===d);
   document.getElementById('cal-jour').innerHTML='<div class="fc"><div style="font-size:15px;font-weight:600;margin-bottom:8px">'+new Date(d+'T12:00').toLocaleDateString('fr-BE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div>'
     +ev.map(e=>'<div class="ou-row"><span class="dot" style="background:'+EV[e.type].c+'"></span><b>'+EV[e.type].l+'</b> '+vfEsc(e.titre)+(e.du!==e.au?' <span style="color:var(--t2)">('+frJour(e.du)+' → '+frJour(e.au)+')</span>':'')+(isChef()?'<button class="btn btnd" style="margin-left:auto" onclick="supprDate(\''+e.id+'\')">Supprimer</button>':'')+'</div>').join('')
-    +'<div class="tit" style="margin-top:10px">Disponibles ('+qui.length+')</div>'+(qui.length?qui.map(o=>'<div class="ou-row"><span class="dot" style="background:'+o.color+'"></span>'+vfEsc(o.name)+'<span style="margin-left:auto;color:var(--t2)">'+vs.filter(v=>v.ou===o.name).length+' / '+parJour(o.name)+' voies</span></div>').join(''):'<div style="font-size:12px;color:var(--t2)">Personne.</div>')
-    +(vs.length?'<div class="tit" style="margin-top:12px">Ouvertures prévues</div>'+vs.map(v=>'<div class="ou-row"><b style="font-family:var(--mono)">C'+v.c+'</b><span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(v.col)+' <span class="ck">'+(v.cot||'?')+'</span><span style="margin-left:auto">'+vfEsc(v.ou||'personne')+(v.ou&&v.ou!=='Invité'&&!estDispo(v.ou,d)?' ⚠️ pas dispo':'')+'</span></div>').join(''):'')
-    +(moi&&d>=TODAY&&!estFerme(d)?'<button class="btn btnp" style="margin-top:12px" id="cj-moi">'+(estDispo(moi,d)?'Me retirer ce jour-là':'Je suis dispo ce jour-là')+'</button>':'')+'</div>'
+    +'<div class="tit" style="margin-top:10px">Disponibles ('+qui.length+')</div>'+(qui.length?qui.map(o=>'<div class="ou-row"><span class="dot" style="background:'+o.color+'"></span>'+vfEsc(o.name)+' <span style="color:var(--t2)">'+MOMENTS[momentDe(o.name,d)].l.toLowerCase()+'</span><span style="margin-left:auto;color:var(--t2)">'+vs.filter(v=>v.ou===o.name).length+' / '+parJour(o.name,d)+' voies</span></div>').join(''):'<div style="font-size:12px;color:var(--t2)">Personne.</div>')
+    +(vs.length?'<div class="tit" style="margin-top:12px">Ouvertures prévues</div>'+vs.map(v=>'<div class="ou-row"><b style="font-family:var(--mono)">C'+v.c+'</b><span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(v.col)+' <span class="ck">'+(v.cot||'?')+'</span><span style="margin-left:auto">'+vfEsc(v.ou||'personne')+(probleme(v)?' <span style="color:var(--dem)">⚠️ '+vfEsc(probleme(v))+'</span>':'')+'</span></div>').join(''):'')
+    +(ds.length?'<div class="tit" style="margin-top:12px">Démontages prévus</div>'+ds.map(v=>'<div class="ou-row">'+libPuce(v)+'<span style="margin-left:auto">'+vfEsc(v.demPar||'')+'</span></div>').join(''):'')
+    +(moi&&d>=TODAY&&!estFerme(d)?'<div class="tit" style="margin-top:12px">Je viens</div><div class="pills">'+Object.keys(MOMENTS).map(m=>'<button class="pill'+(String(momentDe(moi,d))===m?' on':'')+'" data-cm="'+m+'">'+MOMENTS[m].l+'</button>').join('')+(estDispo(moi,d)?'<button class="pill" data-cm="">Me retirer</button>':'')+'</div>':'')+'</div>'
     +(isChef()?'<div class="fc"><div class="tit">Ajouter une date</div><div class="fg"><div><label>Type</label><select id="ev-type">'+Object.keys(EV).map(k=>'<option value="'+k+'">'+EV[k].l+'</option>').join('')+'</select></div><div><label>Titre</label><input type="text" id="ev-titre" placeholder="ex: Contest, congés"></div><div><label>Du</label><input type="date" id="ev-du" value="'+d+'"></div><div><label>Au (inclus)</label><input type="date" id="ev-au" value="'+d+'"></div></div><button class="btn btnp" onclick="ajoutDate()">Ajouter</button><div style="font-size:11px;color:var(--t2);margin-top:7px">« Fermé » bloque les dispos et l\'attribution. Les deux autres sont affichés à toute l\'équipe.</div></div>':'');
-  const b=document.getElementById('cj-moi');if(b)b.onclick=()=>{mettreDispo(moi,[d],!estDispo(moi,d));rCal();};
+  document.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{mettreDispo(moi,[d],b.dataset.cm||null);rCal();});
 }
 async function ajoutDate(){
   if(!guard({chef:true}))return;const g=i=>document.getElementById(i).value;
@@ -1229,61 +1370,81 @@ function majBadgeNotes(){
 const btnNote=id=>{const n=nbNotes(id);return '<button class="plan-action-btn libre" onclick="ouvrirNotes(\''+id+'\')" title="Notes sur cette voie"'+(n?' style="background:#fef3c7;border-color:#f59e0b;color:#92400e"':'')+'>📝'+(n?' '+n:'')+'</button>';};
 
 // ── Attribution : qui ouvre quoi, quel jour ──
-// Algorithme exact (couplage par chaînes d'échange) : place le plus de voies possible,
-// en servant d'abord les plus urgentes. Aucun appel à l'IA.
-function calculerAttribution(du,au,refaire){
-  const enCours=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente);
-  const fixe=v=>!refaire&&v.ou&&v.dateCible;
-  const aPlacer=enCours.filter(v=>v.cot&&v.ou!=='Invité'&&!fixe(v)).sort((a,b)=>{
-    const g=v=>{const d=demontageDe(v);return d?gr(d):0;};return urgenceVoie(b).niv-urgenceVoie(a).niv||g(b)-g(a)||a.c-b.c;});
-  const bouge=new Set(aPlacer.map(v=>v.id)),slots=[];
+// Place le plus de voies possible, les plus urgentes d'abord, sans dépasser la charge d'une journée.
+// Recherche par échanges, relancée dans plusieurs ordres ; on garde la meilleure. Aucun appel à l'IA.
+function calculerAttribution(du,au,mode){
+  const enCours=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente),usure=v=>{const d=demontageDe(v);return d?gr(d):0;};
+  const pb=new Map(enCours.map(v=>[v.id,probleme(v)]));
+  const libre=v=>mode==='tout'||(mode==='pb'&&!!pb.get(v.id));           // l'ouvreur actuel peut changer
+  const aPlacer=enCours.filter(v=>v.cot&&v.ou!=='Invité'&&(libre(v)||!v.ou||!v.dateCible))
+    .map(v=>({v,u:urgenceVoie(v).niv})).sort((a,b)=>b.u-a.u||usure(b.v)-usure(a.v)||a.v.c-b.v.c);
+  const bouge=new Set(aPlacer.map(x=>x.v.id)),slots=[];
   for(let d=du;d<=au;d=plusJours(d,1))OUS.forEach(o=>{
-    if(!estDispo(o.name,d))return;
-    const reste=parJour(o.name)-enCours.filter(v=>v.ou===o.name&&v.dateCible===d&&!bouge.has(v.id)).length;
-    if(reste>0)slots.push({o:o.name,d,reste,pris:[]});
+    if(estDispo(o.name,d))slots.push({o:o.name,d,fixe:enCours.filter(v=>v.cot&&v.ou===o.name&&v.dateCible===d&&!bouge.has(v.id)),pris:[]});
   });
-  const impose=v=>!refaire&&v.ou?v.ou:null; // ouvreur déjà choisi : on ne cherche que le jour
-  const ok=(v,s)=>impose(v)?impose(v)===s.o:saitOuvrir(s.o,v);
-  const ou=new Map(),charge=n=>slots.reduce((t,s)=>t+(s.o===n?s.pris.length:0),0);
-  const placer=(v,vus)=>{
-    const c=slots.filter(s=>!vus.has(s)&&ok(v,s)).sort((a,b)=>charge(a.o)-charge(b.o)||a.d.localeCompare(b.d));
-    for(const s of c)if(s.pris.length<s.reste){s.pris.push(v);ou.set(v.id,s);return true;}
-    for(const s of c){vus.add(s);
-      for(const w of [...s.pris]){const avant=ou.get(w.id);s.pris.splice(s.pris.indexOf(w),1);
-        if(placer(w,vus)){s.pris.push(v);ou.set(v.id,s);return true;}
-        s.pris.push(w);ou.set(w.id,avant);}}
-    return false;
-  };
-  return aPlacer.map(v=>{
-    placer(v,new Set());return v;
-  }).map(v=>{
-    const s=ou.get(v.id);if(s)return{v,ou:s.o,d:s.d};
-    let r;const niv=OUS.filter(o=>impose(v)?o.name===impose(v):saitOuvrir(o.name,v)).map(o=>o.name);
+  const impose=v=>!libre(v)&&v.ou?v.ou:null; // ouvreur choisi par le chef : on ne cherche que le jour
+  const ok=new Map(aPlacer.map(({v})=>[v.id,slots.filter(s=>impose(v)
+    ?impose(v)===s.o&&(!limiteLe(s.o,s.d)||saitOuvrir(s.o,v,s.d))
+    :saitOuvrir(s.o,v,s.d)).filter(s=>tient(s.o,s.d,[...s.fixe,v]))]));
+  let graine=7;const hasard=()=>(graine=(graine*16807)%2147483647)/2147483647;
+  let best=null;const debut=Date.now();
+  for(let essai=0;essai<(aPlacer.length?120:0)&&Date.now()-debut<1500;essai++){
+    slots.forEach(s=>{s.pris=[];});const ou=new Map(),charge={};
+    const mettre=(v,s)=>{s.pris.push(v);ou.set(v.id,s);charge[s.o]=(charge[s.o]||0)+1;};
+    const oter=(v,s)=>{s.pris.splice(s.pris.indexOf(v),1);ou.delete(v.id);charge[s.o]--;};
+    let budget=0;
+    const placer=(v,vus)=>{
+      const c=ok.get(v.id).filter(s=>!vus.has(s)).sort((a,b)=>(b.o===v.ou)-(a.o===v.ou)||(charge[a.o]||0)-(charge[b.o]||0)||a.d.localeCompare(b.d));
+      for(const s of c)if(tient(s.o,s.d,[...s.fixe,...s.pris,v])){mettre(v,s);return true;}
+      for(const s of c){if(++budget>1500)return false;vus.add(s);
+        for(const w of [...s.pris]){
+          if(!tient(s.o,s.d,[...s.fixe,...s.pris.filter(x=>x!==w),v]))continue;
+          oter(w,s);mettre(v,s);if(placer(w,vus))return true;oter(v,s);mettre(w,s);}
+        if(s.pris.length>1&&tient(s.o,s.d,[...s.fixe,v])){ // une grosse voie peut en déplacer plusieurs
+          const deux=[...s.pris],etat=new Map(ou);deux.forEach(w=>oter(w,s));mettre(v,s);
+          if(deux.every(w=>placer(w,new Set(vus))))return true;
+          slots.forEach(x=>{x.pris=[];});ou.clear();Object.keys(charge).forEach(k=>{charge[k]=0;});
+          etat.forEach((x,id)=>mettre(aPlacer.find(y=>y.v.id===id).v,x));}}
+      return false;
+    };
+    const ordre=aPlacer.map((x,i)=>({x,k:essai?i+hasard()*Math.min(essai,40):i})).sort((a,b)=>a.k-b.k).map(o=>o.x);
+    ordre.forEach(({v})=>{budget=0;placer(v,new Set());});
+    const score=aPlacer.reduce((t,{v,u})=>t+(ou.has(v.id)?100+u:0),0);
+    if(!best||score>best.score)best={score,ou:new Map(ou)};
+    if(ou.size===aPlacer.length)break;
+  }
+  return aPlacer.map(({v})=>{
+    const s=best.ou.get(v.id),avant=pb.get(v.id)?{ou:v.ou,pb:pb.get(v.id)}:null;if(s)return{v,ou:s.o,d:s.d,m:momentDe(s.o,s.d),avant};
+    let r;const jours=[];for(let d=du;d<=au;d=plusJours(d,1))jours.push(d);
+    const niv=OUS.filter(o=>impose(v)?o.name===impose(v):jours.some(d=>saitOuvrir(o.name,v,d))).map(o=>o.name),disp=niv.filter(n=>jours.some(d=>estDispo(n,d)));
+    const noms=l=>l.length>5?l.slice(0,5).join(', ')+' et '+(l.length-5)+' autres':l.join(', ');
     if(!niv.length)r='Personne n\'a le niveau ou le type de mur ('+v.cot+', '+(TYPES_MUR[(REGLES[v.c]||{}).type]||'C'+v.c)+')';
-    else if(!niv.some(n=>{for(let d=du;d<=au;d=plusJours(d,1))if(estDispo(n,d))return true;return false;}))r='Pas de dispo sur la période : '+niv.join(', ');
-    else r='Complet : '+niv.join(', ')+' '+(niv.length>1?'sont':'est')+' déjà au maximum';
-    return{v,raison:r};
+    else if(!disp.length)r='Pas de dispo sur la période : '+noms(niv);
+    else if(!ok.get(v.id).length)r='Ne tient dans aucune journée de '+noms(disp)+' (demi-journée, limitation ou jour déjà rempli)';
+    else r='Complet : plus de place chez '+noms(disp);
+    return{v,raison:r,avant};
   });
 }
-let attr={du:'',au:'',refaire:false};
+let attr={du:'',au:'',mode:'pb'};
 function ouvrirAttribution(){
   if(!guard({chef:true}))return;
-  attr={du:plusJours(TODAY,1),au:plusJours(TODAY,28),refaire:false};rAttribution();
+  attr={du:plusJours(TODAY,1),au:plusJours(TODAY,28),mode:'pb'};rAttribution();
 }
 function rAttribution(){
-  const res=calculerAttribution(attr.du,attr.au,attr.refaire),ok=res.filter(r=>r.ou),non=res.filter(r=>!r.ou);
+  const res=calculerAttribution(attr.du,attr.au,attr.mode),ok=res.filter(r=>r.ou),non=res.filter(r=>!r.ou);
   const sansCot=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&!v.cot).length;
-  const lib=v=>'<b style="font-family:var(--mono)">C'+v.c+'</b> <span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(v.col)+' <span class="ck">'+v.cot+'</span>';
+  const nPb=V.filter(v=>probleme(v)).length,rem=OUS.filter(o=>profil(o.name).remarque&&ok.some(r=>r.ou===o.name));
   fenetre('<div class="auth-title">👥 Attribuer les ouvertures</div><div class="fg"><div><label>Du</label><input type="date" id="at-du" min="'+TODAY+'" value="'+attr.du+'"></div><div><label>Au</label><input type="date" id="at-au" min="'+TODAY+'" value="'+attr.au+'"></div></div>'
-    +'<label class="note-vu" style="margin-bottom:10px"><input type="checkbox" id="at-re"'+(attr.refaire?' checked':'')+'> Refaire aussi celles déjà attribuées</label>'
-    +(ok.length?'<div class="tit">Proposition ('+ok.length+')</div>'+ok.map((r,i)=>'<label class="ou-row at"><input type="checkbox" data-i="'+i+'" checked><span>'+lib(r.v)+'</span><span style="margin-left:auto;text-align:right"><b>'+vfEsc(r.ou)+'</b><br>'+frJour(r.d)+'</span></label>').join(''):'<div style="color:var(--t2);margin:8px 0">'+(res.length?'Aucune voie ne peut être attribuée sur cette période.':'Aucune voie cotée à attribuer.')+'</div>')
-    +(non.length?'<div class="tit" style="margin-top:14px">Sans solution ('+non.length+')</div>'+non.map(r=>'<div class="ou-row at"><span>'+lib(r.v)+'</span><span style="margin-left:auto;text-align:right;color:var(--dem);max-width:55%">'+vfEsc(r.raison)+'</span></div>').join(''):'')
+    +'<label>Voies concernées</label><select id="at-mode" style="margin-bottom:12px">'+[['neuf','Seulement celles pas encore attribuées'],['pb','Pas encore attribuées + celles qui posent problème ('+nPb+')'],['tout','Tout refaire, même mes choix']].map(([k,l])=>'<option value="'+k+'"'+(attr.mode===k?' selected':'')+'>'+l+'</option>').join('')+'</select>'
+    +(ok.length?'<div class="tit">Proposition ('+ok.length+')</div>'+ok.map((r,i)=>'<label class="ou-row at"><input type="checkbox" data-i="'+i+'" checked><span>'+libPuce(r.v)+'</span><span style="margin-left:auto;text-align:right"><b>'+vfEsc(r.ou)+'</b><br>'+frJour(r.d)+(r.m==='m'||r.m==='a'?' ('+MOMENTS[r.m].c+')':'')+(r.avant?'<br><span style="color:var(--dem)">avant : '+vfEsc(r.avant.pb)+'</span>':'')+'</span></label>').join(''):'<div style="color:var(--t2);margin:8px 0">'+(res.length?'Aucune voie ne peut être attribuée sur cette période.':'Aucune voie cotée à attribuer.')+'</div>')
+    +(non.length?'<div class="tit" style="margin-top:14px">Sans solution ('+non.length+')</div>'+non.map(r=>'<div class="ou-row at"><span>'+libPuce(r.v)+'</span><span style="margin-left:auto;text-align:right;color:var(--dem);max-width:55%">'+vfEsc(r.raison)+'</span></div>').join(''):'')
+    +(rem.length?'<div class="tit" style="margin-top:14px">À savoir</div>'+rem.map(o=>'<div class="ou-row"><span><b>'+vfEsc(o.name)+'</b> : '+vfEsc(profil(o.name).remarque)+'</span></div>').join(''):'')
     +(sansCot?'<div style="font-size:12px;color:var(--t2);margin-top:10px">'+sansCot+' voie(s) sans cotation ignorée(s) : génère le planning d\'abord.</div>':'')
     +(ok.length?'<button class="btn btnp gros" id="at-ok">Appliquer</button>':'')+'<button class="btn gros" onclick="fermerFenetre()">Annuler</button>',true);
   const g=i=>document.getElementById(i);
   g('at-du').onchange=e=>{if(!e.target.value)return;attr.du=e.target.value<TODAY?TODAY:e.target.value;if(attr.au<attr.du)attr.au=attr.du;rAttribution();};
   g('at-au').onchange=e=>{if(!e.target.value)return;const m=plusJours(attr.du,366);attr.au=e.target.value<attr.du?attr.du:(e.target.value>m?m:e.target.value);rAttribution();};
-  g('at-re').onchange=e=>{attr.refaire=e.target.checked;rAttribution();};
+  g('at-mode').onchange=e=>{attr.mode=e.target.value;rAttribution();};
   if(g('at-ok'))g('at-ok').onclick=async()=>{
     const l=[...document.querySelectorAll('[data-i]:checked')].map(c=>ok[+c.dataset.i]);
     l.forEach(r=>{const v=V.find(x=>x.id===r.v.id);if(v){v.ou=r.ou;v.dateCible=r.d;}});
@@ -1293,26 +1454,24 @@ function rAttribution(){
 // Résumé équipe au-dessus du planning + info donnée à l'IA
 const fenetre28=()=>{const l=[];for(let i=1;i<=28;i++)l.push(plusJours(TODAY,i));return l;};
 function capaciteEquipe(){
-  let n=0;const qui=new Set();fenetre28().forEach(d=>OUS.forEach(o=>{if(estDispo(o.name,d)){n+=parJour(o.name);qui.add(o.name);}}));return{n,qui:[...qui]};
+  let n=0;const qui=new Set();fenetre28().forEach(d=>OUS.forEach(o=>{if(estDispo(o.name,d)){n+=parJour(o.name,d);qui.add(o.name);}}));return{n,qui:[...qui]};
 }
 function cotsSansOuvreur(){
-  const q=capaciteEquipe().qui;if(!q.length)return[];
-  return COT.filter(c=>!q.some(n=>{const p=profil(n),i=COT.indexOf(c);return(!p.min||i>=COT.indexOf(p.min))&&(!p.max||i<=COT.indexOf(p.max));}));
+  const l=[];fenetre28().forEach(d=>OUS.forEach(o=>{if(estDispo(o.name,d))l.push([o.name,d]);}));if(!l.length)return[];
+  return COT.filter((c,i)=>!l.some(([n,d])=>{const p=ficheLe(n,d);return(!p.min||i>=COT.indexOf(p.min))&&(!p.max||i<=COT.indexOf(p.max))&&tient(n,d,[{cot:c}]);}));
 }
 function finPlanning(){
   const el=document.getElementById('plan-equipe'),c=capaciteEquipe(),s=cotsSansOuvreur();
   if(el)el.textContent=c.n?'Équipe, 4 prochaines semaines : '+c.qui.length+' ouvreur(s) dispo(s), '+c.n+' voies possibles'+(s.length?'. Personne pour : '+s.join(', '):''):'Aucune dispo encodée pour les 4 prochaines semaines.';
   document.querySelectorAll('#plan-cards [data-vid]').forEach(card=>{
     const v=V.find(x=>x.id===card.dataset.vid);if(!v)return;
-    if(v.s==='A ouvrir'&&v.dateCible){
-      const pb=v.ou&&v.ou!=='Invité'&&!estDispo(v.ou,v.dateCible);
-      const p=document.createElement('span');p.className='puce'+(pb||estFerme(v.dateCible)?' pb':'');
-      p.textContent='📅 '+frJour(v.dateCible)+(estFerme(v.dateCible)?' ⚠️ salle fermée':pb?' ⚠️ '+v.ou+' pas dispo':'');
-      card.querySelector('.plan-info').appendChild(p);
-    }
+    const vieille=v.s==='A démonter'?v:demontageDe(v);
+    const puce=(t,mal)=>{const p=document.createElement('span');p.className='puce'+(mal?' pb':'');p.textContent=t;card.querySelector('.plan-info').appendChild(p);card.querySelector('.plan-info').append(' ');};
+    if(v.s==='A ouvrir'&&!v.enAttente){const pb=probleme(v)||(v.dateCible&&estFerme(v.dateCible)?'salle fermée':'');if(v.dateCible||pb)puce((v.dateCible?'📅 '+frJour(v.dateCible):'')+(pb?' ⚠️ '+pb:''),pb);}
+    if(vieille&&vieille.s==='A démonter'&&vieille.demDate)puce('⬇ '+frJour(vieille.demDate)+' '+(vieille.demPar||'')+(vieille.demDate<TODAY?' ⚠️ en retard':''),vieille.demDate<TODAY);
     if(isChef())return;
-    const mien=canEditVoie(v);
-    card.querySelectorAll('button:not(.libre),select,input').forEach(b=>{if(!mien||b.matches('.del,.regen-btn,.del-dem,.del-att'))b.disabled=true;});
+    const mien=canEditVoie(v),jeDemonte=currentUser&&vieille&&vieille.s==='A démonter'&&vieille.demPar===currentUser.name;
+    card.querySelectorAll('button:not(.libre),select,input').forEach(b=>{if(!mien||b.matches('.del,.regen-btn,.del-dem,.del-att'))b.disabled=true;if(jeDemonte&&b.matches('.done-dem,.done-old'))b.disabled=false;});
   });
 }
 
