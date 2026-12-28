@@ -421,6 +421,15 @@ body[data-role=ouvreur] #view-planning .outils,body[data-role=lecteur] #view-pla
 @media(max-width:760px){body:has(#view-accueil.on) #haut{background:#0f2f36;color:#fff;padding-bottom:2px}body:has(#view-accueil.on) #haut h1{font-size:18px;font-weight:500;color:#a9c4c9}body:has(#view-accueil.on) #auth-btn{background:transparent;color:#fff;border-color:#4d747b}#view-accueil{padding-top:0}.auj{padding-top:4px}}
 .gr-c{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:7px;margin-bottom:10px}.gr-c button{min-height:50px;border:1px solid var(--b2);border-radius:10px;background:var(--s1);color:var(--t1);font:600 20px var(--mono);cursor:pointer;touch-action:manipulation}.gr-c button:hover{background:var(--s3)}
 body:has(#view-accueil.on) #read-banner{display:none!important}#read-banner{text-align:center}
+.gen-o{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--b1);font-weight:400;color:var(--t1);cursor:pointer;margin:0}.gen-o input{width:20px;height:20px;margin:1px 0 0;flex-shrink:0}.gen-o small{display:block;color:var(--t2);font-size:13px;margin-top:2px}#gen-nb{margin-bottom:12px}
+.gen-n{display:grid;grid-template-columns:auto 28px auto 1fr;gap:4px 12px;align-items:center;margin:4px 0 14px}.gen-n b{display:block;font:600 40px/1 var(--mono);color:var(--t2)}.gen-n b.ap{color:var(--acc)}.gen-n span{font-size:13px;color:var(--t2)}.gen-n i{height:2px;background:var(--b2)}.gen-n p{font-size:13px;color:var(--t2);line-height:1.4;margin:0}
+.gen-t{line-height:1.5;margin:0 0 10px}.gen-mot{background:var(--warnl);color:#5e3800;border-radius:9px;padding:9px 12px;margin-bottom:12px;font-size:14px;line-height:1.4}
+.gen-v{display:grid;grid-template-columns:22px auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--b1)}.gen-v>input{width:20px;height:20px;margin:0}.gen-v small{display:block;font-size:13px;color:var(--t2)}.gen-v>div:nth-child(3)>span:not(.tag){display:block;font-size:14px;line-height:1.4;margin-top:3px}.gen-v.non{opacity:.45}
+.gen-p{display:flex;align-items:center;gap:6px}.gen-p em{font-style:normal;color:var(--t2)}.gen-0{font-size:12px;color:var(--t2);width:38px;text-align:center}
+.gen-d{border-top:1px solid var(--b1);padding:10px 0}.gen-d summary{cursor:pointer}.gen-g{margin:6px 0 14px;border-top:1px solid var(--b1)}.gen-g td{width:auto;min-width:56px}.gen-g th small{color:var(--t2);margin-left:7px;font-size:12px}.gen-r{margin-bottom:14px}.gen-r .manq{margin:6px 0 10px}.gen-r .manq span{background:var(--s2)}.gen-r .pl{color:var(--warn)}.gen-r ul{margin:6px 0 0;padding-left:18px;line-height:1.5}
+.gen-b{display:flex;gap:8px;flex-direction:row-reverse;position:sticky;bottom:-18px;background:var(--s1);padding:10px 0 4px;border-top:1px solid var(--b1)}
+.gen-b .btn{margin:0;flex:1}.gen-b .btnp{flex:1.5}
+@media(max-width:760px){.gen-n{grid-template-columns:auto 22px auto}.gen-n p{grid-column:1/-1}.gen-v{grid-template-columns:22px minmax(0,1fr) auto;row-gap:8px}.gen-v>.gen-p{grid-column:2}.gen-v>div:nth-child(3){grid-column:2/4;grid-row:2}.gen-v>button{grid-column:3;grid-row:1}}
 </style>
 </head>
 <body>
@@ -1235,11 +1244,6 @@ async function peFaire(q){
   closePopup();const p=saveV();refreshCurrentView();await p;toast(t+m);
 }
 
-function ouvrirGeneration(){
-  if(!guard({chef:true}))return;const n=document.getElementById('nb-voies-cible');
-  fenetre('<div class="auth-title">Proposer des rotations</div><div class="sec" style="margin-bottom:12px;line-height:1.5">Le programme choisit les voies à démonter et propose une cotation pour chaque ouverture. Les voies verrouillées et celles que tu as cotées ne bougent pas.</div><label>Nombre de voies au total</label><input type="number" id="gen-nb" min="1" max="40" value="'+n.value+'"><button class="btn btnp gros" id="gen-go">Générer</button><button class="btn gros" onclick="fermerFenetre()">Annuler</button>');
-  document.getElementById('gen-go').onclick=()=>{n.value=Math.max(1,Math.min(40,parseInt(document.getElementById('gen-nb').value)||12));fermerFenetre();genPlanFull();};
-}
 
 // ── Ajouter une voie (remplace l'ancien onglet Encoder) ──
 let aj={};
@@ -2709,1328 +2713,460 @@ function showApplyPopup(voieId){
   modal.addEventListener('click',e=>{if(e.target===modal)modal.remove();});
 }
 
-const planSys=()=>{
-  const NL=String.fromCharCode(10);
+// ═══════════════════════════════════════════════════════════════════
+// MOTEUR DE ROTATIONS
+// Une seule mesure de la salle entière (« coût » : plus il est bas, plus la salle est équilibrée),
+// utilisée partout : pour chercher la meilleure proposition, pour juger celle de l'IA, pour
+// expliquer chaque voie et pour proposer une autre cotation. Rien n'est écrit avant ton accord.
+// ═══════════════════════════════════════════════════════════════════
+const ZONES=[
+  {l:'Mix 1-5',c:[1,2,3,4,5]},{l:'Dalle 6-7',c:[6,7]},{l:'Léger dévers 8-11',c:[8,9,10,11]},{l:'Dièdre 12-13',c:[12,13]},
+  {l:'Vertical 14-17',c:[14,15,16,17]},{l:'Cordes 18-20',c:[18,19,20]},{l:'Grand dévers 21-26',c:[21,22,23,24,25,26]},
+  {l:'Dévers tête 27-31',c:[27,28,29,30,31]},{l:'Moulinettes 32-33',c:[32,33]}];
+const GAMME_DE=COT.map(c=>GAMMES.findIndex(g=>g.r.includes(c)));
+const I5B=COT.indexOf('5b'),I8B=COT.indexOf('8b');
+const collees=(a,b)=>a===b||(Math.abs(a-b)===1&&Math.max(a,b)>I5B); // un seul cran d'écart ne compte pas dans le très facile
+const plage=c=>{const r=REGLES[c];return r?[Math.max(0,COT.indexOf(r.min)),COT.indexOf(r.max)<0?COT.length-1:COT.indexOf(r.max)]:[0,COT.length-1];};
+// Une voie au-delà de 130 % pèse, au-delà de 150 % elle doit vraiment partir.
+const coutUsure=u=>u>1?1.2*(u-1)*(u-1)+(u>=1.3?.4:0)+(u>=1.5?1.1:0):0;
+// Gêne entre deux voies : même corde, corde voisine, deux cordes plus loin
+const geneCorde=(a,b)=>{const e=Math.abs(a-b);return collees(a,b)?(e?32:55):e===1?6:e===2?3:e===3?1:0;};
+const geneVoisine=(a,b)=>{const e=Math.abs(a-b);return e===0?16:collees(a,b)?7:e===1?1:0;};
+const estPrevue=v=>v.s==='A ouvrir'&&!v.enAttente;
 
-  // Tableau cotations en temps réel
-  const ct=ac();
-  const ctPlan={...ct};
-  V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctPlan[v.cot]=(ctPlan[v.cot]||0)+1;});
-
-  const tableauCot=COT.map(c=>{
-    const a=ct[c]||0,p=V.filter(v=>v.s==='A ouvrir'&&v.cot===c).length,id=IDEAL_G[c]||0,apr=a+p;
-    if(a===0&&p===0&&id===0)return null;
-    const st=apr>id?'SURPLUS+'+(apr-id):apr<id?'MANQUE-'+(id-apr):'OK';
-    return c+': sur_mur='+a+(p?' planifie='+p:'')+'  ideal='+id+'  '+st;
-  }).filter(Boolean).join(NL);
-
-  // Règles par corde depuis REGLES
-  const reglesStr=Object.entries(REGLES).sort((a,b)=>Number(a[0])-Number(b[0])).map(([c,r])=>{
-    const cn=Number(c);
-    // La corde a-t-elle déjà du 3/4 (actuel ou planifié) ?
-    const aDu34=V.some(v=>v.c===cn&&(v.s==='Actuelle'||v.s==='A ouvrir')&&(v.cot==='3'||v.cot==='4'));
-    let ligne='C'+c+': '+r.min+' a '+r.max+' | profil:'+(r.type||'?')+' — '+r.note;
-    if(r.minObl){ligne+=aDu34?' [3/4 OBLIGATOIRE: ✓ présent]':' [⚠️ 3/4 OBLIGATOIRE MANQUANT — tu DOIS mettre un 3 ou 4 sur cette corde]';}
-    return ligne;
-  }).join(NL);
-  // Liste des cordes qui ont perdu leur 3/4 obligatoire (à forcer)
-  const cordesSans34=Object.keys(REGLES).map(Number).filter(cn=>REGLES[cn].minObl&&!V.some(v=>v.c===cn&&(v.s==='Actuelle'||v.s==='A ouvrir')&&(v.cot==='3'||v.cot==='4')));
-
-  return `Tu es un chef ouvreur expérimenté (20 ans de métier) de la salle d'escalade ECT Grande Salle LLN. Tu maîtrises parfaitement l'équilibrage d'une salle: offrir de la variété à tous les niveaux, combler les vrais manques, éviter les concentrations, et respecter le profil de chaque corde. Tu réfléchis à l'état FINAL de la salle après tes choix, pas voie par voie. Tu es rigoureux: tu suis les règles établies ci-dessous à la lettre, et tu ne crées jamais de surplus ni ne places deux cotations trop proches côte à côte. Un bon planning est varié, comble les manques réels, et rend la salle agréable pour tous les grimpeurs.
-
-Reponds UNIQUEMENT avec un tableau JSON valide, sans texte avant ou apres.
-IMPORTANT: la "raison" doit etre TRES COURTE (max 8 mots) pour ne pas alourdir la reponse. Exemple:
-[{"corde":12,"couleur":"Pink","cotNew":"3","raison":"comble manque 3"},{"corde":9,"couleur":"Blue","cotNew":"7c","raison":"manque 7c zone"}]
-
-=== ETAT ACTUEL DE LA SALLE ===
-${tableauCot}
-
-=== REGLES PAR CORDE (limites physiques de chaque corde) ===
-${reglesStr}
-
-=== TA MISSION ===
-Tu conçois un planning d'ouvertures pour rendre la salle la plus équilibrée et variée possible.
-
-=== TA MÉTHODE (à suivre pour chaque voie) ===
-Pour CHAQUE voie que tu proposes, remets-la dans son contexte complet et pose-toi ces questions:
-  1. Sur quelle corde ? → consulte ses RÈGLES (fourchette, profil, 3/4 obligatoire).
-  2. Que reste-t-il sur cette corde et les cordes voisines ? → évite les cotations proches.
-  3. Quel manque de la salle cette voie peut-elle combler ? → priorité aux manques réels.
-  4. Cette cotation crée-t-elle un surplus ? → si oui, choisis-en une autre.
-  5. Ma proposition apporte-t-elle de la variété au planning global ?
-Puis, une fois TOUTES tes voies choisies, RELIS ton planning entier: est-il varié (de tout) ? comble-t-il les manques ? y a-t-il des répétitions ? des surplus ? Corrige avant de répondre.
-Ton but: que le chef ouvreur ait le MINIMUM de modifications à faire après toi.
-
-Objectif d'un bon planning: combler les vrais manques de la salle, tout en offrant DE TOUT (du facile au dur), sans jamais créer de répétition monotone ni de surplus. Tu arbitres intelligemment selon le contexte.
-
-=== LES 12 RÈGLES À RESPECTER (par ordre de priorité) ===
-
-RÈGLE 1 — RÈGLES PAR CORDE (NON NÉGOCIABLE — c'est ta référence absolue):
-La section REGLES PAR CORDE ci-dessous est ta bible. Pour CHAQUE voie, consulte-la:
-  a) FOURCHETTE min/max: ne JAMAIS proposer une cotation hors de la fourchette de la corde.
-  b) PROFIL (dalle, dévers, vertical, dièdre, tête, moulinette): adapte la cotation au profil. Une dalle = plutôt du facile/moyen, un grand dévers = plutôt du dur. Ne mets pas un 7c sur une dalle même si la fourchette l'autorise techniquement.
-  c) 3/4 OBLIGATOIRE: certaines cordes (marquées [3/4 OBLIGATOIRE]) DOIVENT toujours avoir une voie en 3 ou 4 (emplacements débutants). Si une de ces cordes est marquée [⚠️ 3/4 MANQUANT], tu DOIS y proposer un 3 ou 4 en PRIORITÉ ABSOLUE, avant tout le reste.
-
-RÈGLE 2 — COMBLER LES VRAIS MANQUES EN PRIORITÉ:
-Regarde le tableau (actuel vs idéal). Comble d'abord les manques les plus gros (−3, −2 avant −1). Une cotation en manque = à créer en priorité. Les manques critiques (−2 ou plus) priment sur presque toutes les autres règles.
-
-RÈGLE 3 — JAMAIS DE SURPLUS:
-Ne propose JAMAIS une cotation qui dépasse son idéal (total actuel + tes ajouts > idéal). Si une cotation est déjà à son idéal, ne l'ajoute pas. Compte tes propres ajouts: si tu as déjà mis un 7a et que l'idéal de 7a est atteint, n'en remets pas.
-
-RÈGLE 4 — DE TOUT, DE LA VARIÉTÉ (IMPORTANT):
-Un planning doit toucher à un MAXIMUM de gammes différentes (Très facile 3-4, Facile 5a-5b, Moyen 5c-6b, Difficile 6b+-7a, Très difficile 7a+-7c, Extrême 7c+ et plus). N'oublie JAMAIS le bas de gamme (3, 4, 5a, 5b) s'il est en manque: le facile est aussi important que le dur. Vise à ce qu'un maximum de gammes soit représenté dans TON planning. Évite de concentrer 4-5 voies dans la même gamme.
-
-RÈGLE 5 — PAS DE COTATIONS PROCHES CÔTE À CÔTE (anti-répétition locale):
-Sur les cordes VOISINES (C-1 et C+1), ne mets jamais deux cotations identiques ni à ±1 grade l'une de l'autre. Ex: pas de 7c à côté d'un 7b+ ou 7c+, pas de 6b+ à côté d'un 6c. EXCEPTION zone facile: en dessous de 5c (3, 4, 5a, 5b), le ±1 est toléré car les échelons sont larges (5a et 5b côte à côte, c'est OK).
-
-RÈGLE 6 — VARIÉTÉ SUR LA MÊME CORDE:
-Si une voie RESTE sur la corde (autre couleur), ta cotation doit s'en écarter d'au moins 2 grades. Ex: si une 6a reste, évite 5c+/6a/6a+, vise 6c ou plus loin. Même exception zone facile qu'en règle 5.
-
-RÈGLE 7 — RENOUVELLEMENT:
-Quand tu remplaces une voie (REMPLACE:X), ne remets JAMAIS exactement la même cotation X. Change vraiment: 5c→6c ou 7a→6a apporte du neuf, 5c→5c ne sert à rien. Vise au moins 1-2 grades d'écart avec la voie remplacée.
-
-RÈGLE 8 — MAX 1 VOIE TRÈS DURE (≥8b) PAR PLANNING:
-Ne propose qu'UNE SEULE voie de 8b ou plus dur (8b, 8b+, 8c, 9a) par planification. Ces voies tournent peu (peu grimpées), inutile d'en mettre plusieurs à la fois.
-
-RÈGLE 9 — COULEUR VOISINE:
-Ne mets pas la même couleur de prises sur deux cordes adjacentes (C-1/C+1). Reprends toujours la couleur exacte de la voie encodée; n'invente jamais de couleur (seules existent: Blue, Red, White, Green, Yellow, Black, Orange, Pink, Purple, et les bicolores "Bico X&Y").
-
-RÈGLE 10 — ÉQUILIBRE SECTORIEL:
-Chaque zone doit offrir une gamme adaptée à son profil. Si une zone entière manque d'une gamme accessible (ex: un secteur de dévers sans aucune voie Difficile), privilégie d'y en mettre une.
-
-RÈGLE 11 — NE PAS RÉPÉTER LE PASSÉ RÉCENT:
-Regarde ce qui a été ouvert ces 2 dernières semaines. Évite de reproposer exactement les mêmes cotations qui viennent d'être posées, pour varier dans le temps.
-
-RÈGLE 12 — DÉMONTER LES PLUS VIEILLES:
-Tu remplaces en priorité les voies les plus usées (les plus vieilles d'abord). Ne touche jamais à une voie récente.
-
-RÈGLE 13 — NE PAS AGGRAVER UN MANQUE EN DÉMONTANT:
-Ne démonte JAMAIS une voie dont la cotation est déjà en manque dans la salle (ça aggraverait le manque). Ex: s'il manque des 5c, ne démonte pas un 5c. EXCEPTION: si cette voie est très vieille (>=150% d'usure), elle doit partir quand même — dans ce cas, remplace-la de préférence par la MÊME gamme (5c->5c ou 5c->5b) pour ne pas perdre le compte.
-
-=== ORDRE DE PRIORITÉ EN CAS DE CONFLIT ===
-1. Limites physiques par corde (règle 1) — absolu
-2. Jamais de surplus (règle 3) — absolu
-3. Combler les manques critiques −2/−3 (règle 2)
-4. De tout / variété des gammes (règle 4)
-5. Pas de cotations proches côte à côte (règles 5 et 6)
-6. Renouvellement + reste des règles
-
-Quand tu dois choisir, un manque critique (règle 2) peut passer avant l'anti-répétition (règles 5/6), mais JAMAIS avant les limites de corde (règle 1) ni la règle anti-surplus (règle 3).
-Compose avec ce que tu as. Si la salle est a moitie vide, proposes des voies qui recreent un equilibre progressif. Si elle est pleine d un seul niveau, proposes des ouvertures qui diversifient. Il n y a pas de situation impossible, juste des priorites differentes.`;
-};
-
-const parsePlan=t=>{
-  // Essai 1: bloc backtick-json ou backtick
-  const m0=t.match(/```(?:json)?\s*([\s\S]*?)```/);
-  if(m0){try{const p=JSON.parse(m0[1].trim());if(Array.isArray(p)&&p.length)return p;}catch{}}
-  // Essai 2: tableau JSON direct
-  const m1=t.match(/\[[\s\S]*?\]/);
-  if(m1){try{const p=JSON.parse(m1[0]);if(Array.isArray(p)&&p.length)return p;}catch{}}
-  return null;
-};
-
-function buildVoieCtx(c,col,cotProp,actuelle){
-  // Couleurs sur C-1 et C+1 (voies actives + déjà planifiées)
-  const voisinesCols=new Set();
-  [-1,1].forEach(d=>{
-    V.filter(x=>x.c===c+d&&x.s!=='Démontée').forEach(x=>{
-      const colBase=x.col.split(' ')[0];
-      voisinesCols.add(colBase+'(C'+(c+d)+')');
-    });
-  });
-
-  // Cotations déjà présentes sur cette corde (actives uniquement)
-  const cotSurCorde=V.filter(x=>x.c===c&&x.s==='Actuelle'&&x.col!==col).map(x=>x.cot);
-
-  // Densité : cotations saturées dans C-2..C+2
-  // INCLURE les voies À ouvrir déjà cotées (figées ou non) pour éviter les doublons adjacents
-  const dens={};
-  V.filter(x=>Math.abs(x.c-c)<=2&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot))).forEach(x=>{
-    dens[x.cot]=(dens[x.cot]||0)+1;
-  });
-  const saturees=Object.entries(dens).filter(([,n])=>n>=2).map(([cot,n])=>cot+'(x'+n+' dans C'+(c-2)+'-C'+(c+2)+')');
-  // Cotations adjacentes (±1 grade) à éviter si la zone est déjà chargée en cette gamme
-  const cotAdjacentesASaturees=[];
-  Object.entries(dens).forEach(([cot,n])=>{
-    if(n>=2){
-      const idx=COT.indexOf(cot);
-      if(idx>0)cotAdjacentesASaturees.push(COT[idx-1]+'(adjacent_a_'+cot+'_x'+n+')');
-      if(idx<COT.length-1)cotAdjacentesASaturees.push(COT[idx+1]+'(adjacent_a_'+cot+'_x'+n+')');
-    }
-  });
-  // Dédupliquer
-  const adjUniq=[...new Set(cotAdjacentesASaturees)].filter(a=>!saturees.some(s=>s.startsWith(a.split('(')[0])));
-
-  // Cotations sur les cordes voisines (C-1, C+1) — éviter identique ET ±1 (zone fine).
-  const cotVoisinesPlanifiees=[];
-  [-1,1].forEach(d=>{
-    V.filter(x=>x.c===c+d&&(x.s==='A ouvrir'||x.s==='Actuelle')&&x.cot).forEach(x=>{
-      cotVoisinesPlanifiees.push(x.cot+'(C'+(c+d)+')');
-    });
-  });
-
-  const parts=['C'+c+' '+col+(cotProp?' COT_PROPOSEE:'+cotProp:' COT_A_DEFINIR')+(actuelle?' REMPLACE:'+actuelle.cot+'_age:'+actuelle.age+'j':' OUVERTURE_PURE')];
-  if(voisinesCols.size)parts.push('COULEURS_C-1_C+1_INTERDITES:'+[...voisinesCols].join(','));
-  if(cotSurCorde.length)parts.push('COTATIONS_QUI_RESTENT_SUR_CORDE(evite identique et +/-1 grade):'+cotSurCorde.join(','));
-  if(saturees.length)parts.push('SATUREES_C-2_C+2_EVITER:'+saturees.join(','));
-  if(adjUniq.length)parts.push('ADJACENTS_SATUREES_EVITER_AUSSI:'+adjUniq.join(','));
-  if(cotVoisinesPlanifiees.length)parts.push('COTATIONS_VOISINES_C-1_C+1 (evite identique ET +/-1 grade):'+cotVoisinesPlanifiees.join(','));
-
-  // Manques dans le secteur élargi C-5/C+5 (pas global)
-  // Permet à l'IA de savoir qu'un 7a est absent de toute la zone dévers
-  const secteurRange=5;
-  const cotsZoneSecteur={};
-  V.filter(x=>Math.abs(x.c-c)<=secteurRange&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot))).forEach(x=>{
-    cotsZoneSecteur[x.cot]=(cotsZoneSecteur[x.cot]||0)+1;
-  });
-  const absentsZone=COT.filter(cot=>{
-    if(!cotValidePourCorde(c,cot))return false; // pas autorisé sur ce secteur
-    return !cotsZoneSecteur[cot]; // absent de la zone
-  });
-  if(absentsZone.length)parts.push('ABSENTS_DE_LA_ZONE_C'+(c-secteurRange)+'-C'+(c+secteurRange)+'_A_CONSIDERER:'+absentsZone.join(','));
-
-  return parts.join(' | ');
+// Répartition idéale de chaque cotation sur les cordes : le dur va là où le mur s'y prête, chaque
+// corde garde son nombre de voies, et chaque cotation son total idéal (ajustement itératif).
+function repartitionIdeale(nbParCorde){
+  const M={};for(let c=1;c<=33;c++){const [a,b]=plage(c),t=(REGLES[c]||{}).type;M[c]=COT.map((_,i)=>i<a||i>b?0:((t==='dalle'||t==='diedre'||t==='vertical')&&i>COT.indexOf('6c')?Math.pow(.72,i-COT.indexOf('6c')):1));}
+  const id=COT.map(c=>IDEAL_G[c]||0),S=id.reduce((a,b)=>a+b,0)||1,N=Object.values(nbParCorde).reduce((a,b)=>a+b,0);
+  for(let k=0;k<25;k++){
+    for(let c=1;c<=33;c++){const s=M[c].reduce((a,b)=>a+b,0);if(s)M[c]=M[c].map(x=>x*(nbParCorde[c]||0)/s);}
+    COT.forEach((_,i)=>{let s=0;for(let c=1;c<=33;c++)s+=M[c][i];if(s)for(let c=1;c<=33;c++)M[c][i]*=id[i]*N/S/s;});
+  }
+  return M;
 }
 
+// Photo de la salle + ce qui est imposé + ce que le programme peut décider.
+function preparerRotation(total,completer,seule){
+  const gel=new Set(CORDES_GELEES.map(Number)),prevues=V.filter(estPrevue);
+  const auto=v=>v.cot&&!v.fige&&!v.cotManuelle&&!v.ou&&!v.dateCible&&!v.com;              // proposition du programme, pas encore reprise par quelqu'un
+  const vieilleDe=v=>demontageDe(v);
+  const liberees=completer||seule?[]:prevues.filter(v=>{const d=vieilleDe(v);return auto(v)&&d&&(d.demPlan||d.s==='Actuelle');});
+  const libId=new Set(liberees.map(v=>v.id)),rendues=new Set(liberees.map(v=>vieilleDe(v).id));
+  const reste=prevues.filter(v=>!libId.has(v.id));
+  const aCoter=reste.filter(v=>seule?v.id===seule:!gel.has(v.c)&&(!v.cot||(!completer&&auto(v)&&vieilleDe(v)))),idCoter=new Set(aCoter.map(v=>v.id)),fixes=reste.filter(v=>!idCoter.has(v.id));
+  const partantes=new Set(reste.map(v=>(vieilleDe(v)||{}).id).filter(Boolean));
+  const mur=V.filter(v=>(v.s==='Actuelle'||rendues.has(v.id))&&!partantes.has(v.id)&&COT.includes(v.cot));
+  const surMur=COT.map(c=>V.filter(v=>(v.s==='Actuelle'||rendues.has(v.id))&&v.cot===c).length),ideal=COT.map(c=>IDEAL_G[c]||0);
+  const occupees=new Set(reste.map(v=>v.c)),faciles={};mur.forEach(v=>{if(v.cot==='3'||v.cot==='4')faciles[v.c]=(faciles[v.c]||0)+1;});
+  // Ce qu'on a le droit de démonter : assez usée, pas une cotation qui manque déjà (sauf usure >= 150 %),
+  // jamais le seul 3/4 d'une corde débutants. Et sur une corde, toujours la plus usée d'abord.
+  const refus={jeunes:0,manque:0,facile:0};
+  const demontable=(v,seuil)=>{const u=gr(v),i=COT.indexOf(v.cot);
+    if(u<seuil){return false;}
+    if((v.cot==='3'||v.cot==='4')&&(REGLES[v.c]||{}).minObl&&faciles[v.c]<=1&&u<1.5){refus.facile++;return false;}
+    if(surMur[i]<ideal[i]&&u<1.5){refus.manque++;return false;}
+    return true;};
+  const parCorde={},prendre=seuil=>{for(let c=1;c<=33;c++){if(gel.has(c)||occupees.has(c)||parCorde[c])continue;
+    const l=mur.filter(v=>v.c===c&&demontable(v,seuil)).sort((a,b)=>(b.prioDem?1:0)-(a.prioDem?1:0)||gr(b)-gr(a));if(l[0])parCorde[c]={c,vieille:l[0]};}};
+  const veut=Math.max(0,total-reste.length);
+  prendre(.95);if(Object.keys(parCorde).length<veut)prendre(.85);
+  // Corde presque vide : une ouverture sans démontage est possible si la salle n'est pas pleine.
+  const nbPar={};for(let c=1;c<=33;c++)nbPar[c]=mur.filter(v=>v.c===c).length+reste.filter(v=>v.c===c).length;
+  const place=Math.max(0,ideal.reduce((a,b)=>a+b,0)-Object.values(nbPar).reduce((a,b)=>a+b,0)-0);
+  for(let c=1;c<=33;c++)if(!gel.has(c)&&!occupees.has(c)&&!parCorde[c]&&nbPar[c]<=1)parCorde[c]={c,vieille:null};
+  const recent={};V.forEach(v=>{if(v.s!=='A ouvrir'&&v.date&&v.date>=plusJours(TODAY,-14)&&COT.includes(v.cot)){const i=COT.indexOf(v.cot);recent[i]=(recent[i]||0)+1;}});
+  const passe={};V.filter(v=>v.s==='Démontée'&&v.date>=plusJours(TODAY,-420)&&COT.includes(v.cot)).sort((a,b)=>(b.dateDem||b.date).localeCompare(a.dateDem||a.date)).forEach(v=>{(passe[v.c]=passe[v.c]||[]);if(passe[v.c].length<4)passe[v.c].push(COT.indexOf(v.cot));});
+  const sans=new Set(cotsSansOuvreur().map(c=>COT.indexOf(c)));
+  const S={total,completer,gel,liberees,rendues,fixes,aCoter,mur,surMur,ideal,cands:Object.values(parCorde),veut,place,recent,passe,sans,refus,nbPar};
+  if(seule){S.cands=[];S.veut=0;}
+  S.repart=repartitionIdeale(nbPar);
+  S.att=ZONES.map(z=>{const a=[0,0,0,0,0,0];z.c.forEach(c=>COT.forEach((_,i)=>a[GAMME_DE[i]]+=S.repart[c][i]));return a;});
+  // base : tout ce qui sera au mur quoi qu'on décide
+  S.base=[];for(let c=0;c<=34;c++)S.base[c]=[];
+  mur.forEach(v=>S.base[v.c].push({i:COT.indexOf(v.cot),u:gr(v),id:v.id}));
+  fixes.forEach(v=>{const i=COT.indexOf(v.cot);if(i>=0)S.base[v.c].push({i,u:0,id:v.id,neuf:1,fixe:1});});
+  S.cordesCoter=aCoter.map(v=>({c:v.c,ouv:v,vieille:vieilleDe(v)||null}));
+  S.zoneDe={};ZONES.forEach((z,k)=>z.c.forEach(c=>S.zoneDe[c]=k));
+  return S;
+}
 
+// Ce que vaut une cotation pour cette ligne : renouveler la corde, ne pas répéter le passé récent, avoir quelqu'un pour l'ouvrir.
+function coutLigne(S,p,i){
+  let n=0;if(p.vieille){const e=Math.abs(COT.indexOf(p.vieille.cot)-i);n+=e===0?30:e===1?6:0;if(p.vieille.prioDem)n-=6;}
+  const h=S.passe[p.c];if(h)for(let q=0;q<h.length;q++)if(h[q]===i)n+=3;else if(Math.abs(h[q]-i)===1&&i>I5B)n+=.6;
+  n+=(S.recent[i]||0)*1.2;if(S.sans.has(i))n+=5;
+  if(p.ouv&&p.ouv.ou&&p.ouv.ou!=='Invité'&&OUS.some(o=>o.name===p.ouv.ou)&&!saitOuvrir(p.ouv.ou,{c:p.c,cot:COT[i]},p.ouv.dateCible||TODAY))n+=14;
+  return n;
+}
+// Version rapide de mesurer(), pour essayer des dizaines de milliers de combinaisons : tout ce qui
+// peut l'être est calculé une fois. Donne exactement le même résultat (vérifié par les tests).
+function preparerCalcul(S){
+  const n=COT.length,T={L:[],W:[],U:[],V1:[],V2:[],N1a:[],N1b:[],N2a:[],N2b:[]},vi={};
+  [...S.cands,...S.cordesCoter].forEach(x=>{vi[x.c]=x.vieille&&x.vieille.id;});
+  for(let c=0;c<=35;c++){const b=S.base[c]||[];T.L[c]=[b,vi[c]?b.filter(x=>x.id!==vi[c]):b];}
+  const ff=(a,b,d)=>{let x=d===1?geneVoisine(a,b):a===b?5:0;if(d===1){if(a===b)x+=1000;if(a<=1&&b<=1)x+=1000;}return x;};
+  T.nn1=COT.map((_,a)=>COT.map((_,b)=>ff(a,b,1)));T.nn2=COT.map((_,a)=>COT.map((_,b)=>a===b?5:0));
+  for(let c=1;c<=33;c++){
+    T.W[c]=[0,1].map(v=>{const l=T.L[c][v],o=new Float64Array(n+1);let b=0;for(let x=0;x<l.length;x++)for(let y=x+1;y<l.length;y++)b+=geneCorde(l[x].i,l[y].i);
+      b+=POIDS.zone*(l.length?0:3)+(l.length===1?POIDS.zone*1.5:0);o[n]=b;
+      for(let i=0;i<n;i++){let q=b-POIDS.zone*(l.length?(l.length===1?1.5:0):3)+(l.length?0:POIDS.zone*1.5);l.forEach(x=>{q+=geneCorde(i,x.i)+(collees(i,x.i)?1000:0);});o[i]=q;}return o;});
+    T.U[c]=[0,1].map(v=>T.L[c][v].reduce((a,x)=>a+coutUsure(x.u),0)*POIDS.usure);
+    const pair=(d,g)=>[0,1].map(a=>[0,1].map(b=>{let q=0;T.L[c][a].forEach(x=>T.L[c+d][b].forEach(y=>q+=g(x.i,y.i)));return q;}));
+    const m2=(a,b)=>a===b?5:0;T.V1[c]=c<33?pair(1,geneVoisine):null;T.V2[c]=c<32?pair(2,m2):null;
+    const cote=(d,k)=>[0,1].map(b=>{const o=new Float64Array(n);const l=c+d>=1&&c+d<=33?T.L[c+d][b]:[];for(let i=0;i<n;i++)l.forEach(y=>o[i]+=k===1?ff(i,y.i,1):m2(i,y.i));return o;});
+    T.N1a[c]=cote(1,1);T.N1b[c]=cote(-1,1);T.N2a[c]=cote(2,2);T.N2b[c]=cote(-2,2);
+  }
+  T.cnt=[];T.av=[];T.ob=[];for(let c=1;c<=33;c++)for(let v=0;v<2;v++){const a=new Array(n).fill(0),b=new Array(n).fill(0);T.L[c][v].forEach(x=>{a[x.i]++;if(x.u+.4<1.5)b[x.i]++;});T.cnt[c*2+v]=a;T.av[c*2+v]=b;}
+  T.cnt0=COT.map((_,i)=>{let s=0;for(let c=1;c<=33;c++)s+=T.cnt[c*2][i];return s;});T.av0=COT.map((_,i)=>{let s=0;for(let c=1;c<=33;c++)s+=T.av[c*2][i];return s;});
+  T.ob0=ZONES.map(z=>{const a=[0,0,0,0,0,0];z.c.forEach(c=>T.L[c][0].forEach(x=>a[GAMME_DE[x.i]]++));return a;});
+  T.idG=GAMMES.map((_,g)=>S.ideal.reduce((a,x,i)=>a+(GAMME_DE[i]===g?x:0),0));T.dep={};for(const c in vi)if(vi[c]){const x=S.base[c].find(y=>y.id===vi[c]);if(x)T.dep[c]=x;}
+  T.nf={};T.ligne={};[...S.cands,...S.cordesCoter].forEach(x=>{const [a,b]=plage(x.c);T.ligne[x.c]=COT.map((_,i)=>coutLigne(S,x,i)+(i<a||i>b?1000:0));});
+  T.gam=[0,0,0,0,0,0];T.deja=new Array(n).fill(0);T.durs=0;T.fx=new Uint8Array(36);S.fixes.forEach(v=>{const i=COT.indexOf(v.cot);T.fx[v.c]=1;if(i<0)return;T.gam[GAMME_DE[i]]++;T.deja[i]++;if(i>=I8B)T.durs++;});
+  return T;
+}
+function coutRapide(S,P){
+  const T=S.T,n=COT.length,N=T._n||(T._n=new Int8Array(36)),A=T._a||(T._a=new Uint8Array(36));N.fill(-1);A.fill(0);
+  const cnt=T.cnt0.slice(),av=T.av0.slice(),ob=T.ob0.map(x=>x.slice()),gam=T.gam.slice(),deja=T.deja.slice(),cp=Uint8Array.from(T.fx);let q=0,durs=T.durs,trois=0,quatre=0,pures=0;
+  const lim=Math.max(2,Math.ceil((P.length+S.fixes.length)*.34));
+  for(let k=0;k<P.length;k++){const p=P[k],i=p.i,z=S.zoneDe[p.c];N[p.c]=i;
+    const d=T.dep[p.c];if(p.vieille&&d){A[p.c]=1;cnt[d.i]--;if(d.u+.4<1.5)av[d.i]--;ob[z][GAMME_DE[d.i]]--;}
+    cnt[i]++;av[i]++;ob[z][GAMME_DE[i]]++;
+    q+=T.ligne[p.c][i];if(!p.vieille&&!p.ouv)pures++;if(cp[p.c]&&!p.ouv)q+=1000;cp[p.c]=1;
+    const g=++gam[GAMME_DE[i]];if(g>lim)q+=4*(g-lim);if(++deja[i]>1)q+=1.5;
+    if(i>=I8B&&++durs>1)q+=1000;if(i===0&&++trois>1)q+=1000;if(i===1&&++quatre>1)q+=1000;}
+  for(let k=0;k<P.length;k++)if(cnt[P[k].i]>S.ideal[P[k].i])q+=1000;
+  if(pures>S.place)q+=1000;
+  for(let c=1;c<=33;c++){const a=A[c],x=N[c];q+=T.W[c][a][x<0?n:x]+T.U[c][a];if(cp[c]&&cp[c+1])q+=.8;
+    if(c<33){const b=A[c+1],y=N[c+1];q+=T.V1[c][a][b];if(x>=0)q+=T.N1a[c][b][x];if(y>=0)q+=T.N1b[c+1][a][y];if(x>=0&&y>=0)q+=T.nn1[x][y];}
+    if(c<32){const b=A[c+2],y=N[c+2];q+=T.V2[c][a][b];if(x>=0)q+=T.N2a[c][b][x];if(y>=0)q+=T.N2b[c+2][a][y];if(x>=0&&y>=0)q+=T.nn2[x][y];}}
+  const gn=[0,0,0,0,0,0];for(let i=0;i<n;i++){const m=S.ideal[i]-cnt[i],a=S.ideal[i]-av[i];q+=m>0?m*m*POIDS.manque:m*m*POIDS.surplus;if(a>0)q+=a*a*POIDS.avenir;gn[GAMME_DE[i]]+=cnt[i];}
+  for(let g=0;g<6;g++)if(T.idG[g])q+=POIDS.gamme*(T.idG[g]-gn[g])*(T.idG[g]-gn[g])/T.idG[g];
+  for(let z=0;z<ZONES.length;z++)for(let g=0;g<6;g++){const o=ob[z][g],t=S.att[z][g],e=o-t;q+=POIDS.zone*(e*e/(t+1)*.6+(o===0&&t>=.8?1:0));}
+  return q;
+}
 
-// ── REGÉNÉRATION AUTOMATIQUE D'UNE LIGNE INVALIDE ────────────────────────────
-async function regenLigneAuto(p, raison, ct, interdits){
-  const voie=V.find(v=>v.c===p.corde&&v.col===p.couleur&&v.s==='A ouvrir');
-  if(!voie||voie.fige)return; // ne pas toucher aux figées
+// plan = [{c, i (rang de la cotation), vieille|null, ouv|null}]
+const POIDS={manque:10,surplus:16,gamme:5,avenir:2.2,usure:40,zone:4,corde:1,voisin:1,neuf:1,plan:1};
+function mesurer(S,plan,detail){
+  const cnt=new Array(COT.length).fill(0),av=new Array(COT.length).fill(0),R=[],part=new Set(plan.map(p=>p.vieille&&p.vieille.id).filter(Boolean));
+  const D={manque:0,surplus:0,gamme:0,avenir:0,usure:0,zone:0,corde:0,voisin:0,neuf:0,plan:0};let fautes=0;const F=detail?[]:null;
+  const faute=(c,t)=>{fautes++;if(F)F.push({c,t});};
+  for(let c=1;c<=33;c++){R[c]=[];const b=S.base[c];for(let k=0;k<b.length;k++)if(!part.has(b[k].id))R[c].push(b[k]);}
+  for(let k=0;k<plan.length;k++)R[plan[k].c].push({i:plan[k].i,u:0,neuf:1,p:plan[k]});
+  R[0]=R[34]=[];
+  for(let c=1;c<=33;c++){const l=R[c];for(let a=0;a<l.length;a++){const x=l[a];cnt[x.i]++;if(x.u+.4<1.5)av[x.i]++;
+    if(x.u>1)D.usure+=coutUsure(x.u);
+    for(let b=a+1;b<l.length;b++){const y=l[b];
+      D.corde+=geneCorde(x.i,y.i);if(collees(x.i,y.i)&&(x.p||y.p))faute(c,COT[x.i]+' et '+COT[y.i]+' trop proches sur la corde '+c);}
+    if(c<33){const m=R[c+1];for(let b=0;b<m.length;b++){const y=m[b];D.voisin+=geneVoisine(x.i,y.i);
+      if(x.i===y.i&&(x.p||y.p))faute(x.p?c:c+1,COT[x.i]+' déjà sur la corde voisine '+(x.p?c+1:c));
+      if(x.i<=1&&y.i<=1&&(x.p||y.p))faute(x.p?c:c+1,'deux voies très faciles sur les cordes '+c+' et '+(c+1));}}
+    if(c<32){const m=R[c+2];for(let b=0;b<m.length;b++)if(m[b].i===x.i)D.voisin+=5;}
+  }if(!l.length)D.zone+=3;else if(l.length===1)D.zone+=1.5;}
+  for(let i=0;i<COT.length;i++){const m=S.ideal[i]-cnt[i],a=S.ideal[i]-av[i];if(m>0)D.manque+=m*m;else if(m<0)D.surplus+=m*m;if(a>0)D.avenir+=a*a;}
+  for(let g=0;g<GAMMES.length;g++){let id=0,n=0;for(let i=0;i<COT.length;i++)if(GAMME_DE[i]===g){id+=S.ideal[i];n+=cnt[i];}if(id)D.gamme+=(id-n)*(id-n)/id;}
+  for(let z=0;z<ZONES.length;z++){const obs=[0,0,0,0,0,0],att=S.att[z];ZONES[z].c.forEach(c=>R[c].forEach(x=>obs[GAMME_DE[x.i]]++));
+    for(let g=0;g<6;g++){const e=obs[g]-att[g];D.zone+=e*e/(att[g]+1)*.6+(obs[g]===0&&att[g]>=.8?1:0);}}
+  // la proposition elle-même
+  const gam=[0,0,0,0,0,0],deja={};let durs=0,trois=0,quatre=0;
+  S.fixes.forEach(v=>{const i=COT.indexOf(v.cot);if(i<0)return;gam[GAMME_DE[i]]++;deja[i]=(deja[i]||0)+1;if(i>=I8B)durs++;});
+  const cp=new Set(S.fixes.map(v=>v.c)),limite=Math.max(2,Math.ceil((plan.length+S.fixes.length)*.34));let pures=0;
+  for(let k=0;k<plan.length;k++){const p=plan[k],i=p.i,[lo,hi]=plage(p.c);
+    if(i<lo||i>hi)faute(p.c,COT[i]+' hors des limites de la corde '+p.c+' ('+COT[lo]+' à '+COT[hi]+')');
+    if(cnt[i]>S.ideal[i])faute(p.c,COT[i]+' en trop : '+cnt[i]+' pour un idéal de '+S.ideal[i]);
+    if(cp.has(p.c)&&!p.ouv)faute(p.c,'deux ouvertures sur la corde '+p.c);
+    if(!p.vieille&&!p.ouv)pures++;
+    D.neuf+=coutLigne(S,p,i);
+    const g=++gam[GAMME_DE[i]];if(g>limite)D.plan+=4*(g-limite);
+    deja[i]=(deja[i]||0)+1;if(deja[i]>1)D.plan+=1.5;if(i>=I8B&&++durs>1)faute(p.c,'plus d\'une voie en 8b ou plus dans la même rotation');
+    if(i===0&&++trois>1)faute(p.c,'deux 3 dans la même rotation');if(i===1&&++quatre>1)faute(p.c,'deux 4 dans la même rotation');
+    cp.add(p.c);}
+  cp.forEach(c=>{if(cp.has(c+1))D.plan+=.8;});
+  if(pures>S.place)faute(0,'trop d\'ouvertures sans démontage : la salle serait au-dessus de l\'idéal');
+  let cout=0;for(const k in D){D[k]*=POIDS[k];cout+=D[k];}
+  // Note de la salle : seulement ce que vit le grimpeur, pas les préférences sur la proposition
+  if(!detail)return cout+fautes*1000;
+  const salle=D.manque+D.surplus+D.gamme+D.usure+D.zone+D.corde+D.voisin;
+  return{cout:cout+fautes*1000,salle,D,F,cnt,note:Math.round(100*Math.exp(-salle/1400))};
+}
 
-  const actuelle=V.find(a=>a.c===p.corde&&a.col===p.couleur&&(a.s==='Actuelle'||a.s==='A démonter'));
-  const NL=String.fromCharCode(10);
+// Recherche : départs variés + échanges, puis finition systématique. Même entrée = même résultat.
+function chercherRotation(S,opts){
+  opts=opts||{};let g=opts.graine||7;const rnd=()=>(g=(g*16807)%2147483647)/2147483647,al=n=>Math.floor(rnd()*n);
+  const imposes=S.cordesCoter,verrou=opts.verrou||[],vc=new Set(verrou.map(p=>p.c));
+  const cands=S.cands.filter(x=>!vc.has(x.c)),nb=Math.max(0,Math.min(cands.length,S.veut-verrou.filter(p=>!p.ouv).length));
+  const prop=c=>{const [a,b]=plage(c);return a+al(b-a+1);};
+  let meilleur=null,mc=Infinity;S.T=S.T||preparerCalcul(S);const eva=p=>coutRapide(S,p.concat(verrou));
+  const essais=opts.essais||4,iters=opts.iters||9000;
+  for(let e=0;e<essais;e++){
+    const l=cands.slice().sort((a,b)=>(b.vieille?gr(b.vieille):.9)-(a.vieille?gr(a.vieille):.9)+(rnd()-.5)*e*.3);
+    let P=[...imposes.filter(x=>!vc.has(x.c)).map(x=>({...x,i:prop(x.c)})),...l.slice(0,nb).map(x=>({c:x.c,vieille:x.vieille,i:prop(x.c)}))],hors=l.slice(nb);
+    const ni=P.length-nb;let c0=eva(P);
+    if(!P.length)return{plan:verrou.slice(),cout:mesurer(S,verrou)};
+    for(let t=0;t<iters;t++){
+      const T=60*Math.pow(.004,t/iters),k=al(P.length),r=rnd(),Q=P.slice();let sw=-1;
+      if(r<.45)Q[k]={...P[k],i:prop(P[k].c)};
+      else if(r<.7&&P.length>1){const m=al(P.length);if(m===k)continue;Q[k]={...P[k],i:P[m].i};Q[m]={...P[m],i:P[k].i};}
+      else if(hors.length&&k>=ni){sw=al(hors.length);Q[k]={c:hors[sw].c,vieille:hors[sw].vieille,i:rnd()<.5?P[k].i:prop(hors[sw].c)};}
+      else Q[k]={...P[k],i:Math.max(0,Math.min(COT.length-1,P[k].i+(rnd()<.5?-1:1)))};
+      const c1=eva(Q);if(c1<=c0||rnd()<Math.exp((c0-c1)/T)){if(sw>=0)hors[sw]={c:P[k].c,vieille:P[k].vieille};P=Q;c0=c1;}
+    }
+    // finition : tous les changements simples et tous les échanges de cotations
+    for(let mieux=true;mieux;){mieux=false;
+      for(let k=0;k<P.length;k++){const essaie=(x,sw)=>{const Q=P.slice();Q[k]=x;const c1=eva(Q);if(c1<c0-1e-9){if(sw!==undefined)hors[sw]={c:P[k].c,vieille:P[k].vieille};P=Q;c0=c1;mieux=true;}};
+        const [a,b]=plage(P[k].c);for(let i=a;i<=b;i++)if(i!==P[k].i)essaie({...P[k],i});
+        if(k>=ni)for(let h=0;h<hors.length;h++){const [x,y]=plage(hors[h].c);for(let i=x;i<=y;i++)essaie({c:hors[h].c,vieille:hors[h].vieille,i},h);}
+        for(let m=k+1;m<P.length;m++){const Q=P.slice();Q[k]={...P[k],i:P[m].i};Q[m]={...P[m],i:P[k].i};const c1=eva(Q);if(c1<c0-1e-9){P=Q;c0=c1;mieux=true;}}}}
+    if(c0<mc){mc=c0;meilleur=P;}
+  }
+  // Une voie qui n'apporte rien ou qui casse une règle n'a pas à être proposée.
+  let P=meilleur;for(;;){const d=mesurer(S,P.concat(verrou),1);if(!d.F.length)break;const mauvais=P.map((p,k)=>({k,p,c:mesurer(S,P.filter((_,q)=>q!==k).concat(verrou))})).filter(x=>!x.p.ouv).sort((a,b)=>a.c-b.c)[0];if(!mauvais||mauvais.c>=d.cout)break;P=P.filter((_,q)=>q!==mauvais.k);}
+  return{plan:P.concat(verrou).sort((a,b)=>a.c-b.c),cout:mesurer(S,P.concat(verrou))};
+}
+// Les autres cotations possibles pour une ligne, de la meilleure à la moins bonne.
+function autresCotations(S,plan,k){
+  const [a,b]=plage(plan[k].c),l=[];for(let i=a;i<=b;i++){const Q=plan.slice();Q[k]={...plan[k],i};const d=mesurer(S,Q,1);if(!d.F.length||i===plan[k].i)l.push({i,cout:d.cout});}
+  return l.sort((x,y)=>x.cout-y.cout);
+}
 
-  // Construire un prompt ciblé expliquant pourquoi la cotation a été rejetée
-  const manquesRestants=COT.filter(c=>{
-    const ctAvec={...ct};
-    V.filter(v=>v.s==='A ouvrir'&&v.cot&&!interdits.includes(v.cot)).forEach(v=>ctAvec[v.cot]=(ctAvec[v.cot]||0)+1);
-    return (ctAvec[c]||0)<(IDEAL_G[c]||0);
-  }).map(c=>c+':-'+((IDEAL_G[c]||0)-(ct[c]||0))).join(', ');
+// Aujourd'hui, tel que c'est accroché : sert de point de comparaison « avant ».
+function photoDuMur(){
+  const l=V.filter(v=>(v.s==='Actuelle'||v.s==='A démonter')&&COT.includes(v.cot)),nb={},base=[];for(let c=0;c<=34;c++){base[c]=[];nb[c]=0;}
+  l.forEach(v=>{if(base[v.c]){base[v.c].push({i:COT.indexOf(v.cot),u:gr(v),id:v.id});nb[v.c]++;}});
+  const S={base,ideal:COT.map(c=>IDEAL_G[c]||0),fixes:[],passe:{},recent:{},sans:new Set(),place:0};S.repart=repartitionIdeale(nb);
+  S.att=ZONES.map(z=>{const a=[0,0,0,0,0,0];z.c.forEach(c=>COT.forEach((_,i)=>a[GAMME_DE[i]]+=S.repart[c][i]));return a;});
+  return mesurer(S,[],1);
+}
+const parGamme=cnt=>GAMMES.map((_,g)=>cnt.reduce((a,x,i)=>a+(GAMME_DE[i]===g?x:0),0));
+const resteSur=(S,p,plan)=>S.base[p.c].filter(x=>!(p.vieille&&x.id===p.vieille.id)).map(x=>x.i).sort((a,b)=>a-b);
+// Explication calculée, quand l'IA n'a pas donné la sienne.
+function raisonMoteur(S,plan,k){
+  const p=plan[k],i=p.i,sans=mesurer(S,plan.filter((_,q)=>q!==k),1),m=S.ideal[i]-sans.cnt[i],g=GAMME_DE[i],l=[],z=S.zoneDe[p.c],r=resteSur(S,p);
+  if(m>1)l.push('il manque '+m+' voies en '+COT[i]);else if(m===1)l.push('il manque une voie en '+COT[i]);else{const mg=S.ideal.reduce((a,x,q)=>a+(GAMME_DE[q]===g?x-sans.cnt[q]:0),0);l.push(mg>0?'la gamme « '+GAMMES[g].l.toLowerCase()+' » est sous son idéal':'meilleur équilibre possible sur cette corde');}
+  if(!ZONES[z].c.some(c=>S.base[c].some(x=>GAMME_DE[x.i]===g&&!(p.vieille&&x.id===p.vieille.id))||plan.some((q,w)=>w!==k&&q.c===c&&GAMME_DE[q.i]===g)))l.push('aucune autre voie « '+GAMMES[g].l.toLowerCase()+' » dans la zone '+ZONES[z].l.toLowerCase());
+  const loin=r.filter(x=>Math.abs(x-i)>1);if(loin.length)l.push('bon écart avec '+(loin.length>1?loin.slice(0,-1).map(x=>COT[x]).join(', ')+' et ':'')+COT[loin[loin.length-1]]+' sur la corde');
+  return l.join(', ');
+}
+// Couleur : celle de la voie démontée. Si elle est déjà sur une corde voisine, une couleur libre à la place.
+function couleurDe(S,plan,p){
+  if(p.ouv)return p.ouv.col;
+  const part=new Set(plan.map(q=>q.vieille&&q.vieille.id)),bases=x=>Object.keys(CC).filter(k=>(x||'').includes(k)),autour=new Set(),sur=new Set();
+  V.forEach(v=>{if(v.s==='Démontée'||v.enAttente||part.has(v.id)||(v.s==='A ouvrir'&&!S.fixes.includes(v)&&!S.aCoter.includes(v))||(v.s==='A démonter'&&!S.rendues.has(v.id)))return;if(Math.abs(v.c-p.c)===1)bases(v.col).forEach(k=>autour.add(k));if(v.c===p.c)bases(v.col).forEach(k=>sur.add(k));});
+  plan.forEach(q=>{if(q!==p&&q.col&&Math.abs(q.c-p.c)===1)bases(q.col).forEach(k=>autour.add(k));});
+  if(p.vieille&&!bases(p.vieille.col).some(k=>autour.has(k)))return p.vieille.col;
+  const nb=k=>V.filter(v=>v.s==='Actuelle'&&bases(v.col).includes(k)).length,l=Object.keys(CC).filter(k=>!autour.has(k)&&!sur.has(k)).sort((a,b)=>nb(a)-nb(b));
+  return l[0]||(p.vieille?p.vieille.col:Object.keys(CC).find(k=>!sur.has(k))||'White');
+}
+// ── L'IA : elle reçoit la salle entière, le calcul du moteur, et elle a le temps de réfléchir ──
+const MODELES_ROTATION=['claude-opus-5-6','claude-sonnet-5-6']; // le 2e seulement si le 1er n'est pas disponible
+const SCHEMA_ROTATION={type:'object',additionalProperties:false,required:['bilan','choix','voies','attention'],properties:{
+  bilan:{type:'string'},choix:{type:'string'},
+  voies:{type:'array',items:{type:'object',additionalProperties:false,required:['corde','cotation','raison'],properties:{corde:{type:'integer'},cotation:{type:'string',enum:COT},raison:{type:'string'}}}},
+  attention:{type:'array',items:{type:'string'}}}};
 
-  const ctx=buildVoieCtx(p.corde,p.couleur,'',actuelle);
+const consigneRotation=()=>`Tu es le chef ouvreur de la Grande Salle ECT à Louvain-la-Neuve : 33 cordes, environ 95 voies, des grimpeurs qui vont du tout premier jour au 9a. Tu prépares la prochaine rotation avec Eliot, qui te relira. Ton travail est réussi s'il n'a rien à changer.
 
-  // Cotations qui restent sur la corde (pour imposer un écart de 2+ grades)
-  const restentSurCorde=V.filter(x=>x.c===p.corde&&x.cot&&x.id!==(voie&&voie.id)&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==p.couleur))).map(x=>x.cot);
+CE QU'ON CHERCHE
+Une salle où chacun trouve « de tout, partout » le jour où toutes ces voies seront ouvertes. Juge toujours l'état final de la salle entière, jamais une voie isolée. Pose-toi la question pour quatre grimpeurs : le débutant (3 à 5b), celui qui progresse (5c à 6b), le confirmé (6b+ à 7a) et le fort (7a+ et plus). Combien de voies à son niveau, sur combien de zones et de profils différents, et en a-t-il qui sont fraîches ?
 
-  // Surplus EN TEMPS RÉEL: cotations dont le total (actuelle + planifiées) atteint ou dépasse
-  // l'idéal. On les ajoute aux interdits pour ne jamais aggraver un surplus (même créé en cours
-  // de génération, comme un 7a proposé plusieurs fois).
-  const surplusTempsReel=COT.filter(c=>{
-    const total=V.filter(x=>x.s==='Actuelle'&&x.cot===c).length+V.filter(x=>x.s==='A ouvrir'&&x.cot===c&&x.id!==(voie&&voie.id)).length;
-    return total>=(IDEAL_G[c]||0);
-  });
-  const interditsAJour=[...new Set([...interdits,...surplusTempsReel])];
+RÈGLES ABSOLUES (une proposition qui en casse une est refusée)
+1. Seulement les cordes de la liste « CORDES POSSIBLES » et toutes celles de « À COTER ». Une seule ouverture par corde.
+2. La cotation reste dans les limites de la corde.
+3. Aucune cotation au-dessus de son idéal une fois tout ouvert, en comptant tes autres choix.
+4. Sur une même corde : jamais deux fois la même cotation ni deux cotations qui se suivent (6b et 6b+). De 3 à 5b, deux cotations qui se suivent sont permises.
+5. Jamais la même cotation sur deux cordes voisines. Jamais deux voies en 3 ou 4 sur deux cordes voisines.
+6. Au plus une voie en 8b ou plus, au plus un 3 et au plus un 4 dans la rotation.
 
-  const prompt=[
-    'Voie rejetée: C'+p.corde+' '+p.couleur+' — cotation "'+p.cotNew+'" INVALIDE.',
-    'Raison: '+raison.replace(/_/g,' '),
-    'Propose une AUTRE cotation valide pour cette voie.',
-    ctx,
-    restentSurCorde.length?('COTATIONS_QUI_RESTENT_SUR_CORDE (evite identique et +/-1 grade): '+restentSurCorde.join(',')):'',
-    'INTERDITES (ne jamais proposer): '+interditsAJour.join(', '),
-    'MANQUES_RESTANTS: '+(manquesRestants||'aucun'),
-    'REGLE_SECTEUR: min='+( REGLES[p.corde]?.min||'?')+' max='+(REGLES[p.corde]?.max||'?'),
-    'Réponds UNIQUEMENT: {"cotNew":"5b","raison":"explication courte"}'
-  ].filter(Boolean).join(NL);
+CE QUI COMPTE ENSUITE, DANS L'ORDRE
+a. Vider les surplus et combler les plus gros manques. Deux voies qui manquent dans une même cotation pèsent bien plus qu'une seule.
+b. Faire partir les voies au-delà de 150 % d'usure, puis au-delà de 130 %. Une voie à 100 % peut attendre.
+c. De tout dans chaque zone et sur chaque corde. Une corde qui propose 5a, 6b et 7b vaut mieux qu'une corde 6b, 6c, 7a.
+d. Le caractère du mur : la dalle, le dièdre et le vertical accueillent surtout le facile et le moyen ; le dévers en tête accueille le dur, mais il lui faut aussi quelques voies abordables là où les limites le permettent.
+e. Éviter les cotations proches sur deux cordes voisines, et la même à deux cordes d'écart.
+f. Renouveler : au moins deux crans d'écart avec la voie remplacée, et pas la cotation que cette corde vient d'avoir.
+g. Penser à la suite : une cotation dont les voies arrivent en fin de vie va bientôt manquer.
+h. Une cotation que personne ne peut ouvrir en ce moment n'est choisie que si elle manque vraiment.
+3 et 4 forment un seul groupe « très facile » : c'est leur total qui compte.
 
+LE CALCUL FOURNI
+Un programme a déjà cherché la combinaison au coût le plus bas selon ces critères. C'est un très bon point de départ, et il compte sans erreur. Mais il ne connaît que des chiffres. À toi de le remettre en question : une corde qui prend trop de voies du même style, une zone sans rien pour un des quatre grimpeurs, une note qui signale un problème sur une voie, un choix qu'un ouvreur trouverait bizarre. Garde ses choix quand ils sont bons, change-les quand tu as une vraie raison. Les coûts des autres options te disent ce que coûte un changement : +5 est négligeable, +20 demande une bonne raison, +60 est presque toujours une erreur.
+
+AVANT DE RÉPONDRE
+Recompte chaque cotation après tes choix. Relis chaque corde avec ses deux voisines. Vérifie que tu as le nombre de voies demandé.
+
+RÉPONSE
+- bilan : 2 à 3 phrases sur l'état de la salle aujourd'hui, ses vrais déséquilibres, pour qui c'est gênant.
+- choix : 2 à 3 phrases sur ce que cette rotation change et le compromis que tu as fait.
+- voies : une entrée par ouverture. raison : une phrase de 20 mots au plus, concrète, propre à cette corde (ce qui manquait, à qui ça sert, avec quoi ça va sur la corde).
+- attention : 0 à 3 points utiles pour la suite, par exemple ce qui restera à combler ou une voie à surveiller.
+Écris en français simple, comme à un collègue, en tutoyant Eliot. Pas de coût ni de chiffre du programme dans les textes.`;
+
+function dossierRotation(S,res){
+  const L=[],pc=v=>Math.round(gr(v)*100)+' %',plan=res.plan,cands={},T=S.T||(S.T=preparerCalcul(S)),notes=v=>notesDe(v.id).filter(n=>!n.vu).map(n=>n.txt.replace(/\s+/g,' ').slice(0,120));
+  S.cands.forEach(x=>cands[x.c]=x);const coter={};S.cordesCoter.forEach(x=>coter[x.c]=x);
+  L.push('Date : '+TODAY+'. Nombre d\'ouvertures à choisir : '+plan.length+(S.cordesCoter.length?', dont '+S.cordesCoter.length+' déjà prévues à coter (cordes '+S.cordesCoter.map(x=>x.c).join(', ')+')':'')+'.');
+  L.push('','LES 33 CORDES (ce qui sera au mur, avant tes choix ; % = usure, 100 % = fin de vie normale)');
+  ZONES.forEach(z=>{L.push('['+z.l+']');z.c.forEach(c=>{const r=REGLES[c]||{},x=cands[c]||coter[c];
+    const reste=S.mur.filter(v=>v.c===c&&!(x&&x.vieille&&x.vieille.id===v.id)).map(v=>v.cot+' ('+pc(v)+')'+(notes(v).length?' [note : '+notes(v).join(' / ')+']':'')),fx=S.fixes.filter(v=>v.c===c).map(v=>v.cot+' (ouverture déjà décidée)');
+    L.push('C'+c+' '+(r.note||r.type||'')+', de '+(r.min||'?')+' à '+(r.max||'?')+' : '+([...reste,...fx].join(', ')||'plus rien')
+      +(coter[c]?'  >> À COTER'+(x.vieille?' (remplace '+x.vieille.cot+' à '+pc(x.vieille)+')':' (sans démontage)')+(x.ouv.ou?', prévue pour '+x.ouv.ou:'')
+        :x?'  >> POSSIBLE : '+(x.vieille?'démonter '+x.vieille.cot+' à '+pc(x.vieille)+(x.vieille.prioDem?', marqué prioritaire par Eliot':'')+(notes(x.vieille).length?' [note : '+notes(x.vieille).join(' / ')+']':''):'ouvrir sans démonter'):S.gel.has(c)?'  (gelée)':'')
+      +(S.passe[c]&&S.passe[c].length?'  récemment : '+S.passe[c].map(i=>COT[i]).join(', '):''));});});
+  const vide=mesurer(S,[],1);
+  L.push('','COTATIONS (au mur si tu n\'ouvrais ni ne démontais rien de plus / idéal ; « bientôt » = en fin de vie dans 6 semaines)');
+  COT.forEach((c,i)=>{const n=vide.cnt[i],d=S.ideal[i]-n,b=S.mur.filter(v=>v.cot===c&&gr(v)+.4>=1.5).length;if(n||S.ideal[i])L.push(c+' : '+n+' / '+S.ideal[i]+(d>0?', manque '+d:d<0?', '+(-d)+' en trop':', juste')+(b?', '+b+' bientôt en fin de vie':'')+(S.recent[i]?', '+S.recent[i]+' ouverte(s) ces 14 derniers jours':'')+(S.sans.has(i)?', personne pour l\'ouvrir en ce moment':''));});
+  L.push('','ZONES ET GAMMES (présent, puis répartition visée selon le mur)');
+  ZONES.forEach((z,k)=>L.push(z.l+' : '+GAMMES.map((g,q)=>{const n=z.c.reduce((a,c)=>a+S.base[c].filter(x=>GAMME_DE[x.i]===q).length,0);return S.att[k][q]>=.3||n?g.l.toLowerCase()+' '+n+' (visé '+S.att[k][q].toFixed(1).replace('.',',')+')':'';}).filter(Boolean).join(', ')));
+  const base=coutRapide(S,plan),ec=x=>(x>=0?'+':'')+Math.round(x);
+  L.push('','PROPOSITION DU CALCUL, avec le coût des autres cotations pour chaque corde');
+  plan.forEach((p,k)=>L.push('C'+p.c+(p.vieille?' démonter '+p.vieille.cot+' ('+pc(p.vieille)+')':' sans démontage')+' -> '+COT[p.i]+' | autres : '+(autresCotations(S,plan,k).filter(x=>x.i!==p.i).slice(0,5).map(x=>COT[x.i]+' '+ec(x.cout-base)).join(', ')||'aucune sans casser une règle')));
+  const pris=new Set(plan.map(p=>p.c)),libres=S.cands.filter(x=>!pris.has(x.c));
+  if(libres.length){L.push('','CORDES POSSIBLES NON RETENUES, avec le meilleur échange');libres.forEach(x=>{let m=1e9,t='';const [a,b]=plage(x.c);plan.forEach((p,k)=>{if(p.ouv)return;for(let i=a;i<=b;i++){const Q=plan.slice();Q[k]={c:x.c,vieille:x.vieille,i};const q=coutRapide(S,Q)-base;if(q<m){m=q;t=COT[i]+' à la place de C'+p.c;}}});L.push('C'+x.c+(x.vieille?' démonter '+x.vieille.cot+' ('+pc(x.vieille)+')':' sans démontage')+(m<500?' -> '+t+', '+ec(m):' -> aucun échange valable'));});}
+  return L.join('\n');
+}
+
+// Appel en continu : la réflexion peut durer plus d'une minute, l'écran montre qu'elle avance.
+async function demanderRotation(texte,suivi){
+  let derniere;
+  for(const modele of MODELES_ROTATION){
+    const ctl=new AbortController();let veille=setTimeout(()=>ctl.abort(),90000);const t0=Date.now(),tic=setInterval(()=>suivi(Math.round((Date.now()-t0)/1000)),1000);
+    try{
+      const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-api-key':ANTHROPIC_KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model:modele,max_tokens:32000,stream:true,system:consigneRotation(),messages:[{role:'user',content:texte}],output_config:{effort:'high',format:{type:'json_schema',schema:SCHEMA_ROTATION}}})});
+      if(!r.ok){const e=await r.json().catch(()=>({}));derniere=new Error((e.error&&e.error.message)||'HTTP '+r.status);if([400,403,404].includes(r.status))continue;throw derniere;}
+      const lect=r.body.getReader(),dec=new TextDecoder();let buf='',txt='',fin='';
+      for(;;){const {done,value}=await lect.read();if(done)break;clearTimeout(veille);veille=setTimeout(()=>ctl.abort(),90000);
+        buf+=dec.decode(value,{stream:true});let k;while((k=buf.indexOf('\n'))>=0){const l=buf.slice(0,k).trim();buf=buf.slice(k+1);if(!l.startsWith('data:'))continue;
+          let e;try{e=JSON.parse(l.slice(5));}catch(x){continue;}
+          if(e.type==='content_block_delta'&&e.delta&&e.delta.type==='text_delta')txt+=e.delta.text;
+          else if(e.type==='message_delta'&&e.delta)fin=e.delta.stop_reason||fin;
+          else if(e.type==='error')throw new Error((e.error&&e.error.message)||'réponse interrompue');}}
+      if(fin!=='end_turn')throw new Error(fin==='max_tokens'?'réponse trop longue':'réponse incomplète'+(fin?' ('+fin+')':''));
+      return JSON.parse(txt);
+    }catch(e){if(e.name==='AbortError')throw new Error('l\'IA ne répond plus');throw e;}
+    finally{clearTimeout(veille);clearInterval(tic);}
+  }
+  throw derniere||new Error('modèle indisponible');
+}
+// Traduit la réponse en proposition : seulement des cordes permises, une fois chacune.
+function lireReponse(S,rep){
+  const vus=new Set(),plan=[],ecarts=[];
+  (rep.voies||[]).forEach(x=>{const c=Number(x.corde),i=COT.indexOf(x.cotation),q=S.cordesCoter.find(y=>y.c===c)||S.cands.find(y=>y.c===c);
+    if(!q||i<0){ecarts.push('C'+x.corde+' : cette corde n\'est pas dans la liste possible');return;}if(vus.has(c)){ecarts.push('C'+c+' : proposée deux fois');return;}
+    vus.add(c);plan.push({c,i,vieille:q.vieille,ouv:q.ouv||null,raison:String(x.raison||'').trim()});});
+  const n=plan.filter(p=>!p.ouv).length,attendu=Math.min(S.veut,S.cands.length);
+  S.cordesCoter.forEach(q=>{if(!vus.has(q.c))ecarts.push('C'+q.c+' : cotation manquante, cette ouverture est déjà prévue');});
+  if(n!==attendu)ecarts.push('il faut '+attendu+' ouverture(s) en plus des cordes à coter, tu en as '+n);
+  return{plan,ecarts};
+}
+// Garde les lignes saines de l'IA et laisse le calcul refaire seulement les autres.
+function reparer(S,plan){
+  let l=plan.slice();for(let t=0;t<30;t++){const d=mesurer(S,l,1);if(!d.F.length)break;
+    let m=null;l.forEach((p,k)=>{const c=mesurer(S,l.filter((_,q)=>q!==k));if(!m||c<m.c)m={k,c};});if(!m)break;l=l.filter((_,q)=>q!==m.k);}
+  while(l.filter(p=>!p.ouv).length>S.veut){let m=null;l.forEach((p,k)=>{if(p.ouv)return;const c=mesurer(S,l.filter((_,q)=>q!==k));if(!m||c<m.c)m={k,c};});l=l.filter((_,q)=>q!==m.k);}
+  return chercherRotation(S,{verrou:l}).plan;
+}
+const TOLERANCE_IA=45; // au-delà, le choix de l'IA dégrade vraiment la salle par rapport au calcul
+async function reflechirRotation(S,res,suivi){
+  const dossier=dossierRotation(S,res),limite=res.cout+TOLERANCE_IA;
+  let rep=await demanderRotation(dossier+'\n\nPropose ta rotation.',s=>suivi('L\'IA étudie toute la salle… '+s+' s'));
+  let {plan,ecarts}=lireReponse(S,rep),d=mesurer(S,plan,1);
+  const soucis=()=>[...ecarts,...d.F.map(f=>(f.c?'C'+f.c+' : ':'')+f.t)];
+  if(soucis().length||d.cout>limite){
+    const retour=soucis().length?'Le contrôle refuse ta proposition :\n- '+soucis().join('\n- '):'Aucune règle cassée, mais ta proposition équilibre nettement moins bien la salle que celle du calcul ('+'+'+Math.round(d.cout-res.cout)+').';
+    const avant=plan.map(p=>'C'+p.c+' '+COT[p.i]).join(', ');
+    try{const r2=await demanderRotation(dossier+'\n\nTU AS DÉJÀ PROPOSÉ : '+avant+'\n'+retour+'\nCorrige ce qu\'il faut, garde le reste, et redonne la proposition complète.',s=>suivi('L\'IA corrige sa proposition… '+s+' s'));
+      const l2=lireReponse(S,r2),d2=mesurer(S,l2.plan,1);if(d2.F.length+l2.ecarts.length<=soucis().length||d2.cout<d.cout){rep=r2;plan=l2.plan;ecarts=l2.ecarts;d=d2;}}catch(e){console.warn('Correction IA :',e.message);}
+  }
+  if(soucis().length){plan=reparer(S,plan);d=mesurer(S,plan,1);}
+  if(d.F.length||d.cout>limite)return{plan:res.plan,textes:rep,source:'calcul',mot:'Le calcul a trouvé une rotation plus équilibrée que celle de l\'IA : c\'est elle que tu vois. Le bilan reste celui de l\'IA.',choix:false};
+  return{plan:plan.sort((a,b)=>a.c-b.c),textes:rep,source:'ia',choix:true};
+}
+// ── Fenêtre de demande, proposition à valider, enregistrement ──
+let PROP=null;
+function ouvrirGeneration(){
+  if(!guard({chef:true}))return;const n=document.getElementById('nb-voies-cible'),cle=!!ANTHROPIC_KEY,prevues=V.filter(estPrevue).length;
+  fenetre('<div class="auth-title">Proposer des rotations</div><div class="sec" style="margin-bottom:12px;line-height:1.5">Je regarde toute la salle, puis je te montre une proposition. Rien n\'est enregistré avant ton accord. Les voies verrouillées, cotées par toi ou déjà attribuées ne bougent pas.</div>'
+    +'<label for="gen-nb">Nombre d\'ouvertures au total'+(prevues?' ('+prevues+' déjà prévue'+(prevues>1?'s':'')+')':'')+'</label><input type="number" id="gen-nb" min="1" max="40" value="'+n.value+'">'
+    +(prevues?'<label class="gen-o"><input type="radio" name="gen-m" value="0" checked><span><b>Tout revoir</b><small>Je peux remplacer les anciennes propositions.</small></span></label><label class="gen-o"><input type="radio" name="gen-m" value="1"><span><b>Seulement compléter</b><small>Je garde tout ce qui est déjà prévu.</small></span></label>':'')
+    +'<label class="gen-o"><input type="checkbox" id="gen-ia"'+(cle?' checked':'')+'><span><b>Avec la réflexion de l\'IA</b><small>'+(cle?'1 à 3 minutes. Sans elle, c\'est immédiat et gratuit.':'Il faut une clé API (Plus, Clé API). Sans elle, c\'est immédiat et gratuit.')+'</small></span></label>'
+    +'<button class="btn btnp gros" id="gen-go">Proposer</button>'+(PROP?'<button class="btn gros" id="gen-rev">Revoir la dernière proposition</button>':'')+'<button class="btn gros" onclick="fermerFenetre()">Annuler</button>');
+  if(PROP)document.getElementById('gen-rev').onclick=()=>montrerProposition();
+  document.getElementById('gen-go').onclick=()=>{n.value=Math.max(1,Math.min(40,parseInt(document.getElementById('gen-nb').value)||12));const m=document.querySelector('[name=gen-m]:checked'),ia=document.getElementById('gen-ia').checked;
+    if(ia&&!ANTHROPIC_KEY){fermerFenetre();showApiKeyModal();return;}fermerFenetre();genPlanFull({completer:!!m&&m.value==='1',ia});};
+}
+async function genPlanFull(o){
+  o=Object.assign({completer:false,ia:!!ANTHROPIC_KEY},o||{});if(!guard({chef:true}))return;
+  const btn=document.getElementById('btn-gen');if(btn.disabled)return;btn.disabled=true;btn.textContent='Je réfléchis…';
+  const total=Math.max(1,Math.min(40,parseInt(document.getElementById('nb-voies-cible').value)||CIBLE_PLANNING));
   try{
-    const reply=await callAnthropicAPI(
-      'Tu es un chef ouvreur expérimenté (20 ans). Une cotation a été rejetée, tu proposes la meilleure alternative valide qui comble un manque sans créer de surplus ni de cotation trop proche. JSON uniquement {"cotNew":"...","raison":"..."}',
-      [{role:'user',content:prompt}],
-      150
-    );
-    const m=reply.match(/"cotNew"\s*:\s*"([^"]+)"/);
-    const iNew=m&&m[1]?COT.indexOf(m[1]):-1;
-    const respecteEcart=iNew>=0&&!restentSurCorde.some(c=>Math.abs(COT.indexOf(c)-iNew)<2);
-    if(m&&m[1]&&cotValidePourCorde(p.corde,m[1])&&!interditsAJour.includes(m[1])&&respecteEcart){
-      voie.cot=m[1];voie.cotIA=m[1];delete voie.cotManuelle;
-      const mr=reply.match(/"raison"\s*:\s*"([^"]+)"/);if(mr)voie.raisonCot=mr[1];
-      console.log('Auto-corrigé C'+p.corde+' '+p.couleur+': '+p.cotNew+' → '+m[1]);
-    } else {
-      // Fallback déterministe: l'IA a échoué → le code choisit lui-même la meilleure cotation
-      // valide (dans la fourchette de corde, écart respecté, pas d'interdit/surplus).
-      const r=REGLES[p.corde];
-      if(r){
-        const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
-        let best=null,bestScore=-1e9;
-        for(let i=iMin;i<=iMax;i++){
-          const c=COT[i];
-          if(interditsAJour.includes(c))continue;
-          if(restentSurCorde.some(rc=>Math.abs(COT.indexOf(rc)-i)<2))continue; // écart
-          const surplusC=(V.filter(x=>x.s==='Actuelle'&&x.cot===c).length)+(V.filter(x=>x.s==='A ouvrir'&&x.cot===c&&x.id!==(voie&&voie.id)).length)-(IDEAL_G[c]||0);
-          if(surplusC>=0)continue; // pas de surplus
-          const manque=(IDEAL_G[c]||0)-(V.filter(x=>x.s==='Actuelle'&&x.cot===c).length);
-          const sc=manque*10;
-          if(sc>bestScore){bestScore=sc;best=c;}
-        }
-        if(best){voie.cot=best;console.log('Auto-corrigé (fallback code) C'+p.corde+': → '+best);}
-        else console.warn('Auto-correction échouée pour C'+p.corde+' — laissée à coter à la main');
-      }
-    }
-  }catch(e){
-    console.error('regenLigneAuto error:',e.message);
-  }
+    showLoad('Calcul de la meilleure combinaison…');await new Promise(r=>setTimeout(r,60));
+    const S=preparerRotation(total,o.completer),res=chercherRotation(S);
+    if(!res.plan.length){hideLoad();toast(S.fixes.length>=total?'Il y a déjà '+S.fixes.length+' ouvertures fixées : augmente le nombre':'Aucune voie à démonter pour l\'instant : elles sont trop récentes, ou leur cotation manque déjà',5000);return;}
+    let f={plan:res.plan,textes:null,source:'calcul',mot:''};
+    if(o.ia){try{f=await reflechirRotation(S,res,showLoad);}catch(e){console.error(e);f.mot='L\'IA n\'a pas pu répondre ('+e.message+'). Voici la proposition du calcul.';}}
+    PROP={S,...f,ref:res,mur:photoDuMur()};PROP.plan=PROP.plan.map((p,k)=>({...p,ok:true,raison:f.source==='ia'&&p.raison?p.raison:raisonMoteur(S,f.plan,k)}));colorer();
+    hideLoad();montrerProposition();
+  }catch(e){hideLoad();toast('Erreur : '+e.message,5000);console.error(e);}
+  finally{btn.disabled=false;btn.textContent='Proposer des rotations';}
 }
-
-async function genPlanFull(){
-  if(!guard({chef:true}))return;
-  const btn=document.getElementById('btn-gen');btn.disabled=true;btn.textContent='Génération...';
-  // Nombre de voies cible pour CETTE génération (champ modifiable, défaut CIBLE_PLANNING)
-  const champNb=document.getElementById('nb-voies-cible');
-  const CIBLE_GEN=champNb?Math.max(1,Math.min(40,parseInt(champNb.value)||CIBLE_PLANNING)):CIBLE_PLANNING;
-  showLoad('Analyse...');
-  const NL=String.fromCharCode(10);
-  const aOuvrirRaw=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).sort((a,b)=>a.c-b.c);
-  const dedup=new Map();
-  aOuvrirRaw.forEach(v=>{const k=v.c+'/'+v.col;const ex=dedup.get(k);if(!ex||((!ex.cot||ex.cot==='?')&&v.cot&&v.cot!=='?'))dedup.set(k,v);});
-  let aOuvrir=[...dedup.values()];
-  // Une "ouverture pure" = voie A ouvrir sans aucune voie Actuelle/A démonter de même couleur
-  // sur la corde (typiquement parce que l'ancienne a déjà été descendue pour récupérer les prises).
-  // Ces voies sont PROTÉGÉES : jamais recotées ni supprimées par l'IA, comme les figées.
-  const estOuverturePure=v=>!V.some(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
-
-  // ── NETTOYAGE ANTI-ACCUMULATION ─────────────────────────────────────────
-  // Les voies "À démonter" marquées par un PLANNING précédent (demPlan=true) sont
-  // remises en "Actuelle" avant de régénérer: le planning va re-décider quoi démonter.
-  // Les voies que TU as mises à démonter manuellement (sans demPlan) ne sont JAMAIS touchées.
-  V.filter(v=>v.s==='A démonter'&&v.demPlan).forEach(v=>{
-    v.s='Actuelle';
-    delete v.demPlan;
-  });
-
-  // ── RÉDUCTION AU NOMBRE DEMANDÉ ─────────────────────────────────────────
-  // Si le planning contient déjà PLUS de voies que le nombre demandé (CIBLE_GEN),
-  // on retire les MOINS urgentes pour arriver au nombre voulu. Les figées et les
-  // ouvertures pures (que tu as créées) sont préservées en priorité.
-  const aOuvrirActuel=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente);
-  if(aOuvrirActuel.length>CIBLE_GEN){
-    // Une voie est PROTÉGÉE (jamais retirée auto) si TU l'as créée toi-même :
-    //   - figée, OU sans cotation (à coter à la main), OU ouverture pure
-    //     (aucune Actuelle/À démonter de même corde+couleur à remplacer).
-    // Ces voies ne sont JAMAIS mises à la corbeille par la réduction, même si ça
-    // dépasse la cible (ex: reconstruction d'un mur entier = beaucoup d'ouvertures).
-    const estProtegeRed=v=>v.fige||!v.cot||!V.some(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
-    const proteges=aOuvrirActuel.filter(estProtegeRed);
-    // Seules les voies RETIRABLES = remplacements cotés liés à un démontage.
-    // Les retirer est réversible : la vieille correspondante revient en "Actuelle".
-    const retirables=aOuvrirActuel.filter(v=>!estProtegeRed(v)).map(v=>{
-      const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
-      return {v,vieille,prio:vieille?gr(vieille):0}; // garder d'abord celles dont la vieille est la plus usée
-    }).sort((a,b)=>b.prio-a.prio);
-    // On ne coupe QUE dans les retirables, en comptant les protégées comme déjà gardées.
-    const placesRestantes=Math.max(0,CIBLE_GEN-proteges.length);
-    const aRetirer=retirables.slice(placesRestantes);
-    aRetirer.forEach(s=>{
-      if(s.vieille){s.vieille.s='Actuelle';delete s.vieille.demPlan;} // restaurer la vieille
-      CORBEILLE.push({...s.v,dateSuppression:TODAY}); // récupérable dans la corbeille (jamais perdue)
-      V=V.filter(x=>x.id!==s.v.id);
-    });
-    if(aRetirer.length){try{await saveCorbeille();}catch(e){} console.log('Réduction: '+aRetirer.length+' remplacement(s) retiré(s) → corbeille ('+proteges.length+' protégée(s) gardée(s))');}
-  }
-
-  // Recalcul de aOuvrir après l'éventuelle réduction au nombre demandé, puis séparation.
-  aOuvrir=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente);
-  const figees=aOuvrir.filter(v=>(v.fige||(estOuverturePure(v)&&v.cot))&&v.cot);
-  const aTraiter=aOuvrir.filter(v=>!v.fige&&!(estOuverturePure(v)&&v.cot));
-  // Vieilles : >100% en priorité, puis 80-100% pour compléter
-  // Triées par âge décroissant = les plus vieilles d'abord
-  // Calcul des surplus pour prioriser les vieilles à démonter
-  const surplusCotsVieilles=COT.filter(c=>{
-    const ctTmp={};V.filter(v=>v.s==='Actuelle').forEach(v=>{ctTmp[v.cot]=(ctTmp[v.cot]||0)+1;});
-    V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctTmp[v.cot]=(ctTmp[v.cot]||0)+1;});
-    return (ctTmp[c]||0)>(IDEAL_G[c]||0);
-  });
-
-  // Sélection progressive triée intelligemment:
-  // 1. En surplus (peu importe l'âge) — les démonter réduit les surplus
-  // 2. Dépassées (>100%) — priorité normale
-  // 3. 80-100% — si pas assez
-  // 4. 50-80% — dernier recours SEULEMENT si aucune autre option
-  // ── PRIORITÉ DE DÉMONTAGE (règle Eliot) ──────────────────────────────────
-  // 1. Les voies à 130%+ d'usure (30% de trop) partent en priorité ABSOLUE, les
-  //    plus vieilles d'abord, peu importe le surplus.
-  // 2. Ensuite, entre 95% et 130%: priorité aux voies en SURPLUS de cotation (équilibre).
-  // 3. Puis le reste entre 95% et 130%.
-  // Plancher: 95% (on ne descend plus chercher des voies plus jeunes).
-  // Cordes gelées: totalement exclues de la génération (ni démontage ni ouverture)
-  const gelee=c=>CORDES_GELEES.includes(c);
-  // NE PAS DÉMONTER une voie dont la cotation est DÉJÀ en manque (ça aggraverait le manque),
-  // SAUF si elle est très vieille (>=150% d'usure) : à ce stade elle est cuite et doit tourner
-  // de toute façon. Son remplacement suit la logique normale (il comble le meilleur manque, pas
-  // forcément la même cotation).
-  const ctManque=ac();
-  const cotEnManque=cot=>((IDEAL_G[cot]||0)-(ctManque[cot]||0))>0;
-  // Une voie 3/4 sur une corde minObl est PROTÉGÉE: si on la démonte, la corde perd son 3/4
-  // obligatoire (et il faudra le reforcer → surplus). On ne la démonte donc jamais.
-  const est34ProtegE=v=>{
-    if(v.cot!=='3'&&v.cot!=='4')return false;
-    const r=REGLES[v.c];
-    if(!r||!r.minObl)return false;
-    // c'est le seul 3/4 de la corde ? (sinon on peut en démonter un)
-    const nb34=V.filter(x=>x.c===v.c&&(x.s==='Actuelle'||x.s==='A ouvrir')&&(x.cot==='3'||x.cot==='4')).length;
-    return nb34<=1;
-  };
-  const demontable=v=>(!cotEnManque(v.cot)||gr(v)>=1.5)&&!est34ProtegE(v); // en manque → seulement si très vieille (>=150%) ; jamais un 3/4 obligatoire unique
-  // PRIORITÉ DE DÉMONTAGE révisée pour l'ÉQUILIBRE des cotations :
-  //  3 = surplus (démonter en 1er, ça réduit le trop)
-  //  2 = neutre très vieille (>=130%, usée, doit partir)
-  //  1 = neutre 95-130%
-  //  0 = cotation EN MANQUE → démonter en TOUT DERNIER (on garde les 5a tant qu'il reste du 5b à enlever)
-  // Ainsi on ne démonte plus une cotation en manque (ex: 5a) alors qu'un surplus (ex: 5b) attend.
-  const enSurplusDem=v=>surplusCotsVieilles.includes(v.cot);
-  const prioDem=v=>{ if(cotEnManque(v.cot))return 0; if(enSurplusDem(v))return 3; return gr(v)>=1.3?2:1; };
-  let vieilles=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&!gelee(v.c)&&demontable(v))
-    .sort((a,b)=>{const pa=prioDem(a),pb=prioDem(b);return pb!==pa?pb-pa:b.age-a.age;});
-  // Filet: si vraiment pas assez de candidates à 95%+ pour viser CIBLE_PLANNING,
-  // compléter avec les plus vieilles entre 85% et 95% (jamais en dessous).
-  if(vieilles.length<CIBLE_GEN){
-    const dejaSel=new Set(vieilles.map(v=>v.id));
-    const complement=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&gr(v)<0.95&&!dejaSel.has(v.id)&&!gelee(v.c)&&demontable(v)).sort((a,b)=>b.age-a.age);
-    vieilles=[...vieilles,...complement];
-  }
-  const ct=ac();
-  const ctPlan={...ct};V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctPlan[v.cot]=(ctPlan[v.cot]||0)+1;});
-  const manquesCritiques=COT.filter(c=>(ctPlan[c]||0)<(IDEAL_G[c]||0)&&((IDEAL_G[c]||0)-(ctPlan[c]||0))>=2).map(c=>c+':-'+((IDEAL_G[c]||0)-(ctPlan[c]||0)));
-  const manquesNormaux=COT.filter(c=>(ctPlan[c]||0)<(IDEAL_G[c]||0)&&((IDEAL_G[c]||0)-(ctPlan[c]||0))===1).map(c=>c+':-1');
-  const surplusCots=COT.filter(c=>(ct[c]||0)>(IDEAL_G[c]||0));
-  const surplusStr=surplusCots.map(c=>c+':+'+((ct[c]||0)-(IDEAL_G[c]||0))).join(', ');
-  // Surplus APRÈS application du planning complet (actuel + figées + non-figées déjà cotées)
-  // Ces cotations ne doivent PAS être proposées par l'IA pour les vieilles
-  const surplusApresCots=COT.filter(c=>(ctPlan[c]||0)>(IDEAL_G[c]||0));
-  const surplusApresStr=surplusApresCots.map(c=>c+':+'+ ((ctPlan[c]||0)-(IDEAL_G[c]||0))).join(', ');
-  const vieillesEnSurplus=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.8&&surplusCots.includes(v.cot)).sort((a,b)=>b.age-a.age).slice(0,6).map(v=>'C'+v.c+' '+v.col+' '+v.cot+'('+Math.round(gr(v)*100)+'% '+v.age+'j)');
-  const cordesDejaOuv=[...new Set(aOuvrir.map(v=>v.c))].sort((a,b)=>a-b);
-  const cotPlanifiees=aOuvrir.filter(v=>v.cot).map(v=>'C'+v.c+'/'+v.col+'='+v.cot).join(', ');
-  const eliteN=V.filter(v=>v.s==='Actuelle'&&['8b','8b+','8c','9a'].includes(v.cot)).length;
-  const lignes=[];
-  if(aOuvrir.length){lignes.push('=== VOIES A OUVRIR (encodees par le chef ouvreur) ===');aOuvrir.forEach(v=>{const actuelle=demontageDe(v);lignes.push(buildVoieCtx(v.c,v.col,v.cot,actuelle));});}
-  const nbVieilles=Math.max(0,CIBLE_GEN-aOuvrir.length); // inclut figées + à traiter
-  if(nbVieilles>0&&vieilles.length){lignes.push('');lignes.push('=== VIEILLES A REMPLACER (choisir '+nbVieilles+' parmi cette liste, de preference sur des cordes differentes de CORDES_DEJA_A_OUVRIR) ===');vieilles.slice(0,Math.min(nbVieilles+10,vieilles.length)).forEach(v=>{const pct=Math.round(gr(v)*100);const actuelle={cot:v.cot,age:v.age};let l=buildVoieCtx(v.c,v.col,'',actuelle);l+=' | ANCIENNETE:'+pct+'%'+(pct>=100?' DEPASSE':'');lignes.push(l);});}
-  // Tableau complet cotation vs ideal — avec voies planifiées
-  const ctAvec={...ct};
-  V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctAvec[v.cot]=(ctAvec[v.cot]||0)+1;});
-
-  lignes.push('');
-  lignes.push('=== TABLEAU_COTATIONS_VS_IDEAL ===');
-  lignes.push('Format: cotation | actuel_sur_mur | +planifie | total_apres | ideal | statut');
-  COT.forEach(c=>{
-    // ac2 = voies Actuelle (les 'À démonter' ont déjà changé de statut, donc PAS comptées ici:
-    // l'état 'Actuelle' représente déjà la salle APRÈS retrait des voies à démonter).
-    const ac2=ct[c]||0;
-    const pl=V.filter(v=>v.s==='A ouvrir'&&v.cot===c).length;
-    const id=IDEAL_G[c]||0;
-    if(ac2===0&&pl===0&&id===0)return;
-    const apr=ac2+pl,diff=apr-id;
-    const statut=diff>0?'SURPLUS+'+diff:diff<0?'MANQUE'+diff:'OK';
-    lignes.push(c+' | actuel:'+ac2+' | +plan:'+pl+' | apres:'+apr+' | ideal:'+id+' | '+statut);
-  });
-
-  // Pour chaque cotation en manque critique, trouver les cordes où elle est autorisée
-  // avec des vieilles à démonter — suggérer explicitement à l'IA
-  const suggestionsManques=[];
-  manquesCritiques.forEach(m=>{
-    const cot=m.split(':')[0];
-    const iCot=COT.indexOf(cot);
-    // Cordes autorisant cette cotation
-    const cordesOk=[];
-    for(let c=1;c<=33;c++){
-      const r=REGLES[c];if(!r)continue;
-      const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
-      if(iCot>=iMin&&iCot<=iMax){
-        // Vieilles sur cette corde
-        // Priorité aux >100%, puis 80-100%
-        const vieilleSurCorde=V.filter(v=>v.c===c&&v.s==='Actuelle'&&gr(v)>=0.8).sort((a,b)=>b.age-a.age)[0];
-        // Pas déjà dans le planning
-        const dejaPlanif=cordesDejaOuv.includes(c);
-        if(vieilleSurCorde&&!dejaPlanif){
-          cordesOk.push('C'+c+'(demonter '+vieilleSurCorde.col+'/'+vieilleSurCorde.cot+' '+vieilleSurCorde.age+'j)');
-        } else if(!dejaPlanif){
-          cordesOk.push('C'+c+'(ouverture pure possible)');
-        }
-      }
-    }
-    if(cordesOk.length){
-      suggestionsManques.push('MANQUE_'+cot+' ('+m.split(':')[1]+'): choisir parmi '+cordesOk.slice(0,4).join(' ou '));
-    }
-  });
-
-  lignes.push('');
-  lignes.push('=== CONTRAINTES ===');
-  if(suggestionsManques.length){
-    lignes.push('MANQUES_CRITIQUES_AVEC_CORDES_SUGGEREES (PRIORITE ABSOLUE — choisir une de ces cordes):');
-    suggestionsManques.forEach(s=>lignes.push('  '+s));
-    lignes.push('  ⚠️ Ces manques critiques PRIMENT sur les règles de saturation/voisinage: tu DOIS les combler même si la cotation est "saturée" ou "adjacente" dans la zone. Ne pas les laisser de côté sous prétexte de saturation locale.');
-  } else if(manquesCritiques.length){
-    lignes.push('MANQUES_CRITIQUES_PRIORITE_1: '+manquesCritiques.join(', '));
-  }
-  if(manquesNormaux.length)lignes.push('MANQUES_NORMAUX: '+manquesNormaux.join(', '));
-  // Surplus interdits = surplus actuels + surplus qui apparaîtront après le planning
-  const tousLesSurplus=[...new Set([...surplusCots,...surplusApresCots])];
-  // Cotations interdites : celles déjà en surplus + celles qui le seront après planning
-  const interditsLignes=tousLesSurplus.map(c=>{
-    const actuel=(ct[c]||0)-(IDEAL_G[c]||0);
-    const apres=(ctPlan[c]||0)-(IDEAL_G[c]||0);
-    return c+(actuel>0?' surplus_actuel:+'+actuel:' surplus_actuel:0')+' surplus_apres_planning:+'+apres+' → NE PAS PROPOSER';
-  }).join(NL+'  ');
-  lignes.push('COTATIONS_INTERDITES (ne jamais proposer, ni actuellement en surplus, ni le seront apres planning):');
-  lignes.push('  '+interditsLignes);
-  if(vieillesEnSurplus.length)lignes.push('VIEILLES_EN_SURPLUS: '+vieillesEnSurplus.join(', '));
-  const sansOuv=cotsSansOuvreur();if(sansOuv.length)lignes.push('COTATIONS_SANS_OUVREUR_DISPONIBLE (4 prochaines semaines): '+sansOuv.join(', ')+' → a eviter, sauf manque critique');
-  lignes.push('CORDES_DEJA_A_OUVRIR: '+cordesDejaOuv.join(', '));
-  lignes.push('ELITE_>=8b: '+eliteN+(eliteN>=2?' → NE PAS proposer >=8b':''));
-  if(!lignes.length){hideLoad();btn.disabled=false;btn.textContent='Proposer des rotations';toast('Encode des voies À ouvrir d abord');return;}
-
-  // ═══════════════════════════════════════════════════════════════════
-  // BUDGET DE COTATIONS — calcul déterministe de la répartition CIBLE
-  // On raisonne sur l'état FINAL de la salle: quelles cotations créer sur
-  // les N voies à ouvrir pour se rapprocher au maximum de l'idéal ?
-  // ═══════════════════════════════════════════════════════════════════
-  const nbVoiesAOuvrir=aTraiter.length+figees.length;
-  // État de départ = voies qui RESTENT (Actuelle non remplacées) + figées déjà cotées
-  // Les voies à traiter (aTraiter) vont être recotées, on part donc de la salle SANS elles.
-  const cordesTraitees=new Set(aTraiter.map(v=>v.c+'/'+v.col));
-  const ctRestant={};
-  V.filter(v=>v.s==='Actuelle'&&!cordesTraitees.has(v.c+'/'+v.col)).forEach(v=>{ctRestant[v.cot]=(ctRestant[v.cot]||0)+1;});
-  // Ajouter les figées (déjà cotées, comptent dans le résultat final)
-  figees.forEach(v=>{if(v.cot)ctRestant[v.cot]=(ctRestant[v.cot]||0)+1;});
-  // Nombre de voies à coter par l'IA = TOUTES les voies du planning à créer/coter.
-  // = voies déjà à traiter (aTraiter) + nouvelles vieilles à remplacer pour atteindre la cible.
-  // (avant: seulement aTraiter, ce qui bridait le planning à ~5-8 voies au lieu de 12)
-  const nbNouvellesVieilles=Math.max(0,CIBLE_GEN-aOuvrir.length);
-  let slotsABudgeter=Math.min(CIBLE_GEN-figees.length, aTraiter.length+nbNouvellesVieilles);
-  if(slotsABudgeter<0)slotsABudgeter=0;
-  // Nombre TOTAL d'ouvertures prévues (voies à coter + vieilles à remplacer), capturé AVANT
-  // que la boucle de budget ci-dessous ne décrémente slotsABudgeter. Sert à annoncer le bon
-  // compte à l'IA (sinon le message disait "Tu vas ouvrir 0 voies" quand tout était déjà coté,
-  // ce qui bridait la génération).
-  const nbOuverturesPlan=slotsABudgeter;
-
-  // ── BUDGET DE COTATIONS (philosophie Eliot: vrais manques d'abord, puis VARIÉTÉ) ──
-  // 1. Combler les manques CRITIQUES (-2, -3+) en priorité absolue, les plus gros d'abord.
-  // 2. Puis 1 voie par GAMME (variété "de tout"), en SAUTANT les gammes en surplus,
-  //    et en évitant les cotations déjà ouvertes ces 2 dernières semaines.
-  // 3. S'il reste des slots, combler les manques normaux (-1).
-  const budget={}; // cotation -> nombre de voies à créer
-  const manqueDe=c=>(IDEAL_G[c]||0)-((ctRestant[c]||0)+(budget[c]||0));
-  const surplusDe=c=>((ctRestant[c]||0)+(budget[c]||0))-(IDEAL_G[c]||0);
-  // Cotations ouvertes ces 14 derniers jours (à éviter pour ne pas se répéter)
-  const nowB=new Date();
-  const cotsRecentes={};
-  V.filter(v=>v.date&&(v.s==='Actuelle'||v.s==='A démonter')).forEach(v=>{
-    const d=new Date(v.date);
-    if(!isNaN(d.getTime())){const j=Math.floor((nowB-d)/86400000);if(j>=0&&j<=14)cotsRecentes[v.cot]=(cotsRecentes[v.cot]||0)+1;}
-  });
-  // Surplus par gamme (une gamme est "en surplus" si la somme de ses surplus > 0)
-  const surplusGamme=g=>g.r.reduce((s,c)=>s+Math.max(0,surplusDe(c)),0);
-  const manqueGamme=g=>g.r.reduce((s,c)=>s+Math.max(0,manqueDe(c)),0);
-  // Choisir la meilleure cotation d'une gamme: plus grand manque, en évitant les cotations
-  // récemment ouvertes (pénalité) et les surplus.
-  const meilleureCotDeGamme=(g,exigerManque)=>{
-    let bestC=null,bestScore=-1e9;
-    g.r.forEach(c=>{
-      const m=manqueDe(c);
-      if(exigerManque&&m<=0)return;          // en phase manque: ne prendre que ce qui manque
-      if(surplusDe(c)>0)return;              // ne jamais aggraver un surplus de cotation
-      let sc=m*10;                           // priorité au manque
-      sc-=(cotsRecentes[c]||0)*8;            // éviter ce qui a été ouvert récemment
-      if(sc>bestScore){bestScore=sc;bestC=c;}
-    });
-    return bestC;
-  };
-
-  // PHASE 1 — manques critiques (-2 et plus), les plus gros d'abord
-  let securite=0;
-  while(slotsABudgeter>0&&securite<500){
-    securite++;
-    let bestC=null,bestM=1; // on ne traite ici que les manques >=2
-    COT.forEach(c=>{const m=manqueDe(c);if(m>=2&&m>bestM){bestM=m;bestC=c;}});
-    if(!bestC)break;
-    budget[bestC]=(budget[bestC]||0)+1;
-    slotsABudgeter--;
-  }
-
-  // PHASE 2 — 1 voie par gamme pour la variété (saute les gammes en surplus)
-  securite=0;
-  while(slotsABudgeter>0&&securite<50){
-    securite++;
-    let placeUne=false;
-    // Trier les gammes: celles avec un manque d'abord, puis les neutres; jamais celles en surplus
-    const gammesCandidates=GAMMES
-      .filter(g=>surplusGamme(g)===0)                       // sauter gammes en surplus
-      .map(g=>({g,dejaBudget:g.r.reduce((s,c)=>s+(budget[c]||0),0),m:manqueGamme(g)}))
-      .filter(x=>x.dejaBudget===0)                          // gammes pas encore servies ce tour
-      .sort((a,b)=>b.m-a.m);
-    for(const {g} of gammesCandidates){
-      if(slotsABudgeter<=0)break;
-      const c=meilleureCotDeGamme(g,false);
-      if(c){budget[c]=(budget[c]||0)+1;slotsABudgeter--;placeUne=true;}
-    }
-    if(!placeUne)break; // plus aucune gamme éligible
-  }
-
-  // PHASE 3 — reste des slots: combler les manques normaux (-1), éviter récents et surplus
-  securite=0;
-  while(slotsABudgeter>0&&securite<500){
-    securite++;
-    let bestC=null,bestScore=-1e9;
-    COT.forEach(c=>{
-      const m=manqueDe(c);
-      if(m<=0)return;
-      if(surplusDe(c)>0)return;
-      let sc=m*10-(cotsRecentes[c]||0)*8;
-      if(sc>bestScore){bestScore=sc;bestC=c;}
-    });
-    if(!bestC)break;
-    budget[bestC]=(budget[bestC]||0)+1;
-    slotsABudgeter--;
-  }
-
-  const slotsLibresSecteur=slotsABudgeter;
-
-  // Formater le budget pour le prompt
-  const budgetStr=Object.entries(budget).filter(([,n])=>n>0).sort((a,b)=>COT.indexOf(a[0])-COT.indexOf(b[0])).map(([c,n])=>c+'×'+n).join(', ');
-  const budgetLignes=[
-    '=== BUDGET_COTATIONS_CIBLE (répartition optimale pour combler les manques réels) ===',
-    'Tu vas ouvrir '+nbOuverturesPlan+' voies (hors figées). Pour rapprocher la salle de l\'idéal, la répartition CIBLE est:',
-    '  '+(budgetStr||'aucun manque — équilibre déjà atteint'),
-  ];
-  if(slotsLibresSecteur>0){
-    budgetLignes.push('  + '+slotsLibresSecteur+' voie(s) LIBRE(S): tous les manques réels sont comblés, utilise ces voies pour l\'équilibre sectoriel (combler une gamme absente d\'une zone), en évitant de créer des surplus.');
-  }
-  budgetLignes.push('RÈGLE: respecte ce budget au maximum. Les cotations du budget comblent des manques RÉELS de la salle — priorité absolue. Place-les sur les cordes compatibles en évitant les concentrations locales (2 fois la même cotation sur des cordes proches).');
-  budgetLignes.push('PLAN B (budget élargi): si une cotation du budget ne rentre sur AUCUNE corde disponible (règle min/max incompatible, ou toutes les cordes compatibles sont saturées/occupées), ne laisse pas de trou: choisis la cotation valide la PLUS PROCHE (±1 ou ±2 grades) qui reste dans le même manque ou un manque voisin. Mieux vaut une cotation proche qu\'une voie non attribuée.');
-  // Injecter le budget EN TÊTE du prompt (avant les détails par voie)
-  lignes.unshift('');
-  lignes.unshift(...budgetLignes);
-  console.log('=== BUDGET ===\n'+budgetLignes.join('\n'));
-
-  // ═══════════════════════════════════════════════════════════════════
-  // MANQUES PAR PROFIL PHYSIQUE — éviter qu'une gamme soit absente d'un profil
-  // (dalle, dévers, tête, vertical, dièdre, moulinette, mix)
-  // On regarde l'état FINAL (voies qui restent + budget appliqué) et on repère
-  // les couples profil×gamme totalement vides alors qu'une corde de ce profil
-  // pourrait les accueillir.
-  // ═══════════════════════════════════════════════════════════════════
-  const profilDe=c=>{const r=REGLES[c];return r&&r.type?r.type:'?';};
-  // Recenser les cordes par profil
-  const cordesParProfil={};
-  Object.keys(REGLES).forEach(c=>{const p=profilDe(Number(c));if(!cordesParProfil[p])cordesParProfil[p]=[];cordesParProfil[p].push(Number(c));});
-  // État final simulé: voies Actuelle qui restent + figées + budget (on ne connaît pas encore les cordes du budget,
-  // donc on regarde ce qui EXISTE déjà par profil×gamme pour détecter les absences)
-  const profilGammePresent={}; // "profil|gamme" -> count
-  V.filter(v=>v.s==='Actuelle'||(v.s==='A ouvrir'&&v.cot)).forEach(v=>{
-    const p=profilDe(v.c),g=gammeDe(v.cot);
-    if(p&&g){const k=p+'|'+g;profilGammePresent[k]=(profilGammePresent[k]||0)+1;}
-  });
-  // Pour chaque profil, quelles gammes sont ABSENTES alors qu'une corde du profil pourrait les accueillir ?
-  const manquesProfil=[];
-  Object.entries(cordesParProfil).forEach(([profil,cordes])=>{
-    if(profil==='?')return;
-    GAMMES.forEach(g=>{
-      const k=profil+'|'+g.l;
-      if((profilGammePresent[k]||0)===0){
-        // Une corde de ce profil peut-elle accueillir cette gamme (règle min/max compatible) ?
-        const cordeCompatible=cordes.find(c=>{
-          const r=REGLES[c];if(!r)return false;
-          const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
-          return g.r.some(cot=>{const i=COT.indexOf(cot);return i>=iMin&&i<=iMax;});
-        });
-        if(cordeCompatible){
-          manquesProfil.push(profil+' → gamme "'+g.l+'" ABSENTE (ex: corde C'+cordeCompatible+' compatible)');
-        }
-      }
-    });
-  });
-  if(manquesProfil.length){
-    lignes.push('');
-    lignes.push('=== MANQUES PAR PROFIL PHYSIQUE (gammes absentes d\'un profil — à combler si possible) ===');
-    lignes.push('Chaque profil (dalle, dévers, tête...) devrait offrir de la variété. Ces couples profil/gamme sont VIDES:');
-    manquesProfil.forEach(m=>lignes.push('  '+m));
-    lignes.push('Si une voie de ton budget peut combler un de ces manques (bonne gamme + corde du bon profil), privilégie-le.');
-    console.log('=== MANQUES PROFIL ===\n'+manquesProfil.join('\n'));
-  }
-
-  // Consigne cordes gelées (chantier à venir): l'IA ne doit rien proposer dessus
-  if(CORDES_GELEES.length){
-    lignes.unshift('');
-    lignes.unshift('CORDES_GELEES (chantier à venir — NE RIEN proposer sur ces cordes): C'+CORDES_GELEES.join(', C'));
-  }
-  const prompt=lignes.join(NL);
-  console.log('=== PROMPT ===\n'+prompt);
-  try{
-    showLoad('IA en cours...');
-    const reply=await callAnthropicAPI(planSys(),[{role:'user',content:prompt}],4000);
-    console.log('=== REPONSE ===\n'+reply);
-    const plan=parsePlan(reply);
-    if(!plan||!plan.length){
-      hideLoad();
-      toast('Réponse IA invalide — vérifie la console (F12)');
-      console.error('Réponse brute IA:', reply.slice(0,500));
-      return;
-    }
-    // Validation: une seule voie par corde, pas de surplus
-    // ── VALIDATION JS STRICTE ─────────────────────────────────────────
-    const cordesVues=new Set();
-    let cordesVues8b=V.filter(x=>x.s==='A ouvrir'&&x.cot&&COT.indexOf(x.cot)>=COT.indexOf('8b')).length; // inclut voies >=8b déjà planifiées/figées
-    const violations=[];
-
-    const planFiltre=plan.filter(p=>{
-      if(!p.corde||!p.couleur||!p.cotNew)return false;
-      // Corde gelée: rejeter toute proposition (chantier à venir)
-      if(CORDES_GELEES.includes(Number(p.corde))){violations.push({p,raison:'CORDE_GELEE_C'+p.corde});return false;}
-      // Ne jamais démonter une voie NEUVE: si cette proposition (même corde+couleur) remplacerait
-      // une voie Actuelle de moins de 95% d'usure, la rejeter. Exception: ouverture pure (pas de
-      // voie de cette couleur à démonter) ou voie déjà en A ouvrir/A démonter (déjà planifiée).
-      const vieillePourProp=V.find(a=>a.c===p.corde&&a.col===p.couleur&&a.s==='Actuelle');
-      const dejaPlanifieeIci=V.some(a=>a.c===p.corde&&a.col===p.couleur&&(a.s==='A ouvrir'||a.s==='A démonter'));
-      if(vieillePourProp&&!dejaPlanifieeIci&&gr(vieillePourProp)<0.95){
-        violations.push({p,raison:'DEMONTE_VOIE_JEUNE_C'+p.corde+'_'+Math.round(gr(vieillePourProp)*100)+'%'});return false;
-      }
-      // Ne JAMAIS démonter le seul 3/4 d'une corde minObl (3/4 obligatoire) via un remplacement,
-      // sauf si la voie est vraiment en fin de vie (>=150%). Sinon la corde perd son 3/4 obligatoire,
-      // il faut le reforcer (surplus) et on crée un churn 4→4 / 3→3 inutile.
-      if(vieillePourProp&&!dejaPlanifieeIci&&est34ProtegE(vieillePourProp)&&gr(vieillePourProp)<1.5){
-        violations.push({p,raison:'DEMONTE_34_OBLIGATOIRE_C'+p.corde+'_'+p.cotNew});return false;
-      }
-      // Couleur doit être une couleur réelle connue (CC) — pas une couleur inventée par l'IA
-      const colBaseValide=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/).filter(Boolean);
-      const couleurConnue=colBaseValide.every(cb=>{const cbL=cb.toLowerCase();return Object.keys(CC).some(k=>{const kL=k.toLowerCase();return cbL.includes(kL)||kL.includes(cbL);});});
-      if(!couleurConnue){violations.push({p,raison:'COULEUR_INCONNUE_'+p.couleur});return false;}
-
-      // R1: max 1 voie par corde
-      if(cordesVues.has(p.corde)){
-        violations.push({p,raison:'DOUBLON_CORDE_'+p.corde});return false;
-      }
-      // R2: surplus interdit. On calcule le total APRÈS planning en tenant compte des voies
-      // déjà planifiées dans CETTE génération (sinon 2 voies de même cotation créent un surplus
-      // que la règle ne voit pas). Total = Actuelle (hors démontées) + À ouvrir de cette cotation.
-      const nbActuelleCot=V.filter(x=>x.s==='Actuelle'&&x.cot===p.cotNew).length;
-      const nbDejaPlanifieCot=V.filter(x=>x.s==='A ouvrir'&&x.cot===p.cotNew).length;
-      const totalApresCot=nbActuelleCot+nbDejaPlanifieCot+1; // +1 pour la voie en cours de validation
-      const surplusApres=totalApresCot-(IDEAL_G[p.cotNew]||0);
-      // Le manque critique (-2 au départ) prime et peut créer un léger dépassement si besoin
-      const manqueDepart=(IDEAL_G[p.cotNew]||0)-nbActuelleCot;
-      if(surplusApres>0 && manqueDepart<2){
-        // Exception sectorielle: cotation absente d'une zone C-5/C+5 → tolérer +1 max
-        const nbDansZone=V.filter(x=>Math.abs(x.c-p.corde)<=5&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot===p.cotNew))&&x.cot===p.cotNew).length;
-        const absentZone=nbDansZone===0;
-        if(absentZone&&surplusApres<=1){
-          console.log('Exception sectorielle acceptée:',p.cotNew,'absent zone, surplus après='+surplusApres);
-        } else {
-          violations.push({p,raison:'SURPLUS_'+p.cotNew+'_apres+'+surplusApres});return false;
-        }
-      }
-      // R3: règle secteur (min/max par corde)
-      if(!cotValidePourCorde(p.corde,p.cotNew)){
-        violations.push({p,raison:'HORS_SECTEUR_C'+p.corde+'_'+p.cotNew});return false;
-      }
-      // Une cotation qui comble un MANQUE CRITIQUE (-2 ou plus) outrepasse les règles de
-      // saturation/voisinage locales: sinon les vrais manques ne sont jamais comblés là où
-      // c'est saturé, et le planning retombe toujours sur les mêmes gammes "moyennes".
-      const manqueCritiqueCot=((IDEAL_G[p.cotNew]||0)-(ct[p.cotNew]||0))>=2;
-
-      // R4: densité zone C-2/C+2 (max 2 voies identiques) — sauf manque critique
-      const densZone=V.filter(x=>Math.abs(x.c-p.corde)<=2&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot===p.cotNew))&&x.cot===p.cotNew).length;
-      if(densZone>=2&&!manqueCritiqueCot){
-        violations.push({p,raison:'DENSITE_'+p.cotNew+'_x'+densZone});return false;
-      }
-      // R5: grade adjacent à une cotation x3+ dans la zone — sauf manque critique.
-      // En ZONE LARGE (3,4,5a,5b), cohabiter à ±1 est OK: on n'applique la règle que si
-      // la cotation proposée ET l'adjacente sont en zone fine (cotations quasi identiques).
-      const iCot=COT.indexOf(p.cotNew);
-      const adjSature=[iCot-1,iCot+1].some(i=>{
-        if(i<0||i>=COT.length)return false;
-        const c2=COT[i];
-        if(!tropProchesSurCorde(p.cotNew,c2))return false; // zone large → pas de blocage ±1
-        return V.filter(x=>Math.abs(x.c-p.corde)<=2&&x.cot===c2&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.cot===c2))).length>=3;
-      });
-      if(adjSature&&!manqueCritiqueCot){
-        violations.push({p,raison:'ADJACENT_SATURE_'+p.cotNew});return false;
-      }
-
-      // R6: couleur interdite sur C-1 ou C+1 (même couleur sur corde voisine)
-      const colBase=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/)[0];
-      const couleurVoisine=[-1,1].some(d=>{
-        return V.filter(x=>x.c===p.corde+d&&x.s!=='Démontée').some(x=>x.col.includes(colBase));
-      });
-      if(couleurVoisine){
-        violations.push({p,raison:'COULEUR_VOISINE_'+p.couleur+'_C'+p.corde});return false;
-      }
-
-      // R7: sur C-1 ou C+1, éviter une cotation identique OU trop proche (±1 en zone fine).
-      // Ex: pas de 7c à côté d'un 7b+ ou 7c+. En zone large (3-5b), le ±1 reste toléré.
-      const cotVoisine=[-1,1].some(d=>{
-        return V.filter(x=>x.c===p.corde+d&&(x.s==='Actuelle'||x.s==='A ouvrir')&&x.cot).some(x=>{
-          if(x.cot===p.cotNew)return true;                    // identique = toujours interdit
-          return tropProchesSurCorde(p.cotNew,x.cot);         // ±1 en zone fine = interdit
-        });
-      });
-      // Exception: un manque critique (-2+) prime et peut passer malgré la proximité voisine
-      const manqueCritiqueR7=((IDEAL_G[p.cotNew]||0)-(ct[p.cotNew]||0))>=2;
-      if(cotVoisine&&!manqueCritiqueR7){
-        violations.push({p,raison:'COTATION_VOISINE_'+p.cotNew+'_C'+p.corde});return false;
-      }
-
-      // R8: maximum 1 voie de 8b ou plus dur par planning (ces voies tournent peu)
-      const SEUIL_DUR=COT.indexOf('8b');
-      if(COT.indexOf(p.cotNew)>=SEUIL_DUR){
-        const dejaDurPlan=cordesVues8b||0;
-        if(dejaDurPlan>=1){
-          violations.push({p,raison:'MAX_1_VOIE_8b+_PAR_PLANNING_'+p.cotNew});return false;
-        }
-        cordesVues8b=dejaDurPlan+1;
-      }
-
-      // R9: sur une même corde, rejeter la cotation identique (toujours) ET le ±1 en ZONE FINE.
-      // En zone large (3,4,5a,5b), le ±1 est autorisé (5a+5b ok). En zone fine (5c+), non
-      // (pas de 5c à côté d'un 5c+). Sauf manque critique (traité plus haut) qui prime.
-      const iNew=COT.indexOf(p.cotNew);
-      const cotsQuiRestent=V.filter(x=>x.c===p.corde&&x.cot&&(
-        (x.s==='Actuelle') ||
-        (x.s==='A ouvrir'&&x.col!==p.couleur)
-      )).map(x=>x.cot);
-      if(cotsQuiRestent.includes(p.cotNew)){
-        violations.push({p,raison:'COT_IDENTIQUE_SUR_CORDE_'+p.cotNew+'_C'+p.corde});return false;
-      }
-      const cotTropProcheFine=cotsQuiRestent.find(c=>tropProchesSurCorde(p.cotNew,c));
-      if(cotTropProcheFine&&!manqueCritiqueCot){
-        violations.push({p,raison:'COT_PROCHE_ZONE_FINE_'+p.cotNew+'_vs_'+cotTropProcheFine+'_C'+p.corde});return false;
-      }
-
-      cordesVues.add(p.corde);
-      return true;
-    });
-    if(violations.length)console.warn('Violations:',violations.map(v=>v.raison+'(C'+v.p.corde+'/'+v.p.cotNew+')'));
-    // Appliquer les voies valides
-    planFiltre.forEach(p=>{
-      // Priorité: si une ouverture pure SANS cotation existe déjà sur cette corde,
-      // on lui applique la cotation en gardant SA couleur d'origine (l'IA a pu proposer
-      // une autre couleur, mais la voie physique existe déjà avec sa couleur).
-      const ouverturePureSansCot=V.find(x=>x.c===p.corde&&x.s==='A ouvrir'&&!x.cot&&!x.fige);
-      const ex=V.find(x=>x.c===p.corde&&x.col===p.couleur&&x.s==='A ouvrir');
-      if(ouverturePureSansCot&&!ex){
-        // Coter l'ouverture pure existante en conservant sa couleur
-        ouverturePureSansCot.cot=p.cotNew;ouverturePureSansCot.cotIA=p.cotNew;delete ouverturePureSansCot.cotManuelle;
-        if(p.raison)ouverturePureSansCot.raisonCot=p.raison;
-      } else if(ex){
-        if(!ex.fige){ex.cot=p.cotNew;ex.cotIA=p.cotNew;delete ex.cotManuelle;if(p.raison)ex.raisonCot=p.raison;}
-      } else {
-        V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:'',raisonCot:p.raison||'',cotIA:p.cotNew});
-      }
-      // Si cette proposition remplace une vieille voie (même corde+couleur, statut Actuelle),
-      // la faire passer automatiquement en "A démonter" pour que le planning reste cohérent
-      // avec les données réelles (l'IA raisonne sur un remplacement, les données doivent suivre).
-      const vieilleCorrespondante=V.find(a=>a.c===p.corde&&a.col===p.couleur&&a.s==='Actuelle');
-      // Garde-fou: ne jamais démonter le seul 3/4 obligatoire d'une corde minObl (sauf fin de vie >=150%).
-      if(vieilleCorrespondante && !(est34ProtegE(vieilleCorrespondante)&&gr(vieilleCorrespondante)<1.5)){
-        vieilleCorrespondante.s='A démonter';
-        vieilleCorrespondante.demPlan=true; // marquée par le planning (nettoyable à la prochaine génération)
-      }
-    });
-
-    // Regénérer automatiquement les lignes invalides (si violations)
-    if(violations.length>0){
-      await saveV();
-      showLoad('Correction de '+violations.length+' ligne(s) invalide(s)...');
-      for(const viol of violations){
-        await regenLigneAuto(viol.p, viol.raison, ct, tousLesSurplus);
-      }
-    }
-
-    // ── LIMITE MAX 1 VOIE >=8b (avant complétion, pour libérer les slots) ──────
-    // On ne garde qu'une seule voie dure (la plus prioritaire), les slots libérés
-    // seront ensuite remplis par la complétion avec des voies normales.
-    const SEUIL8b=COT.indexOf('8b');
-    // Ne jamais toucher aux voies figées ni aux ouvertures pures protégées
-    const voiesDures=V.filter(v=>v.s==='A ouvrir'&&v.cot&&COT.indexOf(v.cot)>=SEUIL8b&&!v.fige&&!estOuverturePure(v));
-    if(voiesDures.length>1){
-      // Score de priorité: plus la vieille remplacée est ancienne, plus on garde
-      const scored=voiesDures.map(v=>{
-        const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&(a.s==='A démonter'||a.s==='Actuelle'));
-        return {v, prio: vieille?gr(vieille):0};
-      }).sort((a,b)=>b.prio-a.prio);
-      // Garder la 1ère, retirer les autres
-      const aRetirer=scored.slice(1);
-      aRetirer.forEach(({v})=>{
-        // Si cette voie dure remplaçait une vieille passée en "A démonter", la restaurer en Actuelle
-        const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
-        if(vieille)vieille.s='Actuelle';
-        V=V.filter(x=>x.id!==v.id);
-      });
-      console.log('Nettoyage 8b+: '+aRetirer.length+' voie(s) dure(s) en trop retirée(s)');
-    }
-
-    // Compléter les slots restants si l'IA n'a pas proposé assez de voies
-    const slotsRestants=Math.max(0,CIBLE_GEN-V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).length);
-    if(slotsRestants>0){
-      await saveV();
-      showLoad('Complétion '+slotsRestants+' slot(s)...');
-
-      // Candidats sur cordes libres, triés: en surplus d'abord (pour les réduire), puis par âge
-      const cordesPlanifieesCompl=new Set(V.filter(v=>v.s==='A ouvrir').map(v=>v.c));
-      const ctCompl=ac();
-      const ctPlanCompl={...ctCompl};
-      V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctPlanCompl[v.cot]=(ctPlanCompl[v.cot]||0)+1;});
-      const surplusCotsCompl=COT.filter(c=>(ctPlanCompl[c]||0)>(IDEAL_G[c]||0));
-      const manquesCompl=COT.filter(c=>(ctPlanCompl[c]||0)<(IDEAL_G[c]||0))
-        .map(c=>c+':-'+((IDEAL_G[c]||0)-(ctPlanCompl[c]||0))).join(', ');
-
-      // Tri par priorité: surplus d'abord (réduit les surplus), puis dépassées, puis par âge décroissant.
-      // On vise 80%+ en priorité, mais on descend progressivement si pas assez de candidates
-      // pour atteindre CIBLE_PLANNING voies (fallback jusqu'à 50%).
-      const libre=v=>!cordesPlanifieesCompl.has(v.c);
-      // Même règle de priorité que la sélection principale:
-      // 1. 130%+ (plus vieilles d'abord) 2. surplus 95-130% 3. reste 95-130%
-      const complTresVieilles=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1.3&&libre(v)).sort((a,b)=>b.age-a.age);
-      const complSurplus95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&surplusCotsCompl.includes(v.cot)&&libre(v)).sort((a,b)=>b.age-a.age);
-      const complReste95=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.95&&gr(v)<1.3&&!surplusCotsCompl.includes(v.cot)&&libre(v)).sort((a,b)=>b.age-a.age);
-      const dejaListees=new Set();
-      [...complTresVieilles,...complSurplus95,...complReste95].forEach(v=>dejaListees.add(v.id));
-      // Filet minimal: 85-95% seulement si pas assez (jamais en dessous de 85%)
-      const compl85=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&gr(v)<0.95&&libre(v)&&!dejaListees.has(v.id)).sort((a,b)=>b.age-a.age);
-      let candidatsCompl=[...complTresVieilles,...complSurplus95,...complReste95];
-      if(candidatsCompl.length<slotsRestants)candidatsCompl=[...candidatsCompl,...compl85];
-      candidatsCompl=candidatsCompl.slice(0,slotsRestants*5);
-
-      if(candidatsCompl.length>0){
-        const NL2=String.fromCharCode(10);
-        const listeCandidats=candidatsCompl.map((v,i)=>{
-          const enSurplus=surplusCotsCompl.includes(v.cot);
-          return '#'+(i+1)+' corde='+v.c+' couleur="'+v.col+'" (remplace '+v.cot+', '+Math.round(gr(v)*100)+'%)'
-            +(enSurplus?' ★PRIORITE':'');
-        }).join(NL2);
-        const promptComplPrefix='Tu es un chef ouvreur expérimenté (20 ans). ';
-        const promptCompl=promptComplPrefix+
-          'Complète le planning avec '+slotsRestants+' voie(s) supplémentaire(s).'+NL2
-          +'REGLE ABSOLUE: tu DOIS choisir uniquement parmi la liste de candidats ci-dessous.'+NL2
-          +'Recopie EXACTEMENT le numero de corde et la couleur du candidat choisi. N\'invente JAMAIS de couleur.'+NL2
-          +'Les seules couleurs qui existent sont: '+Object.keys(CC).join(', ')+'.'+NL2
-          +'MANQUES_A_COMBLER: '+(manquesCompl||'aucun')+NL2
-          +'COTATIONS_INTERDITES: '+surplusCotsCompl.join(', ')+NL2
-          +'REGLE cotation: respecter min/max par corde, ecart min 2 grades vs la cotation remplacee.'+NL2
-          +'CANDIDATS (choisis-en '+slotsRestants+', reprends corde+couleur a l\'identique):'+NL2
-          +listeCandidats;
-
-        try{
-          const replyCompl=await callAnthropicAPI(planSys(),[{role:'user',content:promptCompl}],1000);
-          const planCompl=parsePlan(replyCompl);
-          console.log('Compl reply:',replyCompl.slice(0,300));
-          if(planCompl){
-            planCompl.forEach(p=>{
-              if(!p.corde||!p.couleur||!p.cotNew)return;
-              // Couleur réelle uniquement (jamais une couleur inventée)
-              const cbVal=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/).filter(Boolean);
-              const colOk=cbVal.every(cb=>{const cbL=cb.toLowerCase();return Object.keys(CC).some(k=>{const kL=k.toLowerCase();return cbL.includes(kL)||kL.includes(cbL);});});
-              if(!colOk){console.warn('Compl couleur inconnue:',p.couleur);return;}
-              // Max 1 voie >=8b sur tout le planning (règle voies très dures)
-              if(COT.indexOf(p.cotNew)>=COT.indexOf('8b')){
-                const nbDur=V.filter(x=>x.s==='A ouvrir'&&x.cot&&COT.indexOf(x.cot)>=COT.indexOf('8b')).length;
-                if(nbDur>=1){console.warn('Compl max 1 voie 8b+:',p.cotNew);return;}
-              }
-              if(cordesPlanifieesCompl.has(p.corde)){console.warn('Compl doublon:',p.corde);return;}
-              // Surplus: on déduit la vieille voie de cette corde qui va partir (remplacement neutre).
-              const vieilleRemplacee=V.find(a=>a.c===p.corde&&(a.s==='Actuelle')&&a.col===p.couleur);
-              const ctR={};V.filter(v=>v.s==='Actuelle').forEach(v=>{ctR[v.cot]=(ctR[v.cot]||0)+1;});
-              V.filter(v=>v.s==='A ouvrir'&&v.cot).forEach(v=>{ctR[v.cot]=(ctR[v.cot]||0)+1;});
-              // Retirer la vieille remplacée du compte (elle part)
-              if(vieilleRemplacee&&ctR[vieilleRemplacee.cot])ctR[vieilleRemplacee.cot]--;
-              const surpR=(ctR[p.cotNew]||0)+1-(IDEAL_G[p.cotNew]||0); // +1 pour la nouvelle voie
-              // Pas de surplus en complétion: on ne dépasse jamais l'idéal (surpR doit rester <=0).
-              if(surpR>0){console.warn('Compl surplus:',p.cotNew,surpR);return;}
-              if(!cotValidePourCorde(p.corde,p.cotNew)){console.warn('Compl secteur:',p.corde,p.cotNew);return;}
-              // R9 en complétion: rejeter identique ET ±1 en zone fine (5c+) sur la corde
-              const restentC=V.filter(x=>x.c===p.corde&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==p.couleur))).map(x=>x.cot);
-              if(restentC.includes(p.cotNew)){console.warn('Compl cot identique:',p.cotNew);return;}
-              if(restentC.some(c=>tropProchesSurCorde(p.cotNew,c))){console.warn('Compl ±1 zone fine:',p.cotNew);return;}
-              // Couleur identique déjà présente sur une corde voisine (C-1/C+1) → refuser
-              const colBaseC=(p.couleur||'').replace(/Bico\s*/i,'').split(/[&\s]/)[0];
-              const conflitCoulVoisine=V.some(a=>(a.c===p.corde-1||a.c===p.corde+1)&&a.s!=='Démontée'&&a.col.includes(colBaseC));
-              if(conflitCoulVoisine){console.warn('Compl couleur voisine:',p.corde,p.couleur);return;}
-              // Même cotation déjà présente sur une corde voisine (C-1/C+1) → refuser
-              const conflitCotVoisine=V.some(a=>(a.c===p.corde-1||a.c===p.corde+1)&&(a.s==='Actuelle'||a.s==='A ouvrir')&&a.cot===p.cotNew);
-              if(conflitCotVoisine){console.warn('Compl cotation voisine:',p.corde,p.cotNew);return;}
-              // La vieille voie de même couleur à démonter doit être ÉLIGIBLE (>=95% d'usure).
-              // Si elle est trop jeune, on n'ouvre PAS ici (sinon on démonterait une voie neuve).
-              const vieilleComplCorrespondante=V.find(a=>a.c===p.corde&&a.col===p.couleur&&a.s==='Actuelle');
-              const estOuvPureCompl=!vieilleComplCorrespondante; // ouverture pure = pas de vieille à démonter
-              if(vieilleComplCorrespondante&&gr(vieilleComplCorrespondante)<0.95){
-                console.warn('Compl refusée: vieille trop jeune C'+p.corde+' '+p.couleur+' '+Math.round(gr(vieilleComplCorrespondante)*100)+'%');return;
-              }
-              V.push({id:uid(),c:p.corde,col:p.couleur,cot:p.cotNew,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
-              if(vieilleComplCorrespondante){
-                vieilleComplCorrespondante.s='A démonter';
-                vieilleComplCorrespondante.demPlan=true; // marquée par le planning
-              }
-              cordesPlanifieesCompl.add(p.corde);
-              console.log('Compl OK: C'+p.corde+' '+p.couleur+' '+p.cotNew);
-            });
-          }
-        }catch(e){console.warn('Compl échouée:',e.message);}
-      }
-    }
-
-    // ── FILET DÉTERMINISTE: créer les voies manquantes si l'IA a bloqué ──────
-    // Si après la complétion IA on n'a toujours pas atteint la cible, on crée nous-mêmes
-    // les remplacements manquants en piochant dans les vieilles dispo (plus vieilles d'abord)
-    // sur cordes libres, avec une cotation valide déterministe. Garantit d'atteindre la cible.
-    let slotsManquants=CIBLE_GEN-V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).length;
-    if(slotsManquants>0){
-      const cordesOccupees=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c));
-      // Vieilles candidates: 130%+ puis 95%+ puis 85%+, plus vieilles d'abord, sur cordes libres
-      const acF=ac();const demontableF=v=>((IDEAL_G[v.cot]||0)-(acF[v.cot]||0))<=0||gr(v)>=1.5;
-      const candidatesFilet=V.filter(v=>v.s==='Actuelle'&&gr(v)>=0.85&&!cordesOccupees.has(v.c)&&!CORDES_GELEES.includes(v.c)&&demontableF(v)).sort((a,b)=>gr(b)-gr(a));
-      for(const vieille of candidatesFilet){
-        if(slotsManquants<=0)break;
-        if(cordesOccupees.has(vieille.c))continue;
-        const r=REGLES[vieille.c];if(!r)continue;
-        const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
-        // Chercher une cotation valide: comble un manque en priorité, respecte écart 2 grades, évite voisines
-        const restent=V.filter(x=>x.c===vieille.c&&x.id!==vieille.id&&x.cot&&x.s==='Actuelle').map(x=>COT.indexOf(x.cot));
-        const restentCots=V.filter(x=>x.c===vieille.c&&x.id!==vieille.id&&x.cot&&x.s==='Actuelle').map(x=>x.cot);
-        let best=null,bestScore=-1e9;
-        for(let i=iMin;i<=iMax;i++){
-          const cot=COT[i];
-          if(COT.indexOf(cot)>=COT.indexOf('8b')){ // respecter max 1 voie >=8b
-            const nbDur=V.filter(x=>x.s==='A ouvrir'&&x.cot&&COT.indexOf(x.cot)>=COT.indexOf('8b')).length;
-            if(nbDur>=1)continue;
-          }
-          let s=0;
-          const manque=(IDEAL_G[cot]||0)-(ac()[cot]||0);
-          s+=manque*10; // comble un manque = bon
-          if(manque>=2)s+=100; // manque critique = bonus fort (prime sur saturation/voisinage)
-          // Éviter identique (pénalité très forte) et ±1 grade (pénalité forte), mais le manque
-          // reste prioritaire (bonus manque *10 peut compenser en dernier recours).
-          if(restentCots.includes(cot)){s-=1000;}          // identique = interdit
-          else if(restentCots.some(c=>tropProchesSurCorde(cot,c))){s-=1000;} // ±1 zone fine = interdit
-          else if(restent.some(ir=>Math.abs(ir-i)===1))s-=40; // ±1 zone large = légèrement évité
-          const voisineCot=V.some(x=>(x.c===vieille.c-1||x.c===vieille.c+1)&&(x.s==='Actuelle'||x.s==='A ouvrir')&&x.cot===cot);
-          if(voisineCot)s-=20;
-          // Changer de ce qui était juste avant: éviter identique ou ±1 de la voie démontée
-          const iVieille=COT.indexOf(vieille.cot);
-          if(i===iVieille)s-=40;                    // même cotation que remplacée
-          else if(Math.abs(i-iVieille)===1)s-=20;   // ±1 de la remplacée
-          if(s>bestScore){bestScore=s;best=cot;}
-        }
-        if(best){
-          vieille.s='A démonter';vieille.demPlan=true;
-          V.push({id:uid(),c:vieille.c,col:vieille.col,cot:best,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
-          cordesOccupees.add(vieille.c);
-          slotsManquants--;
-          console.log('Filet déterministe: C'+vieille.c+' '+vieille.col+' → '+best);
-        }
-      }
-    }
-
-    // ── VÉRIFICATION FINALE R9/R10 sur TOUTES les voies à ouvrir cotées ──────
-    // Certaines voies avaient déjà une cotation (COT_PROPOSEE) et ont pu contourner
-    // la validation. On repasse tout: si une cotation est trop proche (<2 grades) d'une
-    // voie qui reste sur la corde, OU identique à la voie remplacée, on la re-cote.
-    const aReco=[];
-    V.filter(v=>v.s==='A ouvrir'&&v.cot&&!v.fige).forEach(v=>{
-      // Re-coter si: cotation identique à une voie qui reste (redondance), OU ±1 en zone fine
-      // (5c+). En zone large (3,4,5a,5b), le ±1 est autorisé donc on ne re-cote pas.
-      const restent=V.filter(x=>x.c===v.c&&x.id!==v.id&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==v.col))).map(x=>x.cot);
-      const identique=restent.includes(v.cot);
-      const procheZoneFine=restent.find(c=>tropProchesSurCorde(v.cot,c));
-      // Surplus: cette cotation dépasse-t-elle l'idéal (total actuelle + planifiées) ?
-      const totalCot=V.filter(x=>x.s==='Actuelle'&&x.cot===v.cot).length+V.filter(x=>x.s==='A ouvrir'&&x.cot===v.cot).length;
-      const enSurplus=totalCot>(IDEAL_G[v.cot]||0);
-      // Remplace-t-elle une voie par exactement la même cotation ? (5c+ → 5c+ = aucun renouvellement)
-      const vieilleRemp=V.find(x=>x.c===v.c&&x.col===v.col&&x.s==='A démonter');
-      const memeQueRemplacee=vieilleRemp&&vieilleRemp.cot===v.cot;
-      // Ne pas re-coter si cette cotation comble un manque critique (elle prime)
-      const combleManqueCritique=((IDEAL_G[v.cot]||0)-(ac()[v.cot]||0))>=2;
-      if((identique||procheZoneFine||enSurplus||memeQueRemplacee)&&!combleManqueCritique){
-        aReco.push({v, raison: identique?('COT_IDENTIQUE_SUR_CORDE_'+v.cot):(procheZoneFine?('COT_PROCHE_ZONE_FINE_'+v.cot):(enSurplus?('SURPLUS_'+v.cot):('MEME_QUE_REMPLACEE_'+v.cot)))});
-      }
-    });
-    if(aReco.length){
-      showLoad('Amélioration de '+aReco.length+' cotation(s)...');
-      for(const {v,raison} of aReco){
-        try{
-          await regenLigneAuto({corde:v.c,couleur:v.col,cotNew:v.cot},raison,ac(),tousLesSurplus);
-        }catch(e){console.warn('Reco R9 échouée C'+v.c,e.message);}
-      }
-    }
-
-    // ── FORÇAGE 3/4 OBLIGATOIRE ─────────────────────────────────────────────
-    // Les cordes marquées minObl DOIVENT avoir une voie 3 ou 4 (emplacements débutants).
-    // Si une telle corde n'en a pas (ni actuelle, ni planifiée), on force une ouverture 3/4.
-    // MAX 1 corde rééquipée par planning (éviter 3 voies faciles d'un coup = déséquilibre).
-    // On choisit LA corde obligatoire sans 3/4 la plus prioritaire = celle dont la voie la plus
-    // vieille est la plus usée (la plus "en retard"). Les autres attendront la prochaine rotation.
-    const cordesSansDu34=Object.keys(REGLES).map(Number).filter(c=>{
-      if(!REGLES[c].minObl||CORDES_GELEES.includes(c))return false;
-      return !V.some(v=>v.c===c&&(v.s==='Actuelle'||v.s==='A ouvrir')&&(v.cot==='3'||v.cot==='4'));
-    }).map(c=>{
-      const plusVieille=V.filter(v=>v.c===c&&v.s==='Actuelle').sort((a,b)=>gr(b)-gr(a))[0];
-      return {c, usure:plusVieille?gr(plusVieille):0};
-    }).sort((a,b)=>b.usure-a.usure); // la plus en retard d'abord
-    [cordesSansDu34[0]].filter(Boolean).forEach(({c})=>{
-      const aDu34=false; // par construction, cette corde n'a pas de 3/4
-      // RÈGLE 3/4 "COMBINÉE" (philosophie Eliot): le 3 et le 4 sont des voies très faciles,
-      // regroupées ensemble. Ce qui compte, c'est leur TOTAL, pas la présence sur chaque corde.
-      // Si le total (3 + 4) atteint déjà la cible combinée (idéal_3 + idéal_4), on NE force PAS
-      // d'easy voie en plus, même si cette corde n'en a pas. Sinon on en ajoute une, en choisissant
-      // 3 OU 4 selon lequel manque le plus — à égalité on privilégie le 4 (il "rentre" mieux).
-      const ac34=ac();
-      const total3=(ac34['3']||0)+V.filter(v=>v.s==='A ouvrir'&&v.cot==='3').length;
-      const total4=(ac34['4']||0)+V.filter(v=>v.s==='A ouvrir'&&v.cot==='4').length;
-      const cibleComb=(IDEAL_G['3']||0)+(IDEAL_G['4']||0);
-      if(total3+total4>=cibleComb){console.log('3/4: total combiné '+(total3+total4)+'/'+cibleComb+' déjà atteint — pas de forçage sur C'+c);return;}
-      const marge3=(IDEAL_G['3']||0)-total3;
-      const marge4=(IDEAL_G['4']||0)-total4;
-      let cot34=(marge4>=marge3)?'4':'3'; // le plus en manque ; à égalité → 4
-      if(COT.indexOf(cot34)<COT.indexOf(REGLES[c].min))cot34='4'; // sécurité: si la corde n'autorise pas le "3"
-      // Si les DEUX (3 et 4) sont déjà en surplus, on force quand même le moins pire (obligation prime)
-      // Une ouverture déjà là sur cette corde qu'on peut re-coter en 3/4 (priorité: pas de démontage en plus)
-      const ouvExistante=V.find(v=>v.c===c&&v.s==='A ouvrir'&&!v.fige);
-      if(ouvExistante){
-        ouvExistante.cot=cot34;
-        console.log('Forçage 3/4 obligatoire: C'+c+' (ouverture existante) → '+cot34);
-      } else {
-        // Démonter une vieille de cette corde — de préférence une dont la cotation N'EST PAS en manque
-        const acF34=ac();
-        const cotNonManque=v=>((IDEAL_G[v.cot]||0)-(acF34[v.cot]||0))<=0;
-        const candidates=V.filter(v=>v.c===c&&v.s==='Actuelle'&&gr(v)>=0.95).sort((a,b)=>gr(b)-gr(a));
-        const vieille=candidates.find(cotNonManque)||candidates.find(v=>gr(v)>=1.5)||candidates[0];
-        if(vieille){
-          vieille.s='A démonter';vieille.demPlan=true;
-          V.push({id:uid(),c,col:vieille.col,cot:cot34,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
-          console.log('Forçage 3/4 obligatoire: C'+c+' démonte '+vieille.cot+' → ouvre '+cot34);
-        } else {
-          console.warn('Forçage 3/4 obligatoire: C'+c+' pas de voie démontable — à faire à la main');
-        }
-      }
-    });
-
-    // ── FORÇAGE DES MANQUES CRITIQUES NON COMBLÉS ──────────────────────────
-    // Après tout le processus, si un manque critique (-2 ou plus) n'est toujours PAS
-    // comblé dans le planning alors qu'une corde compatible est libre, on force la voie.
-    // C'est ce qui garantit la vraie variété: les gammes rares (5a, etc.) apparaissent
-    // au lieu de laisser le planning se concentrer sur le Moyen.
-    (function(){
-      const ctFinal=()=>{const o={};V.filter(x=>x.s==='Actuelle').forEach(x=>{o[x.cot]=(o[x.cot]||0)+1;});V.filter(x=>x.s==='A ouvrir'&&x.cot).forEach(x=>{o[x.cot]=(o[x.cot]||0)+1;});return o;};
-      COT.forEach(cot=>{
-        let ctf=ctFinal();
-        let manque=(IDEAL_G[cot]||0)-(ctf[cot]||0);
-        while(manque>=2){
-          if(V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).length>=CIBLE_GEN)break; // respecter le nombre demandé
-          // Chercher une corde libre compatible avec une vieille démontable (>=95%),
-          // pas gelée, respectant l'écart ±1 avec ce qui reste sur la corde.
-          const cordesOcc=new Set(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>v.c));
-          const iCotF=COT.indexOf(cot);
-          const cible=Object.keys(REGLES).map(Number).filter(c=>{
-            if(cordesOcc.has(c)||CORDES_GELEES.includes(c))return false;
-            const r=REGLES[c];const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
-            if(iCotF<iMin||iCotF>iMax)return false;
-            const vieille=V.find(v=>v.c===c&&v.s==='Actuelle'&&gr(v)>=0.95);
-            if(!vieille)return false;
-            // Ne pas démonter une voie dont la cotation est en manque (<150%)
-            const acFo=ac();
-            if(((IDEAL_G[vieille.cot]||0)-(acFo[vieille.cot]||0))>0&&gr(vieille)<1.5)return false;
-            // Manque critique: on tolère le ±1, on refuse seulement la cotation IDENTIQUE
-            const restent=V.filter(x=>x.c===c&&x.id!==vieille.id&&x.cot&&x.s==='Actuelle').map(x=>x.cot);
-            if(restent.includes(cot))return false;
-            return true;
-          }).map(c=>({c,vieille:V.find(v=>v.c===c&&v.s==='Actuelle'&&gr(v)>=0.95)}))
-            .sort((a,b)=>gr(b.vieille)-gr(a.vieille)); // plus vieille d'abord
-          if(!cible.length)break; // aucune corde possible
-          const {c,vieille}=cible[0];
-          // SÉCURITÉ: ne jamais démonter une voie de moins de 95% (double vérif)
-          if(!vieille||gr(vieille)<0.95){console.warn('Forçage annulé: pas de vieille ≥95% sur C'+c);break;}
-          vieille.s='A démonter';vieille.demPlan=true;
-          V.push({id:uid(),c,col:vieille.col,cot,s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''});
-          console.log('Forçage manque critique: '+cot+' sur C'+c+' démonte '+vieille.col+' '+vieille.cot+' ('+Math.round(gr(vieille)*100)+'%)');
-          ctf=ctFinal();manque=(IDEAL_G[cot]||0)-(ctf[cot]||0);
-        }
-      });
-    })();
-
-    // ── FILET DE SÉCURITÉ: aucune voie ne doit rester sans cotation ──────────
-    // Si l'IA + complétion ont laissé des voies vides, on leur attribue une cotation
-    // valide déterministe: on cherche dans la fourchette de la corde une cotation qui
-    // respecte l'écart de 2 grades avec ce qui reste, en évitant les surplus si possible.
-    const sansCotFinal=V.filter(v=>v.s==='A ouvrir'&&!v.cot&&!v.fige);
-    sansCotFinal.forEach(v=>{
-      const r=REGLES[v.c];
-      if(!r){return;}
-      const iMin=COT.indexOf(r.min),iMax=COT.indexOf(r.max);
-      const restent=V.filter(x=>x.c===v.c&&x.id!==v.id&&x.cot&&(x.s==='Actuelle'||(x.s==='A ouvrir'&&x.col!==v.col))).map(x=>COT.indexOf(x.cot));
-      // Cotations candidates dans la fourchette
-      const candidates=[];
-      for(let i=iMin;i<=iMax;i++)candidates.push(i);
-      // Score: privilégier écart>=2 avec ce qui reste, éviter surplus, préférer les manques
-      const scoreC=i=>{
-        let s=0;
-        const ecartOk=restent.every(ir=>Math.abs(ir-i)>=2);
-        if(ecartOk)s+=100; // priorité absolue à l'écart
-        const cot=COT[i];
-        const surplus=(ct[cot]||0)+V.filter(x=>x.s==='A ouvrir'&&x.cot===cot).length-(IDEAL_G[cot]||0);
-        if(surplus>=0)return s-1000; // ne jamais créer/aggraver un surplus
-        s+=20;                       // comble un manque
-        // éviter voisines identiques
-        const voisineIdentique=V.some(x=>(x.c===v.c-1||x.c===v.c+1)&&(x.s==='Actuelle'||x.s==='A ouvrir')&&x.cot===cot);
-        if(voisineIdentique)s-=30;
-        return s;
-      };
-      candidates.sort((a,b)=>scoreC(b)-scoreC(a));
-      if(candidates.length){
-        // Ne jamais forcer une cotation qui crée un surplus: si la meilleure option dépasse
-        // l'idéal, on laisse la voie SANS cotation (Eliot la cotera à la main, signalée par
-        // le badge). Mieux vaut une voie à coter manuellement qu'un surplus imposé.
-        // Chercher la meilleure candidate qui NE crée PAS de surplus (surplus <= 0, le neutre est OK).
-        // On accepte pile-à-l'idéal. On ne laisse vide que si AUCUNE cotation ne convient sans surplus.
-        let choisie=null;
-        for(const idx of candidates){
-          const c=COT[idx];
-          const surplusC=(ct[c]||0)+V.filter(x=>x.s==='A ouvrir'&&x.cot===c).length-(IDEAL_G[c]||0);
-          if(surplusC<=0){choisie=c;break;} // première (meilleur score) sans surplus
-        }
-        if(choisie){
-          v.cot=choisie;
-          console.log('Filet sécurité: C'+v.c+' '+v.col+' → '+v.cot);
-        } else {
-          console.warn('Filet: aucune cotation sans surplus pour C'+v.c+' — laissée à coter à la main');
-        }
-      }
-    });
-
-    // ── SYNCHRO FINALE: toute ouverture doit avoir sa vieille marquée "À démonter" ──
-    // Après le nettoyage anti-accumulation, certaines vieilles restaient "Actuelle" alors
-    // qu'une ouverture de même corde+couleur existe. On garantit ici la cohérence:
-    // pour chaque "A ouvrir", si une "Actuelle" de même corde+couleur existe, elle passe
-    // "A démonter" (elle sera remplacée). N'affecte pas les ouvertures pures (pas de vieille).
-    V.filter(v=>v.s==='A ouvrir').forEach(v=>{
-      const vieille=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='Actuelle');
-      const dejaADem=V.some(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');
-      // Ne jamais marquer une voie NEUVE (<95%) à démonter, même via la synchro.
-      if(vieille&&!dejaADem&&gr(vieille)>=0.95){
-        vieille.s='A démonter';
-        vieille.demPlan=true;
-      }
-    });
-
-    // ── PLAFOND RÉÉQUIPEMENTS 3/4: max 1 nouveau "3" ET max 1 nouveau "4" par planning ──
-    // Règle Eliot: on peut rééquiper jusqu'à 2 cordes faciles quand il manque À LA FOIS un 3 et
-    // un 4, mais JAMAIS 3 d'un coup (déséquilibre). On garde donc au plus 1 ouverture "3" et 1
-    // ouverture "4" (jamais 2 du même grade non plus). En cas d'excès on annule la/les ouverture(s)
-    // la/les moins urgente(s) et on restaure son/leur démontage associé (report à la prochaine rotation).
-    ['3','4'].forEach(cot34=>{
-      const ouvs=V.filter(v=>v.s==='A ouvrir'&&v.cot===cot34&&!v.enAttente&&!v.fige);
-      if(ouvs.length<=1)return;
-      // Urgence = usure de la voie démontée sur cette corde (plus usée = plus prioritaire). On garde la + urgente.
-      const urg=v=>{const d=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter');return d?gr(d):0;};
-      ouvs.sort((a,b)=>urg(b)-urg(a));
-      ouvs.slice(1).forEach(v=>{
-        const d=V.find(a=>a.c===v.c&&a.col===v.col&&a.s==='A démonter'&&a.demPlan);
-        if(d){d.s='Actuelle';delete d.demPlan;} // restaurer la vieille (report, pas de perte)
-        const i=V.indexOf(v);if(i>=0)V.splice(i,1);
-        console.log('Plafond 3/4: annule ouverture '+cot34+' sur C'+v.c+' (déjà 1 '+cot34+' ce planning — reporté)');
-      });
-    });
-
-    // ── FILET GEL: aucune corde gelée ne doit porter de planning ────────────────
-    // Même si une ouverture a été créée avant le gel (ou a glissé entre les mailles),
-    // on la retire ici à chaque génération : ouvertures planifiées supprimées, démontages
-    // du planning restaurés en Actuelle. Les voies figées et actuelles ne bougent pas.
-    CORDES_GELEES.forEach(c=>{
-      V.filter(v=>v.c===c&&v.s==='A ouvrir'&&!v.fige).slice().forEach(v=>{const i=V.indexOf(v);if(i>=0)V.splice(i,1);});
-      V.filter(v=>v.c===c&&v.s==='A démonter'&&v.demPlan).forEach(v=>{v.s='Actuelle';delete v.demPlan;});
-    });
-
-    // ── DÉMONTAGE: LA PLUS VIEILLE DE LA CORDE D'ABORD (règle Eliot) ──────────────
-    // Quand une ouverture provoque un démontage sur une corde, on ne démonte pas forcément la
-    // voie de même couleur que l'ouverture : on démonte la voie la PLUS USÉE de la corde (parmi
-    // les démontables : >=95% d'usure, pas une cotation en manque sauf si >=150%, pas un 3/4
-    // obligatoire unique), et l'ouverture reprend la couleur de cette vieille. Évite de sacrifier
-    // une voie fraîche alors qu'une bien plus vieille est juste à côté sur la même corde.
-    V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&!v.fige).forEach(ouv=>{
-      const demActuel=V.find(a=>a.c===ouv.c&&a.col===ouv.col&&a.s==='A démonter'&&a.demPlan);
-      if(!demActuel)return; // ouverture pure : rien à démonter sur cette corde
-      const candidats=V.filter(a=>a.c===ouv.c&&gr(a)>=0.95&&demontable(a)&&(a.s==='Actuelle'||a.id===demActuel.id));
-      if(!candidats.length)return;
-      const plusVieille=candidats.sort((x,y)=>gr(y)-gr(x))[0];
-      if(plusVieille.id===demActuel.id)return; // la plus vieille est déjà celle qu'on démonte
-      if(V.some(x=>x.c===ouv.c&&x.col===plusVieille.col&&x.s==='A ouvrir'&&x.id!==ouv.id))return; // couleur déjà ouverte sur la corde
-      demActuel.s='Actuelle';delete demActuel.demPlan;delete demActuel.prioDem;
-      plusVieille.s='A démonter';plusVieille.demPlan=true;
-      console.log('Démontage plus-vieille: C'+ouv.c+' démonte '+plusVieille.col+' '+plusVieille.cot+' ('+Math.round(gr(plusVieille)*100)+'%) au lieu de '+demActuel.col+' '+demActuel.cot+' ('+Math.round(gr(demActuel)*100)+'%)');
-      ouv.col=plusVieille.col;
-    });
-
-    // ── ANTI-CONCENTRATION LOCALE DE COTATIONS (règle Eliot: "de tout, réparti") ──
-    // Deux cas de concentration à éviter, en comparant à TOUTES les voies cotées du voisinage
-    // (nouvelles ouvertures ET voies déjà en place — Actuelle/figées) :
-    //   (a) MÊME cotation sur des cordes proches (écart ≤ 2).
-    //   (b) Deux voies TRÈS FACILES (3 ou 4, considérées comme un même groupe) sur des cordes
-    //       ADJACENTES (écart ≤ 1) : ex. C12 et C13 forment un seul endroit → une seule facile.
-    // On ne déplace QUE des voies non figées : ton choix verrouillé, et une voie déjà sur le mur,
-    // ne bougent jamais — c'est la NOUVELLE ouverture qui s'écarte, vers la cotation en manque la
-    // plus proche en grade qui ne recrée aucune de ces deux concentrations.
-    const DIST_CONC=2;      // même cotation
-    const DIST_FACILE=1;    // deux faciles (3/4) : seulement cordes adjacentes interdites
-    const estFacile=c=>(c==='3'||c==='4');
-    const inRangeCorde=(cot,c)=>{const r=REGLES[c];if(!r)return true;const i=COT.indexOf(cot),a=COT.indexOf(r.min),b=COT.indexOf(r.max);return i>=a&&i<=b;};
-    const voisinageCotees=V.filter(v=>(v.s==='A ouvrir'||v.s==='Actuelle')&&!v.enAttente&&v.cot);
-    const creeConflit=(cot,corde,excludeId)=>voisinageCotees.some(v=>{
-      if(v.id===excludeId)return false;
-      const d=Math.abs(v.c-corde);
-      if(v.cot===cot&&d<=DIST_CONC)return true;                       // (a) même cotation ≤2
-      if(estFacile(cot)&&estFacile(v.cot)&&d<=DIST_FACILE)return true; // (b) deux faciles adjacentes
-      if(d===0&&Math.abs(COT.indexOf(v.cot)-COT.indexOf(cot))<=1)return true; // (c) MÊME corde: pas 2× la même cotation ni 2 grades collés (ex: 6b+6b, 5c+5c+) → variété des niveaux sur la corde
-      return false;
-    });
-    V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.cot&&!v.fige).sort((a,b)=>a.c-b.c).forEach(B=>{
-      if(!creeConflit(B.cot,B.c,B.id))return; // pas de concentration, on laisse
-      const ctC=ac();
-      const manquesC=COT.filter(c=>((IDEAL_G[c]||0)-(ctC[c]||0))>0);
-      const iB=COT.indexOf(B.cot);
-      const cand=manquesC.filter(m=>m!==B.cot&&inRangeCorde(m,B.c)&&!creeConflit(m,B.c,B.id))
-        .sort((x,y)=>Math.abs(COT.indexOf(x)-iB)-Math.abs(COT.indexOf(y)-iB));
-      if(cand.length){console.log('Anti-concentration: C'+B.c+' '+B.col+' '+B.cot+'→'+cand[0]);B.cot=cand[0];}
-    });
-
-    // ── PROTECTION DES COTATIONS EN MANQUE (règle Eliot) ────────────────────────
-    // La protection agit EN AMONT (fonction demontable, plus haut) : le planning ne
-    // propose JAMAIS de démonter une voie d'une cotation en manque. On ne supprime
-    // donc RIEN ici — on ne touche jamais une voie que TU as placée toi-même. Un
-    // démontage d'une cotation en manque qui subsiste vient forcément d'une ouverture
-    // que TU as créée sur cette corde (ex: tu ouvres un 8a+ sur une corde qui portait
-    // un 7a) : c'est ton choix, on le respecte.
-    await saveV();all();rPlan();hideLoad();
-    const nbTotal=planFiltre.length+violations.length;
-    const msg=violations.length>0
-      ?'Rotations proposées : '+planFiltre.length+'/'+nbTotal+' voies ✓ ('+violations.length+' corrigées auto)'
-      :'Rotations proposées : '+planFiltre.length+' voies ✓';
-    toast(msg);
-  }catch(e){hideLoad();toast('Erreur: '+e.message);console.error(e);}
-  btn.disabled=false;btn.textContent='Proposer des rotations';
+function colorer(){PROP.plan.forEach(p=>delete p.col);PROP.plan.forEach(p=>{p.col=couleurDe(PROP.S,PROP.plan,p);});}
+function montrerProposition(){
+  const {S,plan,textes,mot,mur,choix}=PROP,gardees=plan.filter(p=>p.ok),d=mesurer(S,gardees,1),esc=vfEsc,av=parGamme(mur.cnt),ap=parGamme(d.cnt),id=parGamme(S.ideal);
+  const manq=COT.map((c,i)=>[c,S.ideal[i]-d.cnt[i]]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),trop=COT.map((c,i)=>[c,d.cnt[i]-S.ideal[i]]).filter(x=>x[1]>0),voulu=S.veut+S.cordesCoter.length;
+  const fautes=c=>d.F.filter(f=>f.c===c).map(f=>'<span class="tag r">'+esc(f.t)+'</span>').join(' ');
+  const ov=fenetre('<div class="auth-title">Proposition : '+gardees.length+' ouverture'+(gardees.length>1?'s':'')+'</div>'
+    +'<div class="gen-n"><div><b>'+mur.note+'</b><span>aujourd\'hui</span></div><i></i><div><b class="ap">'+d.note+'</b><span>une fois ouvert</span></div><p>Équilibre de la salle, sur 100 : bon nombre de voies par niveau, usure, variété par zone et par corde.</p></div>'
+    +(mot?'<div class="gen-mot">'+esc(mot)+'</div>':'')
+    +(textes?'<p class="gen-t">'+esc(textes.bilan)+'</p>'+(choix?'<p class="gen-t">'+esc(textes.choix)+'</p>':''):'')
+    +(plan.length<voulu?'<div class="gen-mot">Je propose '+plan.length+' voie'+(plan.length>1?'s':'')+' au lieu de '+voulu+' : pour le reste, les voies sont trop récentes, leur cotation manque déjà, ou une ouverture casserait une règle.</div>':'')
+    +'<div class="gen-l">'+plan.map((p,k)=>'<div class="gen-v'+(p.ok?'':' non')+'"><input type="checkbox" data-gk="'+k+'"'+(p.ok?' checked':'')+' aria-label="Garder la corde '+p.c+'"><div class="gen-p">'+(p.vieille?prise({col:p.vieille.col,cot:p.vieille.cot,s:'A démonter'},'s'):'<span class="gen-0">libre</span>')+'<em>→</em>'+prise({col:p.col,cot:COT[p.i],s:''},'')+'</div><div><b>Corde '+p.c+'</b> '+nomCol(p.col).toLowerCase()+(p.vieille?'<small>remplace un '+esc(p.vieille.cot)+' de '+p.vieille.age+' jours ('+Math.round(gr(p.vieille)*100)+' %)'+(p.col!==p.vieille.col?', autre couleur car la '+nomCol(p.vieille.col).toLowerCase()+' est à côté':'')+'</small>':'<small>sans démontage</small>')+'<span>'+esc(p.raison.charAt(0).toUpperCase()+p.raison.slice(1))+'</span>'+(p.ok?fautes(p.c):'')+'</div><button class="btn" data-ga="'+k+'">Autre</button></div>').join('')+'</div>'
+    +(S.fixes.length?'<details class="gen-d"><summary>'+S.fixes.length+' ouverture'+(S.fixes.length>1?'s':'')+' déjà décidée'+(S.fixes.length>1?'s':'')+', gardée'+(S.fixes.length>1?'s':'')+'</summary>'+S.fixes.map(v=>'<div class="ou-row">'+libPuce(v)+'</div>').join('')+'</details>':'')
+    +'<table class="trav gen-g"><tr><td></td><th scope="col">Aujourd\'hui</th><th scope="col">Après</th><th scope="col">Idéal</th></tr>'+GAMMES.map((g,q)=>'<tr><th scope="row">'+g.l+'<small>'+g.r[0]+' à '+g.r[g.r.length-1]+'</small></th><td>'+av[q]+'</td><td class="'+(Math.abs(ap[q]-id[q])<=1?'o':'')+'">'+ap[q]+'</td><td>'+id[q]+'</td></tr>').join('')+'</table>'
+    +(manq.length||trop.length?'<div class="gen-r">'+(manq.length?'<b>Il manquera encore</b><div class="manq">'+manq.map(x=>'<span>'+x[0]+'<small>−'+x[1]+'</small></span>').join('')+'</div>':'')+(trop.length?'<b>Encore en trop</b><div class="manq">'+trop.map(x=>'<span>'+x[0]+'<small class="pl">+'+x[1]+'</small></span>').join('')+'</div>':'')+'</div>':'')
+    +(textes&&textes.attention&&textes.attention.length?'<div class="gen-r"><b>À surveiller</b><ul>'+textes.attention.slice(0,3).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>':'')
+    +'<div class="gen-b"><button class="btn btnp gros" id="gen-ok"'+(gardees.length?'':' disabled')+'>Mettre dans les rotations</button><button class="btn gros" onclick="fermerFenetre()">Fermer sans enregistrer</button></div>',true);
+  ov.addEventListener('mousedown',e=>{if(e.target===ov)e.stopImmediatePropagation();},true); // pas de fermeture par erreur
+  const garder=f=>{const m=ov.querySelector('.mod'),y=m?m.scrollTop:0,y2=ov.scrollTop;f();colorer();montrerProposition();const o2=document.getElementById('mod-overlay');o2.scrollTop=y2;const m2=o2.querySelector('.mod');if(m2)m2.scrollTop=y;};
+  ov.querySelectorAll('[data-gk]').forEach(b=>b.onchange=()=>garder(()=>{plan[+b.dataset.gk].ok=b.checked;}));
+  ov.querySelectorAll('[data-ga]').forEach(b=>b.onclick=()=>garder(()=>{const p=plan[+b.dataset.ga];p.ok=true;const l=plan.filter(x=>x.ok),k=l.indexOf(p);p.vus=(p.vus||[]).concat(p.i);
+    const x=autresCotations(S,l,k).filter(y=>y.i!==p.i);let n=x.find(y=>!p.vus.includes(y.i));if(!n){p.vus=[p.i];n=x[0];}
+    if(!n){toast('Aucune autre cotation ne respecte les règles sur cette corde');return;}p.i=n.i;l[k]=p;p.raison=raisonMoteur(S,l,k);}));
+  document.getElementById('gen-ok').onclick=appliquerProposition;
 }
-
-async function regenAll(){if(!guard({chef:true}))return;V.filter(v=>v.s==='A ouvrir'&&!v.fige).forEach(v=>v.cot='');await saveV();genPlanFull();}
-
+async function appliquerProposition(){
+  if(!guard({chef:true}))return;const {S}=PROP,plan=PROP.plan.filter(p=>p.ok),vivant=id=>V.find(v=>v.id===id);
+  // La salle a pu changer pendant la relecture (quelqu'un d'autre a enregistré) : on ne touche qu'à ce qui est encore vrai.
+  const bons=plan.filter(p=>{if(p.ouv){const o=vivant(p.ouv.id);return o&&o.s==='A ouvrir';}
+    if(p.vieille){const d=vivant(p.vieille.id);if(!d||(d.s!=='Actuelle'&&!(d.s==='A démonter'&&S.rendues.has(d.id))))return false;}
+    return !V.some(v=>v.c===p.c&&estPrevue(v)&&!S.liberees.some(x=>x.id===v.id));});
+  const lib=S.liberees.map(v=>vivant(v.id)).filter(v=>v&&v.s==='A ouvrir'&&!v.fige&&!v.cotManuelle&&!v.ou&&!v.dateCible);
+  const utiles=new Set(),rend=lib.map(v=>demontageDe(v)).filter(Boolean);
+  rend.forEach(d=>{if(d.s==='A démonter'){d.s='Actuelle';delete d.demPlan;if(d.demAuto){delete d.demAuto;delete d.prioDem;}}});
+  bons.forEach(p=>{const cot=COT[p.i];let v;
+    if(p.ouv)v=vivant(p.ouv.id);
+    else{v=lib.find(x=>x.c===p.c);
+      if(v){utiles.add(v.id);v.col=p.col;delete v.demId;}else{v={id:uid(),c:p.c,col:p.col,cot:'',s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''};V.push(v);}
+      if(p.vieille){const d=vivant(p.vieille.id);d.s='A démonter';d.demPlan=true;if(d.col!==v.col)v.demId=d.id;}}
+    v.cot=cot;v.cotIA=cot;v.raisonCot=p.raison;delete v.cotManuelle;
+    if(p.ouv){const d=demontageDe(v);if(d&&d.s==='Actuelle'&&gr(d)>=.95){d.s='A démonter';d.demPlan=true;}}});
+  const morts=new Set(lib.filter(v=>!utiles.has(v.id)).map(v=>v.id));V=V.filter(v=>!morts.has(v.id));
+  V.filter(estPrevue).forEach(v=>{const d=demontageDe(v);if(d&&d.s==='Actuelle'&&gr(d)>=.95){d.s='A démonter';d.demPlan=true;}});
+  PROP=null;fermerFenetre();const p=saveV();all();rPlan();await p;
+  toast(bons.length+' rotation'+(bons.length>1?'s':'')+' enregistrée'+(bons.length>1?'s':'')+' ✓'+(bons.length<plan.length?' ('+(plan.length-bons.length)+' laissée(s) de côté : la salle a changé entre-temps)':''),bons.length<plan.length?5000:3000);
+}
+function regenAll(){ouvrirGeneration();}
+// Une autre cotation pour une ligne : immédiat, sans IA, avec les mêmes critères que toute la proposition.
+const _vus={};
 async function regenLigne(voieId){
-  if(!guard({chef:true}))return;
-  const voie=V.find(v=>v.id===voieId&&v.s==='A ouvrir');if(!voie){toast('Voie introuvable');return;}
-  const card=document.getElementById('pc-'+voieId);if(card){card.style.opacity='.4';card.style.pointerEvents='none';}
-  const actuelle=V.find(a=>a.c===voie.c&&a.col===voie.col&&(a.s==='Actuelle'||a.s==='A démonter'));
-  const ct=ac();const NL=String.fromCharCode(10);
-  const manques=COT.filter(c=>(ct[c]||0)<(IDEAL_G[c]||0)).map(c=>c+':-'+((IDEAL_G[c]||0)-(ct[c]||0))).join(', ');
-  const surplus=COT.filter(c=>(ct[c]||0)>(IDEAL_G[c]||0)).map(c=>c+':+'+((ct[c]||0)-(IDEAL_G[c]||0))).join(', ');
-  const eliteN=V.filter(v=>v.s==='Actuelle'&&['8b','8b+','8c','9a'].includes(v.cot)).length;
-  let ctx=buildVoieCtx(voie.c,voie.col,'',actuelle);
-  if(voie.cot)ctx+=' | COTATION_REJETEE:'+voie.cot+' (ne pas reproposer)';
-  const prompt='Propose UNE nouvelle cotation pour cette voie. La cotation precedente a ete rejetee.'+NL+ctx+NL+'MANQUES: '+manques+NL+'SURPLUS_INTERDITS: '+surplus+(eliteN>=2?NL+'NE PAS proposer >=8b ('+eliteN+' dans salle)':'')+NL+'Reponds UNIQUEMENT avec ce JSON: {"cotNew":"7c","raison":"explication courte"}';
-  try{
-    const reply=await callAnthropicAPI('Tu es un generateur de cotation escalade. Reponds UNIQUEMENT avec un objet JSON {"cotNew":"...","raison":"..."}.',[{role:'user',content:prompt}],200);
-    const m=reply.match(/"cotNew"\s*:\s*"([^"]+)"/);
-    if(m&&m[1]){voie.cot=m[1];const mr=reply.match(/"raison"\s*:\s*"([^"]+)"/);voie.raisonCot=mr?mr[1]:'';voie.cotIA=m[1];delete voie.cotManuelle;await saveV();all();rPlan();toast('C'+voie.c+' '+voie.col+' → '+m[1]+' ✓');}
-    else{toast('Réponse invalide');console.log(reply);}
-  }catch(e){toast('Erreur: '+e.message);}
-  if(card){card.style.opacity='1';card.style.pointerEvents='';}
+  if(!guard({chef:true}))return;const v=V.find(x=>x.id===voieId&&x.s==='A ouvrir');if(!v){toast('Voie introuvable');return;}
+  const S=preparerRotation(0,true,voieId),q=S.cordesCoter[0],i0=COT.indexOf(v.cot),plan=[{...q,i:Math.max(0,i0)}];if(!q)return;
+  let l=autresCotations(S,plan,0).filter(x=>x.i!==i0);const vus=_vus[voieId]=(_vus[voieId]||[]).concat(i0);
+  let n=l.find(x=>!vus.includes(x.i));if(!n){_vus[voieId]=[i0];n=l[0];}
+  if(!n){toast('Aucune autre cotation ne respecte les règles sur la corde '+v.c,4000);return;}
+  plan[0].i=n.i;v.cot=COT[n.i];v.cotIA=v.cot;v.raisonCot=raisonMoteur(S,plan,0);delete v.cotManuelle;
+  const p=saveV();all();rPlan();await p;toast('Corde '+v.c+' : '+v.cot+', '+v.raisonCot,4500);
 }
 
 function printPlan(){
