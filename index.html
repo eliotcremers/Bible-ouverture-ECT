@@ -169,6 +169,55 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
 .ld{width:9px;height:9px;border-radius:2px;flex-shrink:0}
 #loading-screen{display:none;position:fixed;inset:0;z-index:9999;background:#f5f4f0;flex-direction:column;align-items:center;justify-content:center;gap:12px}
 @media(max-width:600px){.fg{grid-template-columns:1fr}}
+/* ===== Équipe : fenêtres, calendrier, notes ===== */
+body{display:flex;flex-direction:column}
+nav,#read-banner,#net-banner{flex-shrink:0}
+.view{height:auto!important;flex:1;min-height:0}
+body:not([data-role=chef]) .chef-only{display:none!important}
+button:disabled,select:disabled,input:disabled{opacity:.45;cursor:not-allowed}
+.mod-ov{position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.mod{background:var(--s1);border-radius:12px;padding:18px;width:100%;max-width:400px;max-height:88vh;max-height:88dvh;overflow-y:auto}
+.mod.large{max-width:560px}
+.gros{display:block;width:100%;padding:11px;font-size:14px;margin-top:9px}
+.tit{font-size:12px;font-weight:600;color:var(--t2);margin-bottom:8px}
+.pastille{display:none;background:#8b2635;color:#fff;border-radius:9px;font-size:10px;padding:1px 6px;margin-left:4px}
+.note{border:1px solid #f0c36d;background:#fffaf0;border-radius:8px;padding:10px 12px;margin-bottom:8px}
+.note.vu{border-color:var(--b1);background:var(--s1)}
+.note-pied{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--t2);margin-top:8px}
+.note-vu{display:inline-flex;align-items:center;gap:7px;font-size:13px;text-transform:none;letter-spacing:0;color:var(--t1);cursor:pointer;margin:0;padding:4px 0}
+.note-vu input,.at input{width:18px;height:18px;flex-shrink:0}
+label.at{text-transform:none;letter-spacing:0;font-weight:400;color:var(--t1);cursor:pointer;margin:0;padding:8px 0}
+.puce{display:inline-block;margin-top:5px;font-size:11px;font-weight:600;background:var(--ouvl);color:var(--ouv);border-radius:5px;padding:2px 7px}
+.puce.pb{background:var(--deml);color:var(--dem)}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:14px}
+.cal-nav .btn{padding:8px 14px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cal-h{text-align:center;font-size:11px;color:var(--t2);padding:3px 0}
+.cal-j{min-height:56px;border:1px solid var(--b1);border-radius:6px;background:var(--s1);padding:4px;text-align:left;font:inherit;color:var(--t1);cursor:pointer;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.cal-j:disabled{opacity:1;cursor:default}
+.cal-j span{font-size:12px;font-weight:600}
+.cal-j i{font-style:normal;font-size:9px;color:#fff;border-radius:3px;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-j small{font-size:10px}
+.cal-j em{font-style:normal;display:flex;flex-wrap:wrap;gap:2px;font-size:10px;color:var(--t2)}
+.cal-j u{text-decoration:none;color:#fff;font-size:9px;font-weight:600;border-radius:3px;padding:0 3px}
+.cal-j.dispo{background:var(--accl);border-color:var(--accb)}
+.cal-j.ferme{background:var(--deml);border-color:var(--demb)}
+.cal-j.passe{opacity:.4!important}
+.cal-j.auj{border:2px solid var(--t1)}
+.cal-j.sel{box-shadow:0 0 0 2px var(--ouv)}
+.rep{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:12px;font-size:13px}
+.rep select,.rep input{width:auto}
+.nb{padding:10px 11px}
+#ou-detail .ou-av{margin:0}
+.vf-opts{background:rgba(26,24,20,.95)}
+@media(max-width:760px){
+  nav{flex-wrap:nowrap;overflow-x:auto;padding:0 4px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+  .nb{flex-shrink:0;padding:12px 11px}
+  #auth-btn{position:sticky;right:-4px;background:var(--s1);box-shadow:-8px 0 10px var(--s1);order:9}
+  .plan-card-h{flex-wrap:wrap}.plan-actions{flex-wrap:wrap;flex-basis:100%}.plan-action-btn{padding:7px 10px;font-size:13px}
+  .mod input,.mod select,.auth-box input,.auth-box select,#ou-profil select,#ou-profil input,#cal-jour input,#cal-jour select{font-size:16px}
+  .cal-j{min-height:50px;padding:3px}.cal-j u{padding:0 2px;font-size:8px}
+}
 </style>
 </head>
 <body>
@@ -190,6 +239,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <div class="popup-btns">
     <button class="btn btnd" style="font-size:11px;padding:4px 10px" onclick="peDem()">→ Démonter</button>
     <button class="btn" style="font-size:11px;padding:4px 10px" onclick="closePopup()">Annuler</button>
+    <button class="btn" style="font-size:11px;padding:4px 10px" onclick="const i=peId;closePopup();ouvrirNotes(i)">📝 Notes</button>
     <button class="btn btnp" style="font-size:11px;padding:4px 10px" onclick="peSave()">Enregistrer ✓</button>
   </div>
 </div>
@@ -201,6 +251,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <button class="nb" onclick="gv('salle',this)">Plan salle</button>
   <button class="nb" onclick="gv('stats',this)">Stats</button>
   <button class="nb" onclick="gv('ouvreurs',this)">Ouvreurs</button>
+  <button class="nb" onclick="gv('calendrier',this)">📅 Calendrier</button>
+  <button class="nb" onclick="gv('notes',this)">📝 Notes<span class="pastille" id="nb-notes"></span></button>
   <button class="nb" onclick="gv('regles',this)">⚙ Règles</button>
   <button class="nb" onclick="gv('simulation',this)">📈 Simulation</button>
   <button class="nb" onclick="gv('corbeille',this)" style="color:var(--dem)">🗑</button>
@@ -208,8 +260,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
   <button class="nb" onclick="gv('avis',this)">📸 Avis</button>
   <button class="nb" onclick="gv('verif',this)">✅ Vérif</button>
   <button class="nb" id="auth-btn" onclick="showAuthModal()" style="margin-left:auto;font-size:11px;font-weight:600">🔓 Connexion</button>
-  <button class="nb" onclick="showApiKeyModal()" style="color:var(--t2);font-size:11px">🔑 API</button>
+  <button class="nb chef-only" onclick="showApiKeyModal()" style="color:var(--t2);font-size:11px">🔑 API</button>
 </nav>
+<div id="net-banner" style="display:none;align-items:center;justify-content:center;gap:10px;background:#8b2635;color:#fff;font-size:13px;padding:7px 12px">Pas encore enregistré (réseau). Garde cette page ouverte. <button class="btn" style="color:#fff;border-color:#fff" onclick="reessayer()">Réessayer</button></div>
 <div id="read-banner" style="display:none;align-items:center;justify-content:center;gap:8px;background:#fef3c7;color:#92400e;font-size:12px;padding:5px 12px;border-bottom:1px solid #fde68a">👁 Mode lecture seule — <a onclick="showAuthModal()" style="color:#92400e;text-decoration:underline;cursor:pointer;font-weight:600">connecte-toi</a> pour modifier</div>
 <!-- VOIES GS -->
 <div class="view on" id="view-voies">
@@ -232,19 +285,20 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
 <!-- PLANNING -->
 <div class="view" id="view-planning">
   <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
-    <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px">
+    <span class="chef-only" style="display:inline-flex;align-items:center;gap:4px;font-size:12px">
       <label style="color:var(--t2)">Nombre:</label>
       <input type="number" id="nb-voies-cible" min="1" max="40" value="12" style="width:48px;padding:5px;border-radius:6px;border:1px solid var(--b2);background:var(--s1);color:var(--t1);font-size:13px;text-align:center;font-family:var(--mono)">
     </span>
-    <button class="btn btnp" id="btn-gen" onclick="genPlanFull()">🗓 Générer planning</button>
-    <button class="btn" id="btn-regen" onclick="regenAll()" style="display:none">🔄 Regénérer tout</button>
+    <button class="btn btnp chef-only" id="btn-gen" onclick="genPlanFull()">🗓 Générer planning</button>
+    <button class="btn chef-only" id="btn-regen" onclick="regenAll()" style="display:none">🔄 Regénérer tout</button>
+    <button class="btn chef-only" onclick="ouvrirAttribution()">👥 Attribuer</button>
     <button class="btn" onclick="printPlan()">🖨 Imprimer</button>
     <span style="display:inline-flex;gap:4px;align-items:center;font-size:11px">
       <span style="color:var(--t2)">Tri:</span>
       <button class="btn tri-plan" id="tri-urg" onclick="setTriPlan('urgence')" style="font-size:11px;padding:4px 8px">⚡ Urgence</button>
       <button class="btn tri-plan" id="tri-cor" onclick="setTriPlan('corde')" style="font-size:11px;padding:4px 8px">🔢 Corde</button>
     </span>
-    <span style="position:relative;margin-left:auto">
+    <span class="chef-only" style="position:relative;margin-left:auto">
       <button class="btn" onclick="toggleAddVoiePanel()">➕ Ajouter une voie</button>
       <div id="add-voie-panel" style="display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:50;width:290px;background:#ffffff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden">
         <div style="padding:10px;border-bottom:1px solid var(--bd);background:#f7f5f1;color:#1a1814">
@@ -271,6 +325,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
       <span id="plan-load-txt">Génération…</span>
     </span>
   </div>
+  <div id="plan-equipe" style="font-size:12px;color:var(--t2);margin-bottom:9px"></div>
   <div class="g4" id="plan-sc"></div>
   <div id="plan-cards"></div>
 </div>
@@ -362,6 +417,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
 </div>
 <!-- OUVREURS -->
 <div class="view" id="view-ouvreurs"><div id="ou-global"></div><div id="ou-detail" style="display:none"></div></div>
+<!-- CALENDRIER / NOTES -->
+<div class="view" id="view-calendrier"><div style="max-width:760px;margin:0 auto"><div class="fc" id="cal-equipe"></div><div id="cal-jour"></div></div></div>
+<div class="view" id="view-notes"><div id="notes-liste" style="max-width:640px;margin:0 auto"></div></div>
 <!-- REGLES -->
 <div class="view" id="view-regles">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
@@ -479,103 +537,167 @@ input:focus,select:focus,textarea:focus{border-color:var(--t1)}
 // ═══════════════════════════════════════════════════════════════════
 const SUPA_URL='https://owrwgdjjfcxbhjfwqufa.supabase.co';
 const SUPA_KEY='sb_publishable_pNy-qmRZqcCbrYS4HEZxvQ_rb9vxAJz';
-// ── Garde-fou anti-écrasement (contrôle de concurrence optimiste) ──
-// dataVersions[key] = la valeur updated_at que CET onglet a chargée/écrite en dernier.
-// Avant toute sauvegarde on vérifie que le serveur n'a pas une version différente
-// (= modifiée ailleurs). Si c'est le cas, on bloque l'écriture au lieu d'écraser.
+// ── STOCKAGE : lecture sûre, écriture conditionnelle, fusion voie par voie ──
+// dataVersions[key] = l'updated_at que CET onglet a lu/écrit en dernier.
+// Une écriture n'est acceptée par la base QUE si la ligne porte encore cette version (atomique).
+// Sinon quelqu'un d'autre a écrit : on relit, on fusionne élément par élément, on réessaie.
 let dataVersions={};
 let conflictShown=false;
-const NO_GUARD=new Set(['ect_api_key_v1']); // la clé API n'est pas protégée (pas une donnée de contenu)
-async function supaVersion(key){try{const r=await fetch(SUPA_URL+'/rest/v1/ect_storage?key=eq.'+encodeURIComponent(key)+'&select=updated_at',{headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});if(!r.ok)return undefined;const d=await r.json();return d&&d.length?(d[0].updated_at||null):null;}catch(e){return undefined;}}
-async function supaGet(key){try{const r=await fetch(SUPA_URL+'/rest/v1/ect_storage?key=eq.'+encodeURIComponent(key)+'&select=value,updated_at',{headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});if(!r.ok)return null;const d=await r.json();if(d&&d.length){dataVersions[key]=d[0].updated_at||null;return{value:d[0].value,updated_at:d[0].updated_at};}return null;}catch(e){console.error('supaGet:',e);return null;}}
-// Les écritures d'une même clé sont SÉRIALISÉES (file d'attente) : sans ça, deux
-// sauvegardes rapprochées du même onglet se « voient » mutuellement et déclenchent
-// un faux conflit. On relit aussi la version réellement stockée par le serveur après
-// écriture (au cas où un trigger Supabase réécrit updated_at), pour que le suivi local
-// corresponde toujours exactement au serveur.
+let chargementOK=false;          // tant que tout n'est pas lu correctement, AUCUNE écriture
+let loadErrors=new Set();
 let _writeChains={};
 let _writePending=0;
-function supaSet(key,value){
+const aRefaire=new Map();        // écritures échouées (réseau) à retenter
+const supaH=x=>Object.assign({'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY},x||{});
+const supaURL=q=>SUPA_URL+'/rest/v1/ect_storage'+q;
+async function supaFetch(q,opt){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+  try{return await fetch(supaURL(q),Object.assign({cache:'no-store'},opt||{},{signal:c.signal}));}
+  finally{clearTimeout(t);}
+}
+// Lève une erreur si la base ne répond pas ; renvoie null si la ligne n'existe pas.
+async function supaLire(key){
+  const r=await supaFetch('?key=eq.'+encodeURIComponent(key)+'&select=value,updated_at',{headers:supaH()});
+  if(!r.ok)throw new Error('lecture '+r.status);
+  const d=await r.json();return d.length?d[0]:null;
+}
+async function supaListe(prefixe){
+  const r=await supaFetch('?key=like.'+encodeURIComponent(prefixe+'*')+'&select=key,value,updated_at',{headers:supaH()});
+  if(!r.ok)throw new Error('lecture '+r.status);
+  return r.json();
+}
+async function supaGet(key){
+  try{const d=await supaLire(key);if(!d)return null;dataVersions[key]=d.updated_at||null;return{value:d.value,updated_at:d.updated_at};}
+  catch(e){console.error('supaGet:',key,e);loadErrors.add(key);return null;}
+}
+// Une tentative d'écriture : renvoie la nouvelle version, ou false si la ligne a changé entre-temps.
+async function supaEcrireSi(key,value,ver){
+  const now=new Date().toISOString();
+  if(ver===undefined){
+    const r=await supaFetch('?select=updated_at',{method:'POST',headers:supaH({'Content-Type':'application/json','Prefer':'return=representation'}),body:JSON.stringify({key,value,updated_at:now})});
+    if(r.status===409)return false;
+    if(!r.ok)throw new Error('écriture '+r.status);
+    const d=await r.json();return (d[0]&&d[0].updated_at)||now;
+  }
+  const cond=ver===null?'is.null':'eq.'+encodeURIComponent(ver);
+  const r=await supaFetch('?key=eq.'+encodeURIComponent(key)+'&updated_at='+cond+'&select=updated_at',{method:'PATCH',headers:supaH({'Content-Type':'application/json','Prefer':'return=representation'}),body:JSON.stringify({value,updated_at:now})});
+  if(!r.ok)throw new Error('écriture '+r.status);
+  const d=await r.json();return d.length?(d[0].updated_at||now):false;
+}
+// File d'attente par clé + reprise automatique si le réseau lâche.
+function enFile(key,job,idReprise){
   _writePending++;
-  const prev=_writeChains[key]||Promise.resolve();
-  const next=prev.catch(()=>{}).then(()=>_supaSetInner(key,value)).finally(()=>{_writePending--;});
-  _writeChains[key]=next.catch(()=>{});
-  return next;
+  const next=(_writeChains[key]||Promise.resolve()).then(job).then(r=>{aRefaire.delete(idReprise||key);majBandeauReseau();return r;},e=>{
+    console.error('Écriture échouée',key,e);aRefaire.set(idReprise||key,{key,job});majBandeauReseau();return{echec:true};
+  }).finally(()=>{_writePending--;});
+  _writeChains[key]=next;return next;
 }
-async function _supaSetInner(key,value){
-  // Vérif concurrence : si le serveur a bougé depuis la dernière synchro de CET onglet, on n'écrase pas.
-  try{
-    if(!NO_GUARD.has(key) && typeof dataVersions[key]==='string'){
-      const sv=await supaVersion(key);
-      if(typeof sv==='string' && sv!==dataVersions[key]){
-        console.warn('supaSet BLOQUÉ (conflit de version)',key,'local=',dataVersions[key],'serveur=',sv);
-        notifyConflict(key);
-        return {conflict:true};
-      }
-    }
-  }catch(e){}
-  try{
-    const now=new Date().toISOString();
-    const r=await fetch(SUPA_URL+'/rest/v1/ect_storage',{method:'POST',headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=representation'},body:JSON.stringify({key,value,updated_at:now})});
-    if(!r.ok){const e=await r.text();console.error('supaSet',r.status,e);}
-    else{
-      let stored=now;
-      try{const row=await r.json();if(row&&row.length&&row[0].updated_at)stored=row[0].updated_at;}catch(e){}
-      dataVersions[key]=stored; // version RÉELLE renvoyée par le serveur
-      console.log('supaSet OK:',key,value.length+'chars');
-    }
-  }catch(e){console.error('supaSet:',e);}
-  return{value};
+function reessayer(){[...aRefaire.entries()].forEach(([id,x])=>enFile(x.key,x.job,id));}
+function majBandeauReseau(){
+  const b=document.getElementById('net-banner');if(b)b.style.display=aRefaire.size?'flex':'none';
 }
-window.storage={get:(key)=>supaGet(key),set:(key,value)=>{if(typeof isLogged==='function'&&!isLogged()){console.warn('Écriture bloquée: lecture seule (non connecté) —',key);return Promise.resolve({blocked:true});}return supaSet(key,value);},delete:async(key)=>{if(typeof isLogged==='function'&&!isLogged()){return{blocked:true};}await fetch(SUPA_URL+'/rest/v1/ect_storage?key=eq.'+encodeURIComponent(key),{method:'DELETE',headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});return{key,deleted:true};}};
+setInterval(()=>{if(aRefaire.size&&!_writePending)reessayer();},12000);
+window.addEventListener('online',reessayer);
+window.addEventListener('beforeunload',e=>{if(aRefaire.size||_writePending>0){e.preventDefault();e.returnValue='';}});
 
-// Fenêtre d'alerte réutilisable
-function conflictOverlayEl(){let ov=document.getElementById('conflict-overlay');if(!ov){ov=document.createElement('div');ov.id='conflict-overlay';ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:18px';document.body.appendChild(ov);}return ov;}
-// Appelée quand une sauvegarde a été bloquée (l'utilisateur a déjà édité sur cet onglet)
-function notifyConflict(key){
+// ── Fusion à 3 voies de listes d'éléments identifiés ──
+// base = dernier état synchronisé, mine = ici, theirs = serveur.
+const sansAge=o=>{const x=Object.assign({},o);delete x.age;return x;};
+const empreinte=o=>{const x=sansAge(o);return JSON.stringify(Object.keys(x).sort().map(k=>[k,x[k]]));};
+const remplacer=(cible,src)=>{Object.keys(cible).forEach(k=>{delete cible[k];});Object.assign(cible,src);};
+function indexer(liste,id){const m=new Map();liste.forEach(o=>m.set(o[id],JSON.parse(JSON.stringify(o))));return m;}
+function fusionner(base,mine,theirs,id){
+  const mB=base,mM=new Map(mine.map(o=>[o[id],o])),mT=new Map(theirs.map(o=>[o[id],o]));
+  const eq=(a,b)=>(!a&&!b)||(!!a&&!!b&&empreinte(a)===empreinte(b));
+  const out=[];
+  const traiter=k=>{
+    const b=mB.get(k),m=mM.get(k),t=mT.get(k);
+    if(eq(m,b)){if(t){if(m){remplacer(m,t);out.push(m);}else out.push(t);}return;}   // rien touché ici → version serveur
+    if(eq(t,b)){if(m)out.push(m);return;}                                              // rien touché ailleurs → la mienne
+    if(!m){out.push(t);return;}                                                        // supprimé ici mais modifié ailleurs → on garde
+    if(!t){out.push(m);return;}
+    const r={},bb=b||{};
+    new Set([...Object.keys(m),...Object.keys(t)]).forEach(f=>{
+      const mienne=JSON.stringify(m[f])!==JSON.stringify(bb[f]);
+      const val=mienne?m[f]:t[f];if(val!==undefined)r[f]=val;
+    });
+    remplacer(m,r);out.push(m);
+  };
+  theirs.forEach(o=>traiter(o[id]));
+  mine.forEach(o=>{if(!mT.has(o[id]))traiter(o[id]);});
+  return out;
+}
+let baseV=new Map(),baseCorb=new Map(),baseOus=new Map(),baseCal=new Map();
+// Listes fusionnables : qui les lit, qui les remplace, où est leur base.
+const LISTES={
+  ect_voies_v3:{id:'id',get:()=>V,set:x=>{V=x;recalcAges(V);},base:()=>baseV,setBase:m=>{baseV=m;}},
+  ect_corbeille_v1:{id:'id',get:()=>CORBEILLE,set:x=>{CORBEILLE=x;},base:()=>baseCorb,setBase:m=>{baseCorb=m;}},
+  ect_ouvreurs_v1:{id:'name',get:()=>OUS,set:x=>{OUS=x;if(currentUser)currentUser=OUS.find(o=>o.name===currentUser.name)||null;},base:()=>baseOus,setBase:m=>{baseOus=m;}},
+  ect_calendrier_v1:{id:'id',get:()=>CAL,set:x=>{CAL=x;},base:()=>baseCal,setBase:m=>{baseCal=m;}},
+};
+const listeModifiee=L=>{const l=L.get(),b=L.base();return l.length!==b.size||l.some(o=>!b.has(o[L.id])||empreinte(o)!==empreinte(b.get(o[L.id])));};
+function absorber(key,ligne){
+  const L=LISTES[key],srv=JSON.parse(ligne.value);
+  L.set(fusionner(L.base(),L.get(),srv,L.id));L.setBase(indexer(srv,L.id));dataVersions[key]=ligne.updated_at||null;
+}
+async function ecrireListe(key){
+  const L=LISTES[key];
+  for(let i=0;i<6;i++){
+    if(!listeModifiee(L))return{ok:true};
+    const value=JSON.stringify(L.get());
+    const v=await supaEcrireSi(key,value,dataVersions[key]);
+    if(v){dataVersions[key]=v;L.setBase(indexer(JSON.parse(value),L.id));return{ok:true};}
+    const l=await supaLire(key);
+    if(l)absorber(key,l);else{delete dataVersions[key];L.setBase(new Map());}
+  }
+  throw new Error('trop de conflits');
+}
+async function ecrireSimple(key,value){
+  const v=await supaEcrireSi(key,value,dataVersions[key]);
+  if(v){dataVersions[key]=v;return{ok:true};}
+  notifyConflict();return{conflict:true};
+}
+const CLES_CHEF=new Set(['ect_ideal_v1','ect_regles_v1','ect_cordes_gelees_v1','ect_api_key_v1','ect_ouvreurs_v1','ect_calendrier_v1']);
+window.storage={
+  get:key=>supaGet(key),
+  set:(key,value)=>{
+    if(!chargementOK)return Promise.resolve({blocked:true});
+    if(!isLogged()||(CLES_CHEF.has(key)&&!isChef())){refus(isLogged()?'Réservé au chef ouvreur':'Connecte-toi pour modifier');return Promise.resolve({blocked:true});}
+    return enFile(key,LISTES[key]?()=>ecrireListe(key):()=>ecrireSimple(key,value));
+  }
+};
+// Réglages (règles, idéal…) modifiés ailleurs : pas de fusion possible, on demande de recharger.
+function notifyConflict(){
   if(conflictShown)return;conflictShown=true;
-  conflictOverlayEl().innerHTML='<div style="background:var(--s1,#fff);color:var(--t1,#111);max-width:370px;width:100%;border-radius:16px;padding:22px;text-align:center;box-shadow:0 12px 44px rgba(0,0,0,.5)">'
-    +'<div style="font-size:36px">⚠️</div>'
-    +'<div style="font-weight:800;font-size:17px;margin:6px 0">Données modifiées ailleurs</div>'
-    +'<div style="font-size:13.5px;line-height:1.55;color:var(--t2,#555)">Cette page tournait avec une version plus ancienne des données. Entre-temps, des modifications ont été enregistrées depuis un autre onglet ou appareil.<br><br>Ta sauvegarde vient d\'être <b>bloquée</b> pour ne pas écraser ces changements.</div>'
-    +'<button onclick="location.reload()" style="margin-top:16px;width:100%;padding:12px;border:none;border-radius:11px;background:#16a34a;color:#fff;font-weight:700;font-size:15px;cursor:pointer">🔄 Recharger les données à jour</button>'
-    +'<button onclick="forceOverwrite(\''+key+'\')" style="margin-top:8px;width:100%;padding:10px;border:1px solid var(--b2,#ddd);border-radius:11px;background:transparent;color:#ef4444;font-weight:600;font-size:13px;cursor:pointer">Forcer ma version (écrase l\'autre)</button>'
-    +'<div style="font-size:11px;color:var(--t2,#999);margin-top:9px;line-height:1.4">Recommandé : recharger. « Forcer » remplacera les modifs faites ailleurs par ce qui est à l\'écran — irréversible.</div>'
-    +'</div>';
+  const ov=document.createElement('div');ov.id='conflict-overlay';ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:18px';
+  ov.innerHTML='<div class="auth-box"><div class="auth-title">⚠️ Réglage modifié ailleurs</div><div style="font-size:13px;line-height:1.5;color:var(--t2);margin-bottom:12px">Ce réglage a été changé depuis un autre appareil. Ta modification n\'a pas été enregistrée : recharge, puis refais-la.</div><button class="vf-opt" style="background:#16a34a;color:#fff;width:100%" onclick="location.reload()">Recharger</button></div>';
+  document.body.appendChild(ov);
 }
-// Appelée quand on détecte au réveil de l'onglet que le serveur est plus récent (pas encore édité ici)
-function notifyStale(){
-  if(conflictShown)return;conflictShown=true;
-  conflictOverlayEl().innerHTML='<div style="background:var(--s1,#fff);color:var(--t1,#111);max-width:370px;width:100%;border-radius:16px;padding:22px;text-align:center;box-shadow:0 12px 44px rgba(0,0,0,.5)">'
-    +'<div style="font-size:36px">🔄</div>'
-    +'<div style="font-weight:800;font-size:17px;margin:6px 0">Données plus récentes disponibles</div>'
-    +'<div style="font-size:13.5px;line-height:1.55;color:var(--t2,#555)">Les voies ont été modifiées depuis un autre onglet ou appareil pendant que cette page était en arrière-plan.<br><br>Recharge pour travailler sur la version à jour et éviter d\'écraser ces changements.</div>'
-    +'<button onclick="location.reload()" style="margin-top:16px;width:100%;padding:12px;border:none;border-radius:11px;background:#16a34a;color:#fff;font-weight:700;font-size:15px;cursor:pointer">🔄 Recharger</button>'
-    +'<button onclick="dismissConflict()" style="margin-top:8px;width:100%;padding:10px;border:1px solid var(--b2,#ddd);border-radius:11px;background:transparent;color:var(--t2,#666);font-weight:600;font-size:13px;cursor:pointer">Continuer sans recharger</button>'
-    +'<div style="font-size:11px;color:var(--t2,#999);margin-top:9px;line-height:1.4">Si tu continues et que tu modifies une voie, la sauvegarde sera bloquée pour te protéger.</div>'
-    +'</div>';
+// ── Synchronisation au réveil de l'onglet : récupère et fusionne, sans rien demander ──
+let _dernSync=0;
+const dateLocale=d=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
+async function synchroniser(force){
+  if(!chargementOK||_writePending>0||(!force&&Date.now()-_dernSync<4000))return;
+  const bg=document.getElementById('btn-gen');if(bg&&bg.disabled)return; // génération en cours
+  if(dateLocale(new Date())!==TODAY&&!aRefaire.size){location.reload();return;} // nouveau jour : les âges changent
+  _dernSync=Date.now();
+  try{
+    const r=await supaFetch('?key=in.('+Object.keys(LISTES).join(',')+')&select=key,updated_at',{headers:supaH()});if(!r.ok)return;
+    let bouge=false;
+    for(const l of await r.json()){
+      if(l.updated_at===dataVersions[l.key])continue;
+      const row=await supaLire(l.key);if(_writePending>0)return;
+      if(row){absorber(l.key,row);bouge=true;}
+    }
+    if(await chargerRangees())bouge=true;
+    if(bouge){updAuthUI();if(!saisieEnCours())refreshCurrentView();}
+  }catch(e){console.warn('sync',e);}
 }
-function dismissConflict(){conflictShown=false;const ov=document.getElementById('conflict-overlay');if(ov)ov.remove();}
-async function forceOverwrite(key){
-  // L'utilisateur choisit sciemment d'écraser : on aligne les versions locales sur le serveur puis on resauve.
-  for(const k of ['ect_voies_v3','ect_corbeille_v1']){dataVersions[k]=await supaVersion(k);}
-  dismissConflict();
-  try{await saveV();}catch(e){}
-  try{await saveCorbeille();}catch(e){}
-  if(typeof toast==='function')toast('Ta version a été enregistrée');
-}
-// Au réveil / retour sur l'onglet, vérifier si le serveur a changé
-async function checkStale(){
-  if(conflictShown||_writePending>0)return;
-  if(typeof dataVersions['ect_voies_v3']!=='string')return;
-  const sv=await supaVersion('ect_voies_v3');
-  if(_writePending>0)return; // une écriture a démarré entre-temps
-  if(typeof sv==='string' && sv!==dataVersions['ect_voies_v3'])notifyStale();
-}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkStale();});
-window.addEventListener('focus',checkStale);
-window.addEventListener('pageshow',checkStale); // fiable sur mobile (retour depuis le cache bfcache)
-console.log('Supabase OK (garde-fou de version actif)');
+const saisieEnCours=()=>{const a=document.activeElement;return !!(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))||!!document.querySelector('.vf-form,.vf-opts,#voie-panel,#apply-modal,#move-modal,#mod-overlay,#auth-overlay')||document.getElementById('popup').style.display==='block';};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')synchroniser();});
+window.addEventListener('focus',()=>synchroniser());
+window.addEventListener('pageshow',()=>synchroniser());
+setInterval(()=>{if(document.visibilityState==='visible')synchroniser();},60000);
 
 // ═══════════════════════════════════════════════════════════════════
 // CONSTANTES
@@ -664,6 +786,7 @@ async function loadCordesGelees(){
   try{const r=await window.storage.get(CORDES_GELEES_KEY);if(r&&r.value)CORDES_GELEES=JSON.parse(r.value);}catch{CORDES_GELEES=[];}
 }
 async function saveCordesGelees(){
+  if(!guard({chef:true}))return;
   const raw=document.getElementById('cordes-gelees-input').value;
   const nums=raw.split(/[,;\s]+/).map(s=>parseInt(s.trim())).filter(n=>!isNaN(n)&&n>=1&&n<=33);
   CORDES_GELEES=[...new Set(nums)].sort((a,b)=>a-b);
@@ -786,97 +909,412 @@ const uid=()=>'v'+Date.now()+Math.random().toString(36).slice(2,5);
 const cAge=d=>d?Math.max(0,Math.round((new Date(TODAY)-new Date(d))/86400000)):0;
 const ac=()=>{const ct={};V.filter(v=>v.s==='Actuelle').forEach(v=>ct[v.cot]=(ct[v.cot]||0)+1);return ct;};
 const isProvisoire=v=>v.s==='Actuelle'&&!v.validated&&v.age<21;
-const toast=(msg,dur=2500)=>{const el=document.getElementById('toast-el');el.textContent=msg;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),dur);};
+const toast=(msg,dur=2500)=>{if(Date.now()<_muetJusqua)return;const el=document.getElementById('toast-el');el.textContent=msg;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),dur);};
 const showLoad=txt=>{const el=document.getElementById('plan-load');if(el){el.style.display='flex';const t=document.getElementById('plan-load-txt');if(t)t.textContent=txt||'Génération…';}};
 const hideLoad=()=>{const el=document.getElementById('plan-load');if(el)el.style.display='none';};
 
 // ═══════════════════════════════════════════════════════════════════
 // STORAGE
 // ═══════════════════════════════════════════════════════════════════
-const saveV=async()=>{try{await window.storage.set(SK,JSON.stringify(V));}catch(e){console.error('saveV:',e);}};
+const saveV=async()=>{appliquerDroits();if(!isLogged())return;return window.storage.set(SK,'');};
 const saveOus=async()=>{try{await window.storage.set(OK,JSON.stringify(OUS));}catch{}};
 const saveCorbeille=async()=>{try{await window.storage.set(CK,JSON.stringify(CORBEILLE));}catch{}};
 const saveIdeal=async()=>{try{await window.storage.set(IK,JSON.stringify(IDEAL_G));}catch{}};
 
 // ═══════════════════════════════════════════════════════════════════
-// IDENTITÉ & DROITS — connexion par ouvreur, verrou des modifications
-//  • Sans connexion = lecteur = lecture seule (aucune écriture possible).
-//  • Ouvreur connecté = peut éditer SES voies (ouvreur = lui) + mode Vérif.
-//  • Chef ouvreur = tout.
+// IDENTITÉ & DROITS
+//  • Sans connexion : lecture seule.
+//  • Ouvreur : SES voies, valider en Vérif, ses notes, sa fiche.
+//  • Chef ouvreur : tout.
+// Les droits sont contrôlés à UN endroit (appliquerDroits, juste avant l'enregistrement) :
+// toute modif non permise est annulée à l'écran aussi, quel que soit le bouton utilisé.
 // ═══════════════════════════════════════════════════════════════════
 let currentUser=null;
 const SESSION_KEY='ect_session_v1';
 function isLogged(){return !!currentUser;}
 function isChef(){return !!currentUser&&currentUser.role==='Chef ouvreur';}
 function canEditVoie(v){return isChef()||(!!currentUser&&!!v&&!!v.ou&&v.ou===currentUser.name);}
-// Garde générique : true si permis, sinon message + false.
+let _muetJusqua=0;
+function refus(msg){
+  _muetJusqua=0;toast('🔒 '+msg,3500);_muetJusqua=Date.now()+900; // couvre le « ✓ » que le bouton afficherait
+}
 function guard(opts){
   opts=opts||{};
-  if(!isLogged()){toast('🔒 Connecte-toi pour modifier');showAuthModal();return false;}
-  if(opts.chef&&!isChef()){toast('🔒 Réservé au chef ouvreur');return false;}
-  if(opts.voie&&!canEditVoie(opts.voie)){toast('🔒 Cette voie n\'est pas à ton nom');return false;}
+  if(!isLogged()){refus('Connecte-toi pour modifier');showAuthModal();return false;}
+  if(opts.chef&&!isChef()){refus('Réservé au chef ouvreur');return false;}
+  if(opts.voie&&!canEditVoie(opts.voie)){refus('Cette voie n\'est pas à ton nom — laisse une note 📝');return false;}
   return true;
+}
+function champsChanges(a,b){return [...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>k!=='age'&&JSON.stringify(a[k])!==JSON.stringify(b[k]));}
+// Une modif est-elle permise à l'utilisateur connecté ? (av = avant, ap = après, undefined = absent)
+function modifPermise(av,ap,liees){
+  if(!isLogged())return false;if(isChef())return true;
+  const moi=currentUser.name;
+  if(!av)return (ap.ou===moi&&ap.s==='Actuelle')||(ap.s==='A ouvrir'&&!ap.cot&&V.some(x=>x.ou===moi&&x.c===ap.c&&x.col===ap.col&&x.s==='A démonter'));
+  if(!ap)return av.ou===moi&&av.s!=='A ouvrir';
+  const ch=champsChanges(av,ap);
+  if(av.ou===moi)return !ch.includes('ou')||!ap.ou;                            // sa voie : tout, sauf la donner à un autre
+  if(ch.every(k=>k==='validated'||k==='lastCheck')&&ap.validated)return true;   // validation en salle
+  return liees.has(av.id)&&ch.every(k=>['s','dateDem','demPlan','prioDem'].includes(k)); // ancienne voie derrière son ouverture
+}
+// Annule les modifs non permises. Renvoie true si tout était permis.
+function appliquerDroits(){
+  if(isChef())return true;
+  const liees=new Set(),bv=[...baseV.values()];
+  if(currentUser)bv.filter(o=>o.s==='A ouvrir'&&o.ou===currentUser.name).forEach(o=>{const d=bv.find(a=>o.demId?a.id===o.demId:(a.c===o.c&&a.col===o.col&&(a.s==='Actuelle'||a.s==='A démonter')));if(d)liees.add(d.id);});
+  let refuse=false;const ids=new Set(V.map(v=>v.id)),aVirer=new Set();
+  V.forEach(v=>{const b=baseV.get(v.id);if(b&&empreinte(b)===empreinte(v))return;
+    if(modifPermise(b,v,liees))return;
+    refuse=true;if(b){const age=v.age;remplacer(v,JSON.parse(JSON.stringify(b)));v.age=age;}else aVirer.add(v.id);});
+  if(aVirer.size)V=V.filter(v=>!aVirer.has(v.id));
+  baseV.forEach((b,id)=>{if(!ids.has(id)&&!modifPermise(b,undefined,liees)){refuse=true;V.push(JSON.parse(JSON.stringify(b)));}});
+  if(refuse){
+    refus(isLogged()?'Cette voie n\'est pas à ton nom — laisse une note 📝':'Connecte-toi pour modifier');
+    setTimeout(()=>{rv();refreshCurrentView();if(!isLogged())showAuthModal();},0);
+  }
+  return !refuse;
 }
 function restoreSession(){
   try{const n=localStorage.getItem(SESSION_KEY);if(n){const o=OUS.find(x=>x.name===n);if(o)currentUser=o;}}catch(e){}
-  updAuthUI();
 }
 function updAuthUI(){
-  const role=!currentUser?'lecteur':(isChef()?'chef':'ouvreur');
-  document.body.setAttribute('data-role',role);
-  const btn=document.getElementById('auth-btn');
-  if(btn)btn.innerHTML=currentUser?('👤 '+currentUser.name):'🔓 Connexion';
-  const ban=document.getElementById('read-banner');
-  if(ban)ban.style.display=currentUser?'none':'flex';
+  document.body.setAttribute('data-role',!currentUser?'lecteur':(isChef()?'chef':'ouvreur'));
+  const btn=document.getElementById('auth-btn');if(btn)btn.textContent=currentUser?('👤 '+currentUser.name):'🔓 Connexion';
+  const ban=document.getElementById('read-banner');if(ban)ban.style.display=currentUser?'none':'flex';
+  majBadgeNotes();
 }
 function showAuthModal(){
-  let ov=document.getElementById('auth-overlay');
-  if(!ov){ov=document.createElement('div');ov.id='auth-overlay';ov.style.cssText='position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:18px';ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});document.body.appendChild(ov);}
+  const x=document.getElementById('auth-overlay');if(x)x.remove();
+  const ov=document.createElement('div');ov.id='auth-overlay';ov.className='mod-ov';ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});document.body.appendChild(ov);
+  const fermer='<button class="vf-opt" style="background:#e5e5e5;color:#111;width:100%" onclick="document.getElementById(\'auth-overlay\').remove()">Fermer</button>';
   if(currentUser){
-    ov.innerHTML='<div class="auth-box"><div class="auth-title">👤 '+currentUser.name+'</div><div style="font-size:12px;color:var(--t2);margin-bottom:14px">Connecté en tant que <b>'+(isChef()?'chef ouvreur':'ouvreur')+'</b>.</div><button class="vf-opt" style="background:#ef4444;color:#fff" onclick="logout()">Se déconnecter</button><button class="vf-opt" style="background:#e5e5e5;color:#111" onclick="document.getElementById(\'auth-overlay\').remove()">Fermer</button></div>';
-    return;
+    ov.innerHTML='<div class="auth-box"><div class="auth-title">👤 '+vfEsc(currentUser.name)+'</div><div style="font-size:12px;color:var(--t2);margin-bottom:8px">Connecté en tant que <b>'+(isChef()?'chef ouvreur':'ouvreur')+'</b>.</div><button class="vf-opt" style="background:#1d6a40;color:#fff;width:100%" onclick="maFiche()">Ma fiche et mes dispos</button><button class="vf-opt" style="background:#8b2635;color:#fff;width:100%" onclick="logout()">Se déconnecter</button>'+fermer+'</div>';return;
   }
-  const opts=OUS.map(o=>'<option value="'+(''+o.name).replace(/"/g,'&quot;')+'">'+o.name+(o.role==='Chef ouvreur'?' (chef)':'')+'</option>').join('');
-  ov.innerHTML='<div class="auth-box"><div class="auth-title">🔓 Connexion</div><div style="font-size:11px;color:var(--t2);margin-bottom:12px">Nécessaire pour modifier. Sans connexion, l\'app reste en lecture seule.</div>'
-    +'<label class="auth-lbl">Qui es-tu ?</label><select id="auth-name">'+opts+'</select>'
-    +'<label class="auth-lbl">Code PIN</label><input id="auth-pin" type="password" inputmode="numeric" placeholder="ton code (créé au 1er login)">'
-    +'<div id="auth-err" style="color:#ef4444;font-size:12px;min-height:16px;margin:4px 0"></div>'
-    +'<button class="vf-opt" style="background:#16a34a;color:#fff" onclick="doLogin()">Se connecter</button>'
-    +'<button class="vf-opt" style="background:#e5e5e5;color:#111" onclick="document.getElementById(\'auth-overlay\').remove()">Annuler</button></div>';
-  setTimeout(()=>{const p=document.getElementById('auth-pin');if(p)p.focus();},60);
+  ov.innerHTML='<div class="auth-box"><div class="auth-title">🔓 Connexion</div><div style="font-size:12px;color:var(--t2)">Sans connexion, l\'app reste en lecture seule.</div>'
+    +'<label class="auth-lbl">Qui es-tu ?</label><select id="auth-name"><option value="">— Choisis ton nom</option>'+OUS.map(o=>'<option value="'+vfEsc(o.name)+'">'+vfEsc(o.name)+'</option>').join('')+'</select>'
+    +'<label class="auth-lbl">Code PIN</label><input id="auth-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="première fois : choisis ton code" onkeydown="if(event.key===\'Enter\')doLogin()">'
+    +'<div id="auth-err" style="color:#b91c1c;font-size:12px;min-height:16px;margin:4px 0"></div>'
+    +'<button class="vf-opt" id="auth-go" style="background:#1d6a40;color:#fff;width:100%" onclick="doLogin()">Se connecter</button>'+fermer+'</div>';
 }
 async function doLogin(){
-  const name=document.getElementById('auth-name').value;
-  const pin=(document.getElementById('auth-pin').value||'').trim();
-  const err=document.getElementById('auth-err');
+  const name=document.getElementById('auth-name').value,pin=document.getElementById('auth-pin').value.trim();
+  const err=t=>{const e=document.getElementById('auth-err');if(e)e.textContent=t;};
   const o=OUS.find(x=>x.name===name);
-  if(!o){if(err)err.textContent='Ouvreur introuvable';return;}
-  if(!pin){if(err)err.textContent='Entre ton code PIN';return;}
-  if(!o.pin){ // premier login : le PIN saisi devient son code
-    o.pin=pin;currentUser=o;try{localStorage.setItem(SESSION_KEY,o.name);}catch(e){}
-    try{await saveOus();}catch(e){}
-    finishLogin('PIN créé ✓ — connecté, '+o.name);return;
-  }
-  if(o.pin!==pin){if(err)err.textContent='Code PIN incorrect';return;}
-  currentUser=o;try{localStorage.setItem(SESSION_KEY,o.name);}catch(e){}
-  finishLogin('Connecté — '+o.name);
-}
-function finishLogin(msg){
-  const ov=document.getElementById('auth-overlay');if(ov)ov.remove();
-  updAuthUI();toast(msg);refreshCurrentView();
+  if(!o)return err('Choisis ton nom');
+  if(pin.length<4)return err('4 chiffres minimum');
+  const go=document.getElementById('auth-go');go.disabled=true;
+  try{
+    const l=await supaLire(PROFIL+name);if(l)PROFILS[name]=JSON.parse(l.value); // toujours vérifier sur la base
+  }catch(e){go.disabled=false;return err('Pas de réseau, réessaie');}
+  go.disabled=false;
+  const connu=profil(name).pin||o.pin;
+  if(connu&&connu!==pin)return err('Code PIN incorrect');
+  currentUser=o;try{localStorage.setItem(SESSION_KEY,name);}catch(e){}
+  if(!profil(name).pin)majProfil(name,p=>{p.pin=pin;});
+  document.getElementById('auth-overlay').remove();updAuthUI();refreshCurrentView();
+  toast(connu?'Connecté — '+name:'Code PIN créé — bienvenue '+name);
 }
 function logout(){
   currentUser=null;try{localStorage.removeItem(SESSION_KEY);}catch(e){}
   const ov=document.getElementById('auth-overlay');if(ov)ov.remove();
-  updAuthUI();toast('Déconnecté — lecture seule');refreshCurrentView();
+  updAuthUI();refreshCurrentView();toast('Déconnecté — lecture seule');
 }
+let ouCourant=null;
 function refreshCurrentView(){
   const cur=document.querySelector('.view.on');if(!cur)return;
-  const id=cur.id.replace('view-','');
-  const map={voies:'rv',planning:'rPlan',stats:'rStats',ouvreurs:'rOus',regles:'rRegles',verif:'rVerif',corbeille:'rCorbeille'};
-  const fn=map[id];if(fn&&typeof window[fn]==='function'){try{window[fn]();}catch(e){}}
+  const fn={voies:rv,planning:rPlan,stats:rStats,ouvreurs:()=>rOus(ouCourant),regles:rRegles,verif:rVerif,corbeille:rCorbeille,salle:rSalle,calendrier:rCal,notes:rNotes}[cur.id.replace('view-','')];
+  if(fn)try{fn();}catch(e){console.error(e);}
+}
+function maFiche(){
+  const ov=document.getElementById('auth-overlay');if(ov)ov.remove();if(!currentUser)return;
+  gv('ouvreurs',[...document.querySelectorAll('.nb')].find(b=>b.textContent==='Ouvreurs'));rOus(currentUser.name);
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// ÉQUIPE : profils, dispos, calendrier, notes, attribution
+// Chaque profil et chaque note a sa propre ligne en base : deux ouvreurs
+// peuvent mettre à jour leurs dispos en même temps sans se gêner.
+// ═══════════════════════════════════════════════════════════════════
+const PROFIL='ect_profil_v1:',NOTE='ect_note_v1:',KCAL='ect_calendrier_v1';
+const VOIES_JOUR_DEFAUT=2;
+let PROFILS={},NOTES={},CAL=[];
+const profil=n=>PROFILS[n]||{};
+const TYPES_MUR={dalle:'Dalle',vertical:'Vertical',diedre:'Dièdre',devers:'Dévers',tete:'Tête',mix:'Mix',moul:'Moulinette'};
+const frJour=d=>new Date(d+'T12:00').toLocaleDateString('fr-BE',{weekday:'short',day:'numeric',month:'short'});
+const plusJours=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return dateLocale(x);};
+async function chargerRangees(){
+  const [p,n]=await Promise.all([supaListe(PROFIL),supaListe(NOTE)]);
+  const lire=(l,pre)=>{const o={};l.forEach(r=>{try{const v=JSON.parse(r.value);if(!v.suppr)o[r.key.slice(pre.length)]=v;}catch(e){}});return o;};
+  const np=lire(p,PROFIL),nn=lire(n,NOTE);
+  if([...aRefaire.keys()].some(k=>k.includes(':')))return false; // écritures locales en attente : ne pas les masquer
+  const ch=JSON.stringify([np,nn])!==JSON.stringify([PROFILS,NOTES]);PROFILS=np;NOTES=nn;return ch;
+}
+// Modifie une ligne : relit la base, applique fn, écrit seulement si rien n'a bougé entre-temps.
+let _seq=0;
+function majRangee(key,fn){
+  return enFile(key,async()=>{
+    for(let i=0;i<6;i++){
+      const l=await supaLire(key),o=l?JSON.parse(l.value):{};fn(o);
+      if(await supaEcrireSi(key,JSON.stringify(o),l?(l.updated_at||null):undefined))return{ok:true};
+    }
+    throw new Error('trop de conflits');
+  },key+'#'+(++_seq));
+}
+const peutProfil=n=>isChef()||(!!currentUser&&currentUser.name===n);
+function majProfil(name,fn){
+  if(!peutProfil(name)){refus('Tu ne peux modifier que ta propre fiche');return;}
+  PROFILS[name]=JSON.parse(JSON.stringify(profil(name)));fn(PROFILS[name]);
+  return majRangee(PROFIL+name,fn);
+}
+
+// ── Compétences ──
+function saitOuvrir(name,v){
+  const p=profil(name),i=COT.indexOf(v.cot);
+  if(p.min&&i<COT.indexOf(p.min))return false;
+  if(p.max&&i>COT.indexOf(p.max))return false;
+  const t=(REGLES[v.c]||{}).type;
+  return !(p.types&&p.types.length&&t&&!p.types.includes(t));
+}
+const parJour=n=>{const x=profil(n).parJour;return x>0?x:VOIES_JOUR_DEFAUT;};
+const estFerme=d=>CAL.some(e=>e.type==='ferme'&&e.du<=d&&d<=e.au);
+const estDispo=(n,d)=>!!(profil(n).dispos||{})[d]&&!estFerme(d);
+const prevues=(n,d)=>V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.ou===n&&v.dateCible===d);
+
+function renderProfil(name){
+  const el=document.getElementById('ou-profil');if(!el)return;
+  const p=profil(name),ed=peutProfil(name),dis=ed?'':' disabled';
+  const opt=val=>'<option value="">—</option>'+COT.map(c=>'<option'+(c===val?' selected':'')+'>'+c+'</option>').join('');
+  const mes=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.ou===name).sort((a,b)=>(a.dateCible||'9').localeCompare(b.dateCible||'9'));
+  el.innerHTML='<div class="fc"><div class="tit">Compétences</div><div class="fg" style="margin-bottom:10px">'
+    +'<div><label>Niveau min</label><select id="pf-min"'+dis+'>'+opt(p.min)+'</select></div>'
+    +'<div><label>Niveau max</label><select id="pf-max"'+dis+'>'+opt(p.max)+'</select></div>'
+    +'<div><label>Voies par jour</label><input id="pf-nb" type="number" min="1" max="10" placeholder="'+VOIES_JOUR_DEFAUT+'" value="'+(p.parJour||'')+'"'+dis+'></div></div>'
+    +'<label>Types de mur</label><div class="pills" style="margin:4px 0 6px">'+Object.keys(TYPES_MUR).map(t=>'<button class="pill'+((p.types||[]).includes(t)?' on':'')+'" data-t="'+t+'"'+dis+'>'+TYPES_MUR[t]+'</button>').join('')+'</div>'
+    +'<div style="font-size:11px;color:var(--t2)">Rien de coché = tous les murs. Niveau vide = pas de limite. Voies par jour vide = '+VOIES_JOUR_DEFAUT+'.</div></div>'
+    +'<div class="fc"><div class="tit">Ouvertures prévues ('+mes.length+')</div>'+(mes.length?mes.map(v=>'<div class="ou-row"><b style="font-family:var(--mono)">C'+v.c+'</b><span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(v.col)+' <span class="ck">'+(v.cot||'?')+'</span><span style="margin-left:auto">'+(v.dateCible?frJour(v.dateCible)+(estDispo(name,v.dateCible)?'':' <span title="Plus disponible ce jour-là">⚠️</span>'):'<span style="color:var(--t2)">pas de date</span>')+'</span></div>').join(''):'<div style="font-size:12px;color:var(--t2)">Rien pour l\'instant.</div>')+'</div>'
+    +'<div class="fc"><div class="tit">Disponibilités</div>'+(ed?'<div style="font-size:12px;color:var(--t2);margin-bottom:8px">Touche un jour pour te mettre dispo, retouche-le pour te retirer.</div>':'')+'<div id="pf-cal"></div>'
+    +(ed?'<div class="rep"><span>Tous les</span><select id="rp-j">'+['lundis','mardis','mercredis','jeudis','vendredis','samedis','dimanches'].map((j,i)=>'<option value="'+((i+1)%7)+'">'+j+'</option>').join('')+'</select><span>jusqu\'au</span><input type="date" id="rp-fin" min="'+TODAY+'" value="'+plusJours(TODAY,90)+'"><button class="btn btnp" id="rp-oui">Dispo</button><button class="btn" id="rp-non">Me retirer</button></div>':'')+'</div>';
+  if(ed){
+    const sauver=(id,fn)=>{document.getElementById(id).onchange=e=>{const x=e.target.value;majProfil(name,q=>fn(q,x));toast('Fiche mise à jour ✓');};};
+    sauver('pf-min',(q,x)=>{if(x)q.min=x;else delete q.min;});
+    sauver('pf-max',(q,x)=>{if(x)q.max=x;else delete q.max;});
+    sauver('pf-nb',(q,x)=>{const k=parseInt(x);if(k>0)q.parJour=Math.min(10,k);else delete q.parJour;});
+    el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t,on=!b.classList.contains('on');b.classList.toggle('on',on);
+      majProfil(name,q=>{q.types=(q.types||[]).filter(x=>x!==t);if(on)q.types.push(t);});});
+    const rep=on=>{
+      const j=+document.getElementById('rp-j').value,fin=document.getElementById('rp-fin').value;if(!fin)return;
+      const max=plusJours(TODAY,731),l=[];for(let d=TODAY;d<=fin&&d<=max;d=plusJours(d,1))if(new Date(d+'T12:00').getDay()===j&&!(on&&estFerme(d)))l.push(d);
+      if(!l.length){toast('Aucun jour dans cette période');return;}
+      mettreDispo(name,l,on);dessiner();toast(l.length+' jour(s) '+(on?'ajouté(s) ✓':'retiré(s)'));
+    };
+    document.getElementById('rp-oui').onclick=()=>rep(true);document.getElementById('rp-non').onclick=()=>rep(false);
+  }
+  const dessiner=()=>grille(document.getElementById('pf-cal'),d=>{
+    const on=estDispo(name,d),n=prevues(name,d).length;
+    return{cls:on?'dispo':'',txt:n?n+' voie'+(n>1?'s':''):(on?'dispo':'')};
+  },ed?d=>{
+    if(d<TODAY)return;if(estFerme(d)){toast('Salle fermée ce jour-là');return;}
+    const on=!(profil(name).dispos||{})[d],n=prevues(name,d).length;
+    mettreDispo(name,[d],on);dessiner();
+    if(!on&&n)toast('Retiré — attention, '+n+' voie(s) prévue(s) ce jour-là. Le chef le verra au planning.',4500);
+  }:null,dessiner);
+  dessiner();
+}
+function mettreDispo(name,jours,on){
+  majProfil(name,q=>{q.dispos=q.dispos||{};Object.keys(q.dispos).forEach(d=>{if(d<plusJours(TODAY,-60))delete q.dispos[d];});
+    jours.forEach(d=>{if(on)q.dispos[d]=1;else delete q.dispos[d];});});
+}
+
+// ── Grille de mois réutilisable ──
+let calMois=TODAY.slice(0,7);
+const EV={ferme:{l:'Fermé',c:'#8b2635'},event:{l:'Évent',c:'#6d28d9'},important:{l:'Date importante',c:'#b45309'}};
+function grille(el,infos,onJour,redessiner){
+  if(!el)return;const [a,m]=calMois.split('-').map(Number),prem=new Date(a,m-1,1),nb=new Date(a,m,0).getDate(),dec=(prem.getDay()+6)%7;
+  let h='<div class="cal-nav"><button class="btn" data-m="-1" aria-label="Mois précédent">◀</button><b>'+prem.toLocaleDateString('fr-BE',{month:'long',year:'numeric'})+'</b><button class="btn" data-m="1" aria-label="Mois suivant">▶</button></div><div class="cal">'+['L','M','M','J','V','S','D'].map(x=>'<div class="cal-h">'+x+'</div>').join('')+'<div></div>'.repeat(dec);
+  for(let j=1;j<=nb;j++){
+    const d=calMois+'-'+String(j).padStart(2,'0'),i=infos(d),ev=CAL.filter(e=>e.du<=d&&d<=e.au);
+    h+='<button class="cal-j '+(estFerme(d)?'ferme ':i.cls||'')+(d<TODAY?' passe':'')+(d===TODAY?' auj':'')+(d===calJour&&i.sel?' sel':'')+'" data-d="'+d+'"'+(onJour?'':' disabled')+'><span>'+j+'</span>'+ev.map(e=>'<i style="background:'+EV[e.type].c+'">'+vfEsc(e.titre)+'</i>').join('')+(i.html||(i.txt&&!estFerme(d)?'<small>'+i.txt+'</small>':''))+'</button>';
+  }
+  el.innerHTML=h+'</div>';
+  el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const x=new Date(a,m-1+ +b.dataset.m,1);calMois=dateLocale(x).slice(0,7);redessiner();});
+  if(onJour)el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>onJour(b.dataset.d));
+}
+
+// ── Onglet Calendrier (équipe + dates spéciales) ──
+let calJour=TODAY;
+function rCal(){
+  const el=document.getElementById('cal-equipe');
+  grille(el,d=>{
+    const qui=OUS.filter(o=>estDispo(o.name,d)),n=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d).length;
+    return{sel:true,html:'<em>'+qui.slice(0,6).map(o=>'<u style="background:'+o.color+'">'+vfEsc(o.name.slice(0,2))+'</u>').join('')+(qui.length>6?'+'+(qui.length-6):'')+'</em>'+(n?'<small>'+n+' voie'+(n>1?'s':'')+'</small>':'')};
+  },d=>{calJour=d;rCal();},rCal);
+  const d=calJour,ev=CAL.filter(e=>e.du<=d&&d<=e.au),qui=OUS.filter(o=>estDispo(o.name,d)),vs=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d);
+  const moi=currentUser&&currentUser.name;
+  document.getElementById('cal-jour').innerHTML='<div class="fc"><div style="font-size:15px;font-weight:600;margin-bottom:8px">'+new Date(d+'T12:00').toLocaleDateString('fr-BE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div>'
+    +ev.map(e=>'<div class="ou-row"><span class="dot" style="background:'+EV[e.type].c+'"></span><b>'+EV[e.type].l+'</b> '+vfEsc(e.titre)+(e.du!==e.au?' <span style="color:var(--t2)">('+frJour(e.du)+' → '+frJour(e.au)+')</span>':'')+(isChef()?'<button class="btn btnd" style="margin-left:auto" onclick="supprDate(\''+e.id+'\')">Supprimer</button>':'')+'</div>').join('')
+    +'<div class="tit" style="margin-top:10px">Disponibles ('+qui.length+')</div>'+(qui.length?qui.map(o=>'<div class="ou-row"><span class="dot" style="background:'+o.color+'"></span>'+vfEsc(o.name)+'<span style="margin-left:auto;color:var(--t2)">'+vs.filter(v=>v.ou===o.name).length+' / '+parJour(o.name)+' voies</span></div>').join(''):'<div style="font-size:12px;color:var(--t2)">Personne.</div>')
+    +(vs.length?'<div class="tit" style="margin-top:12px">Ouvertures prévues</div>'+vs.map(v=>'<div class="ou-row"><b style="font-family:var(--mono)">C'+v.c+'</b><span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(v.col)+' <span class="ck">'+(v.cot||'?')+'</span><span style="margin-left:auto">'+vfEsc(v.ou||'personne')+(v.ou&&v.ou!=='Invité'&&!estDispo(v.ou,d)?' ⚠️ pas dispo':'')+'</span></div>').join(''):'')
+    +(moi&&d>=TODAY&&!estFerme(d)?'<button class="btn btnp" style="margin-top:12px" id="cj-moi">'+(estDispo(moi,d)?'Me retirer ce jour-là':'Je suis dispo ce jour-là')+'</button>':'')+'</div>'
+    +(isChef()?'<div class="fc"><div class="tit">Ajouter une date</div><div class="fg"><div><label>Type</label><select id="ev-type">'+Object.keys(EV).map(k=>'<option value="'+k+'">'+EV[k].l+'</option>').join('')+'</select></div><div><label>Titre</label><input type="text" id="ev-titre" placeholder="ex: Contest, congés"></div><div><label>Du</label><input type="date" id="ev-du" value="'+d+'"></div><div><label>Au (inclus)</label><input type="date" id="ev-au" value="'+d+'"></div></div><button class="btn btnp" onclick="ajoutDate()">Ajouter</button><div style="font-size:11px;color:var(--t2);margin-top:7px">« Fermé » bloque les dispos et l\'attribution. Les deux autres sont affichés à toute l\'équipe.</div></div>':'');
+  const b=document.getElementById('cj-moi');if(b)b.onclick=()=>{mettreDispo(moi,[d],!estDispo(moi,d));rCal();};
+}
+async function ajoutDate(){
+  if(!guard({chef:true}))return;const g=i=>document.getElementById(i).value;
+  const type=g('ev-type'),du=g('ev-du'),au=g('ev-au')||du,titre=g('ev-titre').trim()||EV[type].l;
+  if(!du||au<du){toast('Vérifie les dates : la fin est avant le début');return;}
+  CAL.push({id:uid(),type,titre,du,au});
+  const n=type==='ferme'?V.filter(v=>v.s==='A ouvrir'&&v.dateCible>=du&&v.dateCible<=au).length:0;
+  rCal();toast(n?'Ajouté — '+n+' ouverture(s) étaient prévues pendant la fermeture':'Date ajoutée ✓',n?4500:2500);
+  await window.storage.set(KCAL,'');
+}
+async function supprDate(id){if(!guard({chef:true}))return;CAL=CAL.filter(e=>e.id!==id);rCal();toast('Date supprimée');await window.storage.set(KCAL,'');}
+
+// ── Fenêtre générique ──
+function fenetre(html,large){
+  fermerFenetre();const ov=document.createElement('div');ov.id='mod-overlay';ov.className='mod-ov';
+  ov.innerHTML='<div class="mod'+(large?' large':'')+'">'+html+'</div>';ov.addEventListener('mousedown',e=>{if(e.target===ov)fermerFenetre();});document.body.appendChild(ov);return ov;
+}
+function fermerFenetre(){const o=document.getElementById('mod-overlay');if(o)o.remove();}
+
+// ── Notes ──
+const notesTriees=()=>Object.values(NOTES).sort((a,b)=>b.le.localeCompare(a.le));
+const notesDe=id=>notesTriees().filter(n=>n.voie===id);
+const nbNotes=id=>notesDe(id).filter(n=>!n.vu).length;
+const libVoie=v=>'C'+v.c+' '+v.col+' '+(v.cot||'?');
+const frHeure=s=>new Date(s).toLocaleString('fr-BE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function noteHTML(n,avecVoie){
+  const v=V.find(x=>x.id===n.voie);
+  return '<div class="note'+(n.vu?' vu':'')+'">'+(avecVoie?'<div style="font-weight:600;margin-bottom:3px">'+(v?'<span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(libVoie(v)):vfEsc(n.lib)+' <span style="font-weight:400;color:var(--t2)">(voie retirée)</span>')+'</div>':'')
+    +'<div style="font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere">'+vfEsc(n.txt)+'</div><div class="note-pied"><span>'+vfEsc(n.par)+', '+frHeure(n.le)+'</span>'
+    +(isChef()?'<label class="note-vu"><input type="checkbox" onchange="cocherNote(\''+n.id+'\',this.checked)"'+(n.vu?' checked':'')+'> Pris en compte</label>':(n.vu?'<span style="color:var(--acc);font-weight:600">✓ Pris en compte</span>':'<span>En attente</span>'))
+    +(isChef()||(currentUser&&n.par===currentUser.name&&!n.vu)?'<button class="btn btnd" onclick="supprNote(\''+n.id+'\')">Supprimer</button>':'')+'</div></div>';
+}
+function ouvrirNotes(id,apres){
+  const v=V.find(x=>x.id===id);if(!v)return;
+  const l=notesDe(id);
+  fenetre('<div class="auth-title">📝 '+vfEsc(libVoie(v))+'</div>'+(v.n?'<div style="color:var(--t2);margin:-4px 0 8px">'+vfEsc(v.n)+'</div>':'')
+    +(l.length?l.map(n=>noteHTML(n)).join(''):'<div style="color:var(--t2);margin-bottom:10px">Pas encore de note sur cette voie.</div>')
+    +(isLogged()?'<textarea id="nt-txt" rows="3" maxlength="1000" placeholder="ex: prise qui tourne, cotation dure…" style="font-size:16px;margin-top:6px"></textarea><button class="btn btnp gros" id="nt-ok">Envoyer la note</button>':'<button class="btn btnp gros" onclick="fermerFenetre();showAuthModal()">Me connecter pour écrire une note</button>')
+    +'<button class="btn gros" onclick="fermerFenetre()">Fermer</button>');
+  const b=document.getElementById('nt-ok');
+  if(b)b.onclick=()=>{
+    const txt=document.getElementById('nt-txt').value.trim();if(!txt){toast('Écris ta note d\'abord');return;}
+    const n={id:uid(),voie:id,lib:libVoie(v),txt,par:currentUser.name,le:new Date().toISOString()};
+    NOTES[n.id]=n;majRangee(NOTE+n.id,o=>Object.assign(o,n));
+    fermerFenetre();updAuthUI();refreshCurrentView();toast('Note envoyée au chef ✓');if(apres)apres();
+  };
+}
+function cocherNote(id,on){
+  if(!isChef())return refus('Réservé au chef ouvreur');
+  const fn=o=>{o.vu=on;if(on)o.vuLe=new Date().toISOString();else delete o.vuLe;};fn(NOTES[id]);majRangee(NOTE+id,fn);
+  majBadgeNotes();if(document.getElementById('view-notes').classList.contains('on'))rNotes();toast(on?'Note prise en compte ✓':'Note remise à traiter');
+}
+function supprNote(id){
+  const n=NOTES[id];if(!n||!(isChef()||(currentUser&&n.par===currentUser.name)))return;
+  if(!confirm('Supprimer cette note ?'))return;
+  delete NOTES[id];majRangee(NOTE+id,o=>{o.suppr=1;});fermerFenetre();majBadgeNotes();refreshCurrentView();toast('Note supprimée');
+}
+let filtreNotes='todo';
+function rNotes(){
+  const el=document.getElementById('notes-liste');
+  if(!isLogged()){el.innerHTML='<div class="plan-empty">Connecte-toi pour voir les notes.</div>';return;}
+  const l=notesTriees().filter(n=>isChef()||n.par===currentUser.name),todo=l.filter(n=>!n.vu),vu=l.filter(n=>n.vu),aff=filtreNotes==='todo'?todo:vu;
+  el.innerHTML='<div style="font-size:15px;font-weight:600;margin-bottom:9px">'+(isChef()?'Notes des ouvreurs':'Mes notes')+'</div><div class="pills"><button class="pill'+(filtreNotes==='todo'?' on':'')+'" onclick="filtreNotes=\'todo\';rNotes()">'+(isChef()?'À traiter':'En attente')+' ('+todo.length+')</button><button class="pill'+(filtreNotes==='vu'?' on':'')+'" onclick="filtreNotes=\'vu\';rNotes()">Pris en compte ('+vu.length+')</button></div>'
+    +(aff.map(n=>noteHTML(n,true)).join('')||'<div class="plan-empty">'+(filtreNotes==='todo'?'Rien à traiter.':'Aucune note pour l\'instant.')+'</div>');
+}
+function majBadgeNotes(){
+  const b=document.getElementById('nb-notes');if(!b)return;
+  const n=isChef()?Object.values(NOTES).filter(x=>!x.vu).length:0;b.textContent=n;b.style.display=n?'inline-block':'none';
+}
+const btnNote=id=>{const n=nbNotes(id);return '<button class="plan-action-btn libre" onclick="ouvrirNotes(\''+id+'\')" title="Notes sur cette voie"'+(n?' style="background:#fef3c7;border-color:#f59e0b;color:#92400e"':'')+'>📝'+(n?' '+n:'')+'</button>';};
+
+// ── Attribution : qui ouvre quoi, quel jour ──
+// Algorithme exact (couplage par chaînes d'échange) : place le plus de voies possible,
+// en servant d'abord les plus urgentes. Aucun appel à l'IA.
+function calculerAttribution(du,au,refaire){
+  const enCours=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente);
+  const fixe=v=>!refaire&&v.ou&&v.dateCible;
+  const aPlacer=enCours.filter(v=>v.cot&&v.ou!=='Invité'&&!fixe(v)).sort((a,b)=>{
+    const g=v=>{const d=demontageDe(v);return d?gr(d):0;};return urgenceVoie(b).niv-urgenceVoie(a).niv||g(b)-g(a)||a.c-b.c;});
+  const bouge=new Set(aPlacer.map(v=>v.id)),slots=[];
+  for(let d=du;d<=au;d=plusJours(d,1))OUS.forEach(o=>{
+    if(!estDispo(o.name,d))return;
+    const reste=parJour(o.name)-enCours.filter(v=>v.ou===o.name&&v.dateCible===d&&!bouge.has(v.id)).length;
+    if(reste>0)slots.push({o:o.name,d,reste,pris:[]});
+  });
+  const impose=v=>!refaire&&v.ou?v.ou:null; // ouvreur déjà choisi : on ne cherche que le jour
+  const ok=(v,s)=>impose(v)?impose(v)===s.o:saitOuvrir(s.o,v);
+  const ou=new Map(),charge=n=>slots.reduce((t,s)=>t+(s.o===n?s.pris.length:0),0);
+  const placer=(v,vus)=>{
+    const c=slots.filter(s=>!vus.has(s)&&ok(v,s)).sort((a,b)=>charge(a.o)-charge(b.o)||a.d.localeCompare(b.d));
+    for(const s of c)if(s.pris.length<s.reste){s.pris.push(v);ou.set(v.id,s);return true;}
+    for(const s of c){vus.add(s);
+      for(const w of [...s.pris]){const avant=ou.get(w.id);s.pris.splice(s.pris.indexOf(w),1);
+        if(placer(w,vus)){s.pris.push(v);ou.set(v.id,s);return true;}
+        s.pris.push(w);ou.set(w.id,avant);}}
+    return false;
+  };
+  return aPlacer.map(v=>{
+    placer(v,new Set());return v;
+  }).map(v=>{
+    const s=ou.get(v.id);if(s)return{v,ou:s.o,d:s.d};
+    let r;const niv=OUS.filter(o=>impose(v)?o.name===impose(v):saitOuvrir(o.name,v)).map(o=>o.name);
+    if(!niv.length)r='Personne n\'a le niveau ou le type de mur ('+v.cot+', '+(TYPES_MUR[(REGLES[v.c]||{}).type]||'C'+v.c)+')';
+    else if(!niv.some(n=>{for(let d=du;d<=au;d=plusJours(d,1))if(estDispo(n,d))return true;return false;}))r='Pas de dispo sur la période : '+niv.join(', ');
+    else r='Complet : '+niv.join(', ')+' '+(niv.length>1?'sont':'est')+' déjà au maximum';
+    return{v,raison:r};
+  });
+}
+let attr={du:'',au:'',refaire:false};
+function ouvrirAttribution(){
+  if(!guard({chef:true}))return;
+  attr={du:plusJours(TODAY,1),au:plusJours(TODAY,28),refaire:false};rAttribution();
+}
+function rAttribution(){
+  const res=calculerAttribution(attr.du,attr.au,attr.refaire),ok=res.filter(r=>r.ou),non=res.filter(r=>!r.ou);
+  const sansCot=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&!v.cot).length;
+  const lib=v=>'<b style="font-family:var(--mono)">C'+v.c+'</b> <span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(v.col)+' <span class="ck">'+v.cot+'</span>';
+  fenetre('<div class="auth-title">👥 Attribuer les ouvertures</div><div class="fg"><div><label>Du</label><input type="date" id="at-du" min="'+TODAY+'" value="'+attr.du+'"></div><div><label>Au</label><input type="date" id="at-au" min="'+TODAY+'" value="'+attr.au+'"></div></div>'
+    +'<label class="note-vu" style="margin-bottom:10px"><input type="checkbox" id="at-re"'+(attr.refaire?' checked':'')+'> Refaire aussi celles déjà attribuées</label>'
+    +(ok.length?'<div class="tit">Proposition ('+ok.length+')</div>'+ok.map((r,i)=>'<label class="ou-row at"><input type="checkbox" data-i="'+i+'" checked><span>'+lib(r.v)+'</span><span style="margin-left:auto;text-align:right"><b>'+vfEsc(r.ou)+'</b><br>'+frJour(r.d)+'</span></label>').join(''):'<div style="color:var(--t2);margin:8px 0">'+(res.length?'Aucune voie ne peut être attribuée sur cette période.':'Aucune voie cotée à attribuer.')+'</div>')
+    +(non.length?'<div class="tit" style="margin-top:14px">Sans solution ('+non.length+')</div>'+non.map(r=>'<div class="ou-row at"><span>'+lib(r.v)+'</span><span style="margin-left:auto;text-align:right;color:var(--dem);max-width:55%">'+vfEsc(r.raison)+'</span></div>').join(''):'')
+    +(sansCot?'<div style="font-size:12px;color:var(--t2);margin-top:10px">'+sansCot+' voie(s) sans cotation ignorée(s) : génère le planning d\'abord.</div>':'')
+    +(ok.length?'<button class="btn btnp gros" id="at-ok">Appliquer</button>':'')+'<button class="btn gros" onclick="fermerFenetre()">Annuler</button>',true);
+  const g=i=>document.getElementById(i);
+  g('at-du').onchange=e=>{if(!e.target.value)return;attr.du=e.target.value<TODAY?TODAY:e.target.value;if(attr.au<attr.du)attr.au=attr.du;rAttribution();};
+  g('at-au').onchange=e=>{if(!e.target.value)return;const m=plusJours(attr.du,366);attr.au=e.target.value<attr.du?attr.du:(e.target.value>m?m:e.target.value);rAttribution();};
+  g('at-re').onchange=e=>{attr.refaire=e.target.checked;rAttribution();};
+  if(g('at-ok'))g('at-ok').onclick=async()=>{
+    const l=[...document.querySelectorAll('[data-i]:checked')].map(c=>ok[+c.dataset.i]);
+    l.forEach(r=>{const v=V.find(x=>x.id===r.v.id);if(v){v.ou=r.ou;v.dateCible=r.d;}});
+    fermerFenetre();rPlan();await saveV();toast(l.length+' voie(s) attribuée(s) ✓');
+  };
+}
+// Résumé équipe au-dessus du planning + info donnée à l'IA
+const fenetre28=()=>{const l=[];for(let i=1;i<=28;i++)l.push(plusJours(TODAY,i));return l;};
+function capaciteEquipe(){
+  let n=0;const qui=new Set();fenetre28().forEach(d=>OUS.forEach(o=>{if(estDispo(o.name,d)){n+=parJour(o.name);qui.add(o.name);}}));return{n,qui:[...qui]};
+}
+function cotsSansOuvreur(){
+  const q=capaciteEquipe().qui;if(!q.length)return[];
+  return COT.filter(c=>!q.some(n=>{const p=profil(n),i=COT.indexOf(c);return(!p.min||i>=COT.indexOf(p.min))&&(!p.max||i<=COT.indexOf(p.max));}));
+}
+function finPlanning(){
+  const el=document.getElementById('plan-equipe'),c=capaciteEquipe(),s=cotsSansOuvreur();
+  if(el)el.textContent=c.n?'Équipe, 4 prochaines semaines : '+c.qui.length+' ouvreur(s) dispo(s), '+c.n+' voies possibles'+(s.length?'. Personne pour : '+s.join(', '):''):'Aucune dispo encodée pour les 4 prochaines semaines.';
+  document.querySelectorAll('#plan-cards [data-vid]').forEach(card=>{
+    const v=V.find(x=>x.id===card.dataset.vid);if(!v)return;
+    if(v.s==='A ouvrir'&&v.dateCible){
+      const pb=v.ou&&v.ou!=='Invité'&&!estDispo(v.ou,v.dateCible);
+      const p=document.createElement('span');p.className='puce'+(pb||estFerme(v.dateCible)?' pb':'');
+      p.textContent='📅 '+frJour(v.dateCible)+(estFerme(v.dateCible)?' ⚠️ salle fermée':pb?' ⚠️ '+v.ou+' pas dispo':'');
+      card.querySelector('.plan-info').appendChild(p);
+    }
+    if(isChef())return;
+    const mien=canEditVoie(v);
+    card.querySelectorAll('button:not(.libre),select,input').forEach(b=>{if(!mien||b.matches('.del,.regen-btn,.del-dem,.del-att'))b.disabled=true;});
+  });
+}
 
 // ═══════════════════════════════════════════════════════════════════
 // ÉDITEUR DE RÈGLES PAR CORDE
@@ -1059,13 +1497,8 @@ function rSim(){
   contentEl.innerHTML=h;
 }
 
-async function loadAll(){
-  document.getElementById('loading-screen').style.display='flex';
-  try{const r=await window.storage.get(SK);V=r&&r.value?JSON.parse(r.value):[];}catch{V=[];}
-  // Recalculer l'âge réel depuis la date d'ouverture à chaque chargement.
-  // Le champ v.age stocké peut être périmé (figé lors d'une ancienne sauvegarde) ;
-  // on le rafraîchit ici pour que toute l'app (planning, %, stats) utilise l'âge exact.
-  V.forEach(v=>{
+function recalcAges(liste){
+  liste.forEach(v=>{
     if(v.date && (v.s==='Actuelle'||v.s==='A démonter')){
       const d=new Date(v.date);
       if(!isNaN(d.getTime())){
@@ -1074,10 +1507,21 @@ async function loadAll(){
       }
     }
   });
+}
+function erreurChargement(){
+  document.getElementById('loading-screen').innerHTML='<div style="text-align:center;padding:24px;max-width:340px"><div style="font-size:16px;font-weight:600;margin-bottom:8px">Impossible de charger les données</div><div style="color:var(--t2);line-height:1.5;margin-bottom:16px">Vérifie ta connexion. Rien n\'a été modifié, et rien ne peut être enregistré tant que tout n\'est pas chargé.</div><button class="btn btnp" style="padding:10px 20px;font-size:14px" onclick="location.reload()">Réessayer</button></div>';
+}
+async function loadAll(){
+  document.getElementById('loading-screen').style.display='flex';
+  try{const r=await window.storage.get(SK);V=r&&r.value?JSON.parse(r.value):[];}catch(e){V=[];loadErrors.add(SK);}
+  // Recalculer l'âge réel depuis la date d'ouverture à chaque chargement.
+  // Le champ v.age stocké peut être périmé (figé lors d'une ancienne sauvegarde) ;
+  // on le rafraîchit ici pour que toute l'app (planning, %, stats) utilise l'âge exact.
+  recalcAges(V);
   // Mettre le champ "Semaine du" (résidu agent IA) sur le lundi de la semaine courante
   const pdEl=document.getElementById('pd');
   if(pdEl){const t=new Date();const jour=(t.getDay()+6)%7;t.setDate(t.getDate()-jour);const p=n=>String(n).padStart(2,'0');pdEl.value=t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate());}
-  try{const r=await window.storage.get(OK);OUS=r&&r.value?JSON.parse(r.value):DEFAULT_OUS;if(!OUS.length)OUS=DEFAULT_OUS;}catch{OUS=DEFAULT_OUS;}
+  try{const r=await window.storage.get(OK);OUS=r&&r.value?JSON.parse(r.value):JSON.parse(JSON.stringify(DEFAULT_OUS));if(!OUS.length)OUS=DEFAULT_OUS;}catch{OUS=DEFAULT_OUS;}
   // Filet de sécurité : toujours au moins un chef ouvreur (sinon les droits chef seraient bloqués pour tous).
   if(!OUS.some(o=>o.role==='Chef ouvreur')){const e=OUS.find(o=>o.name==='Eliot')||OUS[0];if(e)e.role='Chef ouvreur';}
   restoreSession();
@@ -1086,6 +1530,11 @@ async function loadAll(){
   try{const r=await window.storage.get(AK);if(r&&r.value)ANTHROPIC_KEY=r.value;}catch{}
   await loadRegles();
   await loadCordesGelees();
+  try{const r=await window.storage.get(KCAL);CAL=r&&r.value?JSON.parse(r.value):[];}catch(e){loadErrors.add(KCAL);}
+  try{await chargerRangees();}catch(e){console.error(e);loadErrors.add('profils');}
+  if(loadErrors.size){erreurChargement();return;}
+  Object.values(LISTES).forEach(L=>L.setBase(indexer(L.get(),L.id)));
+  chargementOK=true;updAuthUI();
   updOuSel();
   document.getElementById('loading-screen').style.display='none';
   all();
@@ -1095,6 +1544,7 @@ async function loadAll(){
 // CLÉ API
 // ═══════════════════════════════════════════════════════════════════
 function showApiKeyModal(){
+  if(!guard({chef:true}))return;
   const existing=ANTHROPIC_KEY?'sk-ant-...'+ANTHROPIC_KEY.slice(-6):'';
   const modal=document.createElement('div');modal.id='api-key-modal';
   modal.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center';
@@ -1110,6 +1560,7 @@ function showApiKeyModal(){
 }
 
 async function callAnthropicAPI(system,messages,maxTokens=1500,modele='claude-sonnet-5-5'){
+  if(!isLogged()){showAuthModal();throw new Error('connecte-toi pour utiliser l\'IA');}
   if(!ANTHROPIC_KEY){showApiKeyModal();throw new Error('Clé API manquante');}
   // thinking:between_tools => Sonnet 5.5 répond directement en texte, sans phase de "réflexion"
   // qui, sinon, consomme tout le budget de tokens avant d'écrire la réponse (bug "Réponse brute IA" vide).
@@ -1302,25 +1753,27 @@ function vfFly(el,dir){el.style.transform='translate('+(dir*620)+'px,70px) rotat
 function verifSwipeBtn(which){const el=document.querySelector('#vf-deck .vf-card:last-child');if(el){el.style.transition='transform .32s ease,opacity .32s ease';vfFly(el,which==='ok'?1:-1);}verifResolve(which,verifTop);}
 function verifResolve(which,v){
   if(!v)return;
-  if(!guard()){rVerif();return;}
+  if(!guard()){setTimeout(rVerif,320);return;}
   if(which==='ok'){v.validated=true;v.lastCheck=TODAY;verifTreated.add(v.id);saveV();toast('Voie validée ✓');setTimeout(rVerif,320);}
   else{setTimeout(()=>vfShowOpts(v),150);}
 }
+function vfSignaler(id){ouvrirNotes(id,()=>{verifTreated.add(id);rVerif();});}
 function vfShowOpts(v){
   const deckEl=document.getElementById('vf-deck');if(!deckEl)return;
   const ov=document.createElement('div');ov.className='vf-opts';
   ov.innerHTML='<div style="color:#fff;font-size:15px;font-weight:600;margin-bottom:4px">'+vfEsc(v.col)+' '+vfEsc(v.cot||'')+' — que faire ?</div>'
-    +'<button class="vf-opt" style="background:#3b82f6;color:#fff" onclick="verifModifier(\''+v.id+'\')">✏️ Modifier les infos</button>'
-    +'<button class="vf-opt" style="background:#ef4444;color:#fff" onclick="verifRetirer(\''+v.id+'\')">🗑 Retirer la voie</button>'
+    +(canEditVoie(v)?'<button class="vf-opt" style="background:#3b82f6;color:#fff" onclick="verifModifier(\''+v.id+'\')">✏️ Modifier les infos</button>'
+    +'<button class="vf-opt" style="background:#ef4444;color:#fff" onclick="verifRetirer(\''+v.id+'\')">🗑 Retirer la voie</button>':'')
+    +'<button class="vf-opt" style="background:#f59e0b;color:#111" onclick="vfSignaler(\''+v.id+'\')">📝 '+(canEditVoie(v)?'Laisser une note':'Signaler au chef')+'</button>'
     +'<button class="vf-opt" style="background:#fff;color:#111" onclick="rVerif()">↩ Annuler</button>';
   deckEl.appendChild(ov);
 }
-function vfSelect(label,id,opts,val){return '<div><label>'+label+'</label><select id="'+id+'">'+opts.map(o=>'<option'+(o===val?' selected':'')+'>'+vfEsc(o)+'</option>').join('')+'</select></div>';}
-function vfInput(label,id,val,type){return '<div><label>'+label+'</label><input id="'+id+'" type="'+(type||'text')+'" value="'+vfEsc(val)+'" placeholder="AAAA-MM-JJ"></div>';}
+function vfSelect(label,id,opts,val){if(val!=null&&!opts.includes(val))opts=[val].concat(opts);return '<div><label>'+label+'</label><select id="'+id+'">'+opts.map(o=>'<option'+(o===val?' selected':'')+'>'+vfEsc(o)+'</option>').join('')+'</select></div>';}
+function vfInput(label,id,val,type){return '<div><label>'+label+'</label><input id="'+id+'" type="'+(type||'text')+'" value="'+vfEsc(val)+'" '+(type==='date'||/date/.test(id)?'placeholder="AAAA-MM-JJ"':'')+'></div>';}
 function verifModifier(id){
   const v=V.find(x=>x.id===id);if(!v)return;
   document.getElementById('vf-actions').style.display='none';
-  const cols=Object.keys(CC),ous=OUS.map(o=>o.name);
+  const cols=Object.keys(CC).concat(['Bico Orange&Blue','Bico Pink&Yellow']),ous=isChef()||!currentUser?OUS.map(o=>o.name).concat('Invité'):[currentUser.name];
   document.getElementById('vf-deck').innerHTML='<div class="vf-form"><div style="font-weight:700;text-align:center;margin-bottom:2px">Corriger la voie (C'+v.c+')</div>'
     +vfInput('Corde','vf-f-corde',v.c,'number')
     +vfSelect('Couleur','vf-f-col',cols,v.col)
@@ -1355,12 +1808,12 @@ function verifRetirerOK(id){
 function verifAjouter(){
   const cs=vfCordes();if(!cs.includes(verifCorde))verifCorde=cs[0]||1;
   document.getElementById('vf-actions').style.display='none';
-  const cols=Object.keys(CC),ous=OUS.map(o=>o.name);
+  const cols=Object.keys(CC).concat(['Bico Orange&Blue','Bico Pink&Yellow']),ous=isChef()||!currentUser?OUS.map(o=>o.name).concat('Invité'):[currentUser.name];
   document.getElementById('vf-deck').innerHTML='<div class="vf-form"><div style="font-weight:700;text-align:center;margin-bottom:2px">Ajouter une voie — Corde '+verifCorde+'</div>'
     +vfSelect('Couleur','vf-a-col',cols,cols[0])
     +vfSelect('Cotation','vf-a-cot',COT,'6a')
     +vfInput('Nom','vf-a-nom','')
-    +vfSelect('Ouvreur','vf-a-ou',[''].concat(ous),'')
+    +vfSelect('Ouvreur','vf-a-ou',isChef()?[''].concat(ous):ous,isChef()?'':ous[0])
     +vfInput('Date de pose','vf-a-date',TODAY)
     +'<div style="display:flex;gap:8px;margin-top:4px"><button class="vf-opt" style="background:#16a34a;color:#fff;flex:1" onclick="verifSaveAjout()">Ajouter ✓</button><button class="vf-opt" style="background:#e5e5e5;color:#111;flex:1" onclick="rVerif()">Annuler</button></div></div>';
 }
@@ -1388,6 +1841,8 @@ function gv(id,el){
   else if(id==='simulation'){rSim();}
   else if(id==='regles')rRegles();
   else if(id==='verif')rVerif();
+  else if(id==='calendrier')rCal();
+  else if(id==='notes')rNotes();
   else if(id==='agent'&&!hist.length)bootMsg();
 }
 function gss(id,el){
@@ -1539,7 +1994,7 @@ function updOuSel(){['fou','pe-ou'].forEach(id=>{const sel=document.getElementBy
 // CORBEILLE
 // ═══════════════════════════════════════════════════════════════════
 async function trashVoie(id){const v=V.find(x=>x.id===id);if(!v)return;if(!guard({voie:v}))return;CORBEILLE.push({...v,dateSuppression:TODAY});V=V.filter(x=>x.id!==id);await saveV();await saveCorbeille();all();toast('Voie mise à la corbeille ✓');}
-async function restoreFromTrash(id){const v=CORBEILLE.find(x=>x.id===id);if(!v)return;const r={...v};delete r.dateSuppression;V.push(r);CORBEILLE=CORBEILLE.filter(x=>x.id!==id);await saveV();await saveCorbeille();all();toast('Voie restaurée ✓');}
+async function restoreFromTrash(id){if(!guard({chef:true}))return;const v=CORBEILLE.find(x=>x.id===id);if(!v)return;const r={...v};delete r.dateSuppression;V.push(r);CORBEILLE=CORBEILLE.filter(x=>x.id!==id);await saveV();await saveCorbeille();all();toast('Voie restaurée ✓');}
 async function emptyTrash(){if(!guard({chef:true}))return;CORBEILLE=[];await saveCorbeille();if(document.getElementById('view-corbeille').classList.contains('on'))rCorbeille();toast('Corbeille vidée ✓');}
 function rCorbeille(){
   const el=document.getElementById('trash-list');
@@ -1644,6 +2099,7 @@ function urgenceVoie(v){
 
 // Comparateur de tri du planning selon TRI_PLAN ('urgence' ou 'corde')
 function sortPlanVoies(a,b){
+  if(currentUser&&!isChef()){const m=v=>v.ou===currentUser.name?0:1;if(m(a)!==m(b))return m(a)-m(b);} // un ouvreur voit ses voies en premier
   if(TRI_PLAN==='corde')return a.c-b.c;
   const ua=urgenceVoie(a).niv,ub=urgenceVoie(b).niv;return ub-ua||a.c-b.c;
 }
@@ -1759,6 +2215,7 @@ function showVoiePanel(voieId){
     box.querySelectorAll('.vp-lbl').forEach(el=>el.style.cssText='font-size:10px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px');
     box.querySelectorAll('.vp-inp').forEach(el=>{if(!el.style.width)el.style.width='100%';el.style.background='var(--s1)';el.style.border='1px solid var(--b2)';el.style.borderRadius='6px';el.style.padding='7px 8px';el.style.color='var(--t1)';el.style.fontSize='13px';});
     const save=async(msg)=>{await saveV();all();rPlan();if(msg)toast(msg);render();};
+    if(!canEditVoie(v))box.querySelectorAll('button:not(#vp-close):not(#vp-ok),select,input').forEach(b=>b.disabled=true);
     box.querySelector('#vp-close').onclick=close;
     box.querySelector('#vp-ok').onclick=close;
     box.querySelectorAll('.vp-col').forEach(b=>b.onclick=async()=>{ancrerDemontage(v);v.col=b.dataset.col;await save('C'+v.c+' → '+v.col);});
@@ -1776,6 +2233,7 @@ function showVoiePanel(voieId){
 }
 // Clic/tap sur une ligne → panneau de détail. (Appui long retiré : gênait la navigation mobile.)
 function attachLineInteractions(card,voieId){
+  card.dataset.vid=voieId;
   const INTER='button,select,input,textarea,a,option';
   card.style.cursor='pointer';
   card.addEventListener('click',e=>{if(e.target.closest(INTER))return;showVoiePanel(voieId);});
@@ -1799,7 +2257,7 @@ function raisonDemontage(v){
   if(!v)return '';
   const us=Math.round((v.age||0)/(v.dur||108)*100);
   const prio=v.prioDem?' · priorité que tu as marquée 🎯':'';
-  if(v.fige)return 'Démontage forcé manuellement (verrouillé 🔒)'+prio+'.';
+  if(v.s==='A démonter'&&!v.demPlan)return 'Mise à démonter à la main, pas par le planning. Usure : '+us+'% ('+v.age+' j)'+prio+'.';
   if(us>=130)return 'Très usée : '+us+'% de sa durée de vie estimée ('+v.age+' j posée, cycle '+(v.dur||108)+' j)'+prio+'.';
   if(us>=100)return 'Usée : '+us+'% de sa durée de vie estimée ('+v.age+' j posée)'+prio+'.';
   return 'Rotation de la corde : '+v.age+' j ('+us+'%), descendue pour rafraîchir le secteur ou laisser place à une nouvelle ouverture'+prio+'.';
@@ -1819,6 +2277,7 @@ function raisonCotation(v){
       return 'Cotation fixée par toi ('+v.cot+')'+lock+'. L\'IA avait d\'abord proposé '+v.cotIA+' : '+raisonIA+'.';
     return 'Cotation choisie manuellement par toi'+lock+'.';
   }
+  if(aIA&&v.cotIA&&v.cotIA!==v.cot)return 'Ajustée automatiquement en '+v.cot+' par les règles de la salle'+lock+'. L\'IA avait proposé '+v.cotIA+' : '+raisonIA+'.';
   if(aIA)return raisonIA+lock+'.';          // proposée par l'IA (même si tu l'as ensuite figée)
   if(v.fige)return 'Cotation verrouillée 🔒 par toi (aucune justification IA enregistrée).';
   return 'Pas de justification enregistrée (voie ajoutée à la main, ou plan généré avant cette fonction). Relance une génération pour l\'obtenir.';
@@ -1828,7 +2287,7 @@ function expliquerVoie(id){
   const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   let body='';
   if(v.s==='A ouvrir'){
-    body+='<div class="expli-sec"><div class="expli-h">🧗 Pourquoi cette cotation ('+esc(v.cot||'—')+')</div><div class="expli-txt">'+esc(raisonCotation(v))+'</div></div>';
+    body+='<div class="expli-sec"><div class="expli-h">🧗 Pourquoi cette cotation ('+esc(v.cot||'—')+')</div><div class="expli-txt">'+esc(raisonCotation(v))+(v.cot?'<br><span style="font-size:12px">Aujourd\'hui : '+(ac()[v.cot]||0)+' voie(s) en '+esc(v.cot)+' dans la salle, idéal '+(IDEAL_G[v.cot]||0)+'.</span>':'')+'</div></div>';
     const anc=demontageDe(v);
     if(anc&&anc.id!==v.id)body+='<div class="expli-sec"><div class="expli-h">⬇ Pourquoi on démonte l\'ancienne ('+esc(anc.col)+' '+esc(anc.cot||'?')+')</div><div class="expli-txt">'+esc(raisonDemontage(anc))+'</div></div>';
     else body+='<div class="expli-sec"><div class="expli-h">⬇ Démontage</div><div class="expli-txt">Nouvelle ouverture — aucune voie à démonter derrière.</div></div>';
@@ -1843,7 +2302,8 @@ function expliquerVoie(id){
     +'<button onclick="document.getElementById(\'expli-overlay\').remove()" style="margin-top:14px;width:100%;padding:9px;border:none;border-radius:9px;background:var(--ac,#3b82f6);color:#fff;font-weight:600;font-size:13px;cursor:pointer">Fermer</button>'
     +'</div>';
 }
-function rPlan(){
+function rPlan(){rPlanCartes();finPlanning();}
+function rPlanCartes(){
   const aOuvrir=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).sort(sortPlanVoies),nb=aOuvrir.length;
   const enAttente=V.filter(v=>v.s==='A ouvrir'&&v.enAttente).sort((a,b)=>a.c-b.c);
   document.getElementById('plan-sc').innerHTML=[{v:nb,l:'À ouvrir',c:'ouv'},{v:aOuvrir.filter(v=>v.cot).length,l:'Cotation définie',c:'ok'},{v:aOuvrir.filter(v=>!v.cot).length,l:'À définir',c:aOuvrir.filter(v=>!v.cot).length>0?'w':'ok'},{v:Math.max(0,CIBLE_PLANNING-nb),l:'Slots libres',c:nb<CIBLE_PLANNING?'dem':'ok'}].map(x=>'<div class="mc"><div class="mv '+x.c+'">'+x.v+'</div><div class="ml">'+x.l+'</div></div>').join('');
@@ -1860,7 +2320,7 @@ function rPlan(){
     const bordCoul=v.prioDem?'#ec4899':(tresVieille?'#ea580c':'var(--dem)');
     const card=document.createElement('div');card.className='plan-card';card.style.borderLeft='4px solid '+bordCoul;
     const bandeauDem=tresVieille?'<div style="background:#ea580c;color:#fff;font-size:10px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:6px 6px 0 0">⏳ TRÈS VIEILLE ('+Math.round(gr(v)*100)+'%)</div>':'';
-    card.innerHTML=bandeauDem+'<div class="plan-card-h"><div class="plan-prio" style="background:var(--dem)"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px"><span class="dot" style="background:'+getCCBackground(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+' <span class="ck" style="color:var(--dem)">'+(v.cot||'?')+'</span> <span style="color:var(--t3)">→</span> <span style="color:var(--dem);font-weight:700;font-size:12px;letter-spacing:.03em">DÉMONTAGE</span>'+(v.prioDem?' <span style="background:#ec4899;color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px">🎯 PRIO</span>':'')+'</div><div class="plan-reason" style="margin-top:2px">À démonter sans réouverture'+(tresVieille?'':' · '+Math.round(gr(v)*100)+'%')+'</div></div><div class="plan-actions"><button class="plan-action-btn" onclick="expliquerVoie(\''+v.id+'\')" title="Expliquer ce démontage">💬</button><button class="plan-action-btn prio-dem" title="Priorité démontage — le démonteur démonte ça en premier (rose fluo à l\'impression)" style="'+(v.prioDem?'background:#ec4899;color:#fff;border-color:#ec4899':'')+'">🎯</button><button class="plan-action-btn done-dem" title="Marquer comme descendue (démontée)" style="color:#16a34a">✓</button><button class="plan-action-btn add-ouv" title="Rajouter une voie à ouvrir derrière">➕</button><button class="plan-action-btn del-dem" title="Annuler le démontage">🗑</button></div></div>';
+    card.innerHTML=bandeauDem+'<div class="plan-card-h"><div class="plan-prio" style="background:var(--dem)"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px"><span class="dot" style="background:'+getCCBackground(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+' <span class="ck" style="color:var(--dem)">'+(v.cot||'?')+'</span> <span style="color:var(--t3)">→</span> <span style="color:var(--dem);font-weight:700;font-size:12px;letter-spacing:.03em">DÉMONTAGE</span>'+(v.prioDem?' <span style="background:#ec4899;color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px">🎯 PRIO</span>':'')+'</div><div class="plan-reason" style="margin-top:2px">À démonter sans réouverture'+(tresVieille?'':' · '+Math.round(gr(v)*100)+'%')+'</div></div><div class="plan-actions"><button class="plan-action-btn libre" onclick="expliquerVoie(\''+v.id+'\')" title="Expliquer ce démontage">💬</button>'+btnNote(v.id)+'<button class="plan-action-btn prio-dem" title="Priorité démontage — le démonteur démonte ça en premier (rose fluo à l\'impression)" style="'+(v.prioDem?'background:#ec4899;color:#fff;border-color:#ec4899':'')+'">🎯</button><button class="plan-action-btn done-dem" title="Marquer comme descendue (démontée)" style="color:#16a34a">✓</button><button class="plan-action-btn add-ouv" title="Rajouter une voie à ouvrir derrière">➕</button><button class="plan-action-btn del-dem" title="Annuler le démontage">🗑</button></div></div>';
     card.querySelector('.prio-dem').addEventListener('click',async()=>{
       if(v.prioDem)delete v.prioDem;else v.prioDem=true;
       await saveV();rPlan();
@@ -1913,7 +2373,7 @@ function rPlan(){
     } else if(urg.niv>0){
       bandeau='<div style="background:'+urg.c+';color:#fff;font-size:10px;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:6px 6px 0 0;display:flex;align-items:center;gap:5px">'+(urg.niv===3?'⚡':urg.niv===2?'🔴':'⏳')+' '+urg.txt+'</div>';
     }
-    card.innerHTML=bandeau+'<div class="plan-card-h"><div class="plan-prio '+(actuelle?'orange':'vert')+'"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px">'+demHtml+'<span class="dot" style="background:'+getCCBackground(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+(isFige?'<span style="font-family:var(--mono);font-size:13px;color:var(--acc);font-weight:600">'+v.cot+'</span><span style="font-size:10px;color:#f97316">🔒 figé</span>':'<select class="cot-sel" style="font-size:12px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:1px 4px;background:var(--s2);color:var(--t1);cursor:pointer"><option value="">— cotation</option>'+cotOptions+(actuelle?'<option value="__DEM__">⊘ Démontage seul</option>':'')+'</select>')+'</div><div class="plan-reason" style="margin-top:2px">'+(actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture')+'</div></div><div class="plan-actions"><button class="plan-action-btn" onclick="expliquerVoie(\''+v.id+'\')" title="Expliquer ce choix (cotation + démontage)">💬</button>'+((actuelle&&actuelle.s==='A démonter')?'<button class="plan-action-btn prio-dem-ouv" title="Priorité démontage de l\'ancienne voie (rose fluo à l\'impression)" style="'+(actuelle.prioDem?'background:#ec4899;color:#fff;border-color:#ec4899':'')+'">🎯</button><button class="plan-action-btn done-old" title="Vieille voie descendue → archiver et laisser ouverture pure" style="color:#16a34a">⬇</button>':'')+'<button class="plan-action-btn attente-btn" title="Mettre en attente (à ouvrir plus tard, ex: pas les prises)">⏸</button><button class="plan-action-btn lock-btn" title="'+(isFige?'Défiger':'Figer')+'" style="'+(isFige?'color:#f97316;border-color:#f97316':'')+'">'+( isFige?'🔒':'🔓')+'</button><button class="plan-action-btn regen-btn" title="Regénérer" style="'+(isFige?'opacity:.3':'')+'">↻</button><button class="plan-action-btn del">🗑</button></div></div><div class="plan-footer"></div>';
+    card.innerHTML=bandeau+'<div class="plan-card-h"><div class="plan-prio '+(actuelle?'orange':'vert')+'"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px">'+demHtml+'<span class="dot" style="background:'+getCCBackground(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+(isFige?'<span style="font-family:var(--mono);font-size:13px;color:var(--acc);font-weight:600">'+v.cot+'</span><span style="font-size:10px;color:#f97316">🔒 figé</span>':'<select class="cot-sel" style="font-size:12px;font-family:var(--mono);border:1px solid var(--b2);border-radius:4px;padding:1px 4px;background:var(--s2);color:var(--t1);cursor:pointer"><option value="">— cotation</option>'+cotOptions+(actuelle?'<option value="__DEM__">⊘ Démontage seul</option>':'')+'</select>')+'</div><div class="plan-reason" style="margin-top:2px">'+(actuelle?'Remplace '+actuelle.cot+' ('+actuelle.age+'j)':'Nouvelle ouverture')+'</div></div><div class="plan-actions"><button class="plan-action-btn libre" onclick="expliquerVoie(\''+v.id+'\')" title="Expliquer ce choix (cotation + démontage)">💬</button>'+btnNote(v.id)+''+((actuelle&&actuelle.s==='A démonter')?'<button class="plan-action-btn prio-dem-ouv" title="Priorité démontage de l\'ancienne voie (rose fluo à l\'impression)" style="'+(actuelle.prioDem?'background:#ec4899;color:#fff;border-color:#ec4899':'')+'">🎯</button><button class="plan-action-btn done-old" title="Vieille voie descendue → archiver et laisser ouverture pure" style="color:#16a34a">⬇</button>':'')+'<button class="plan-action-btn attente-btn" title="Mettre en attente (à ouvrir plus tard, ex: pas les prises)">⏸</button><button class="plan-action-btn lock-btn" title="'+(isFige?'Défiger':'Figer')+'" style="'+(isFige?'color:#f97316;border-color:#f97316':'')+'">'+( isFige?'🔒':'🔓')+'</button><button class="plan-action-btn regen-btn" title="Regénérer" style="'+(isFige?'opacity:.3':'')+'">↻</button><button class="plan-action-btn del">🗑</button></div></div><div class="plan-footer"></div>';
     const cotSel=card.querySelector('.cot-sel');if(cotSel)cotSel.addEventListener('change',async e=>{
       if(!guard({voie:v})){rPlan();return;}
       if(e.target.value==='__DEM__'){
@@ -1989,7 +2449,7 @@ function rPlan(){
     ouSelP.style.cssText='font-size:11px;border:1px solid var(--b2);border-radius:5px;padding:3px 5px;background:var(--s2);color:var(--t1);cursor:pointer;flex-shrink:0;max-width:130px';
     ouSelP.innerHTML='<option value="">👤 Ouvreur</option>'+OUS.map(o=>'<option value="'+o.name+'"'+(v.ou===o.name?' selected':'')+'>'+o.name+'</option>').join('')+'<option value="Invité"'+(v.ou==='Invité'?' selected':'')+'>Invité</option>';
     ouSelP.value=v.ou||'';
-    ouSelP.addEventListener('change',async()=>{if(ouSelP.value)v.ou=ouSelP.value;else delete v.ou;await saveV();toast('C'+v.c+' '+v.col+(v.ou?' → '+v.ou:' — ouvreur retiré'));});
+    ouSelP.addEventListener('change',async()=>{if(ouSelP.value)v.ou=ouSelP.value;else delete v.ou;await saveV();rPlan();toast('C'+v.c+' '+v.col+(v.ou?' → '+v.ou:' — ouvreur retiré'));});
     meta.appendChild(ouSelP);
     const comInp=document.createElement('input');
     comInp.type='text';comInp.placeholder='💬 Commentaire…';comInp.value=v.com||'';comInp.title='Commentaire pour cette voie (optionnel)';
@@ -2025,7 +2485,7 @@ function rPlan(){
     sep.innerHTML='⏸ En attente ('+enAttente.length+') — hors planning, à ouvrir plus tard';
     cont.appendChild(sep);
     enAttente.forEach(v=>{
-      const card=document.createElement('div');card.className='plan-card';card.style.borderLeft='4px solid #94a3b8';card.style.opacity='.8';
+      const card=document.createElement('div');card.className='plan-card';card.dataset.vid=v.id;card.style.borderLeft='4px solid #94a3b8';card.style.opacity='.8';
       card.innerHTML='<div class="plan-card-h"><div class="plan-prio" style="background:#94a3b8"></div><div class="plan-info" style="min-width:0"><div class="plan-flow" style="flex-wrap:wrap;gap:4px"><span class="dot" style="background:'+getCCBackground(v.col)+'"></span><b style="font-family:var(--mono)">C'+v.c+'</b> '+v.col+' <span class="ck">'+(v.cot||'?')+'</span></div><div class="plan-reason" style="margin-top:2px">En attente'+(v.attenteNote?' · '+v.attenteNote:'')+'</div></div><div class="plan-actions"><button class="plan-action-btn reactiver" title="Remettre dans le planning">▶</button><button class="plan-action-btn del-att" title="Supprimer définitivement">🗑</button></div></div>';
       card.querySelector('.reactiver').addEventListener('click',async()=>{delete v.enAttente;delete v.attenteNote;await saveV();all();rPlan();toast('C'+v.c+' '+v.col+' remise dans le planning');});
       card.querySelector('.del-att').addEventListener('click',async()=>{if(confirm('Supprimer définitivement C'+v.c+' '+v.col+' ?')){V=V.filter(x=>x.id!==v.id);await saveV();all();rPlan();toast('Voie supprimée');}});
@@ -2064,7 +2524,7 @@ function showMovePopup(voieId){
     +'</select></div>'
     +'<div style="font-size:10px;color:#888;margin-bottom:14px">Seules les cordes compatibles avec la cotation et sans voie planifiée sont affichées.</div>'
     +'<div style="display:flex;gap:8px;justify-content:flex-end">'
-    +'<button onclick="document.getElementById(\"move-modal\").remove()" style="border:1px solid #ccc;border-radius:6px;padding:7px 14px;background:none;cursor:pointer;font-size:12px">Annuler</button>'
+    +'<button onclick="document.getElementById(\'move-modal\').remove()" style="border:1px solid #ccc;border-radius:6px;padding:7px 14px;background:none;cursor:pointer;font-size:12px">Annuler</button>'
     +'<button id="mv-confirm" style="background:#111;color:white;border:none;border-radius:6px;padding:7px 18px;cursor:pointer;font-size:12px;font-weight:500">Déplacer ✓</button>'
     +'</div></div>';
 
@@ -2106,7 +2566,7 @@ function showApplyPopup(voieId){
     }
     v.s='Actuelle';v.cot=document.getElementById('ap-cot').value||v.cot;v.ou=document.getElementById('ap-ou').value;
     const date=document.getElementById('ap-date').value||TODAY;v.date=date;v.age=cAge(date);
-    v.dur=parseInt(document.getElementById('ap-dur').value)||108;v.n=document.getElementById('ap-nom').value;v.validated=false;
+    v.dur=parseInt(document.getElementById('ap-dur').value)||108;v.n=document.getElementById('ap-nom').value;v.validated=false;delete v.fige;delete v.demId;delete v.dateCible;
     await saveV();all();rPlan();modal.remove();toast('C'+v.c+' '+v.col+' '+v.cot+' → Actuelle ✓');
   });
   modal.addEventListener('click',e=>{if(e.target===modal)modal.remove();});
@@ -2580,6 +3040,7 @@ async function genPlanFull(){
   lignes.push('COTATIONS_INTERDITES (ne jamais proposer, ni actuellement en surplus, ni le seront apres planning):');
   lignes.push('  '+interditsLignes);
   if(vieillesEnSurplus.length)lignes.push('VIEILLES_EN_SURPLUS: '+vieillesEnSurplus.join(', '));
+  const sansOuv=cotsSansOuvreur();if(sansOuv.length)lignes.push('COTATIONS_SANS_OUVREUR_DISPONIBLE (4 prochaines semaines): '+sansOuv.join(', ')+' → a eviter, sauf manque critique');
   lignes.push('CORDES_DEJA_A_OUVRIR: '+cordesDejaOuv.join(', '));
   lignes.push('ELITE_>=8b: '+eliteN+(eliteN>=2?' → NE PAS proposer >=8b':''));
   if(!lignes.length){hideLoad();btn.disabled=false;btn.textContent='Générer planning';toast('Encode des voies À ouvrir d abord');return;}
@@ -3815,6 +4276,7 @@ function rTete(){
 // OUVREURS
 // ═══════════════════════════════════════════════════════════════════
 function rOus(sel=null){
+  ouCourant=sel;
   document.getElementById('ou-global').style.display=sel?'none':'block';
   document.getElementById('ou-detail').style.display=sel?'block':'none';
   if(sel){rOuDetail(sel);return;}
@@ -3855,7 +4317,8 @@ function rOuDetail(name){
   const tot2=gD.reduce((a,b)=>a+b.n,0)||1;
   const cotCount={};V.filter(v=>v.ou===name&&(v.s==='Actuelle'||v.s==='Démontée')).forEach(v=>{if(v.cot)cotCount[v.cot]=(cotCount[v.cot]||0)+1;});
   const fav=Object.entries(cotCount).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  det.innerHTML='<div class="ou-back" onclick="rOus()">← Retour équipe</div><div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><div class="ou-av" style="background:'+ou.color+';width:50px;height:50px;font-size:20px">'+name[0].toUpperCase()+'</div><div><div style="font-size:16px;font-weight:600">'+name+'</div><div style="font-size:11px;color:var(--t2)">'+(ou.role||'Ouvreur')+'</div></div>'+(ou.name!=='Invité'?'<button class="btn btnd" style="margin-left:auto;font-size:11px;padding:4px 10px" onclick="delOu(\''+name+'\')">Supprimer</button>':'')+'</div>'+((isChef()&&ou.name!=='Invité')?'<div class="fc" style="padding:11px;margin-bottom:14px;border:1px solid var(--b2)"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">🔑 Accès (réservé au chef)</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label style="font-size:12px">Rôle</label><select onchange="setOuRole(\''+name+'\',this.value)" style="padding:5px 8px;border:1px solid var(--b2);border-radius:7px;background:var(--s2);color:var(--t1);font-size:12px"><option'+(ou.role==='Ouvreur'?' selected':'')+'>Ouvreur</option><option'+(ou.role==='Chef ouvreur'?' selected':'')+'>Chef ouvreur</option></select><span style="font-size:11px;color:var(--t2)">PIN : '+(ou.pin?'défini ✓':'pas encore défini')+'</span><button class="btn" style="font-size:11px;padding:4px 9px" onclick="resetOuPin(\''+name+'\')">Réinitialiser le PIN</button></div></div>':'')+'<div class="g4" style="margin-bottom:14px"><div class="mc"><div class="mv ok">'+voiesAct.length+'</div><div class="ml">Actives</div></div><div class="mc"><div class="mv ouv">'+total+'</div><div class="ml">Total</div></div><div class="mc"><div class="mv w">'+avgAge+'j</div><div class="ml">Âge moyen</div></div><div class="mc"><div class="mv" style="color:var(--t1)">'+(last?last.date.slice(5).replace('-','/'):'—')+'</div><div class="ml">Dernière ouv.</div></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px"><div class="fc" style="padding:11px"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Répartition</div><div style="display:flex;height:14px;border-radius:4px;overflow:hidden;margin-bottom:7px">'+gD.map(g=>'<div style="width:'+g.n/tot2*100+'%;background:'+g.col+'"></div>').join('')+'</div>'+gD.map(g=>'<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:'+g.col+';display:inline-block"></span>'+g.l+'</span><span style="font-family:var(--mono);font-weight:600">'+g.n+'</span></div>').join('')+'</div><div class="fc" style="padding:11px"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Cotations favorites</div>'+fav.map(([c,n])=>'<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--b1);font-size:12px"><span class="ck">'+c+'</span><span style="color:var(--t2);font-size:11px">×'+n+'</span></div>').join('')+'</div></div><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Voies actives ('+voiesAct.length+')</div><div class="fc" style="padding:10px 12px">'+voiesAct.map(v=>'<div class="ou-row"><span style="font-weight:600;font-family:var(--mono);min-width:28px">C'+v.c+'</span><span class="dot" style="background:'+getCCBackground(v.col)+'"></span><span style="font-size:11px">'+v.col+'</span><span class="ck">'+v.cot+'</span><span style="flex:1;font-size:11px;color:var(--t2);font-style:italic">'+(v.n||'')+'</span><span style="font-size:10px;color:var(--t3);font-family:var(--mono)">'+(v.date?v.date.slice(5).replace('-','/'):'—')+'</span></div>').join('')+'</div>'+(voiesHistToutes.length?'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;margin-top:12px"><span style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em">Historique démontées ('+voiesHistToutes.length+')</span>'+(voiesHistToutes.length>10?'<button class="btn" style="font-size:10px;padding:2px 8px" onclick="toggleOuHist(\''+name+'\')">'+(histTout?'Réduire':'Voir tout ('+voiesHistToutes.length+')')+'</button>':'')+'</div><div class="fc" style="padding:10px 12px;opacity:.75">'+voiesHist.map(v=>'<div class="ou-row"><span style="font-weight:600;font-family:var(--mono);min-width:28px">C'+v.c+'</span><span class="dot" style="background:'+getCCBackground(v.col)+'"></span><span style="font-size:11px">'+v.col+'</span><span class="ck" style="text-decoration:line-through;color:var(--t3)">'+v.cot+'</span><span style="flex:1;font-size:11px;color:var(--t2);font-style:italic">'+(v.n||'')+'</span><span style="font-size:10px;color:var(--t3);font-family:var(--mono)">dem:'+(v.dateDem?v.dateDem.slice(5).replace('-','/'):'?')+'</span></div>').join('')+'</div>':'');
+  det.innerHTML='<div class="ou-back" onclick="rOus()">← Retour équipe</div><div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><div class="ou-av" style="background:'+ou.color+';width:50px;height:50px;font-size:20px">'+name[0].toUpperCase()+'</div><div><div style="font-size:16px;font-weight:600">'+name+'</div><div style="font-size:11px;color:var(--t2)">'+(ou.role||'Ouvreur')+'</div></div>'+(ou.name!=='Invité'&&isChef()?'<button class="btn btnd" style="margin-left:auto;font-size:11px;padding:4px 10px" onclick="delOu(\''+name+'\')">Supprimer</button>':'')+'</div>'+((isChef()&&ou.name!=='Invité')?'<div class="fc" style="padding:11px;margin-bottom:14px;border:1px solid var(--b2)"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">🔑 Accès (réservé au chef)</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label style="font-size:12px">Rôle</label><select onchange="setOuRole(\''+name+'\',this.value)" style="padding:5px 8px;border:1px solid var(--b2);border-radius:7px;background:var(--s2);color:var(--t1);font-size:12px"><option'+(ou.role==='Ouvreur'?' selected':'')+'>Ouvreur</option><option'+(ou.role==='Chef ouvreur'?' selected':'')+'>Chef ouvreur</option></select><span style="font-size:11px;color:var(--t2)">PIN : '+(profil(name).pin||ou.pin?'défini ✓':'pas encore défini')+'</span><button class="btn" style="font-size:11px;padding:4px 9px" onclick="resetOuPin(\''+name+'\')">Réinitialiser le PIN</button></div></div>':'')+(OUS.some(o=>o.name===name)?'<div id="ou-profil"></div>':'')+'<div class="g4" style="margin-bottom:14px"><div class="mc"><div class="mv ok">'+voiesAct.length+'</div><div class="ml">Actives</div></div><div class="mc"><div class="mv ouv">'+total+'</div><div class="ml">Total</div></div><div class="mc"><div class="mv w">'+avgAge+'j</div><div class="ml">Âge moyen</div></div><div class="mc"><div class="mv" style="color:var(--t1)">'+(last?last.date.slice(5).replace('-','/'):'—')+'</div><div class="ml">Dernière ouv.</div></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px"><div class="fc" style="padding:11px"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Répartition</div><div style="display:flex;height:14px;border-radius:4px;overflow:hidden;margin-bottom:7px">'+gD.map(g=>'<div style="width:'+g.n/tot2*100+'%;background:'+g.col+'"></div>').join('')+'</div>'+gD.map(g=>'<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0"><span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:'+g.col+';display:inline-block"></span>'+g.l+'</span><span style="font-family:var(--mono);font-weight:600">'+g.n+'</span></div>').join('')+'</div><div class="fc" style="padding:11px"><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Cotations favorites</div>'+fav.map(([c,n])=>'<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--b1);font-size:12px"><span class="ck">'+c+'</span><span style="color:var(--t2);font-size:11px">×'+n+'</span></div>').join('')+'</div></div><div style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Voies actives ('+voiesAct.length+')</div><div class="fc" style="padding:10px 12px">'+voiesAct.map(v=>'<div class="ou-row"><span style="font-weight:600;font-family:var(--mono);min-width:28px">C'+v.c+'</span><span class="dot" style="background:'+getCCBackground(v.col)+'"></span><span style="font-size:11px">'+v.col+'</span><span class="ck">'+v.cot+'</span><span style="flex:1;font-size:11px;color:var(--t2);font-style:italic">'+(v.n||'')+'</span><span style="font-size:10px;color:var(--t3);font-family:var(--mono)">'+(v.date?v.date.slice(5).replace('-','/'):'—')+'</span></div>').join('')+'</div>'+(voiesHistToutes.length?'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;margin-top:12px"><span style="font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em">Historique démontées ('+voiesHistToutes.length+')</span>'+(voiesHistToutes.length>10?'<button class="btn" style="font-size:10px;padding:2px 8px" onclick="toggleOuHist(\''+name+'\')">'+(histTout?'Réduire':'Voir tout ('+voiesHistToutes.length+')')+'</button>':'')+'</div><div class="fc" style="padding:10px 12px;opacity:.75">'+voiesHist.map(v=>'<div class="ou-row"><span style="font-weight:600;font-family:var(--mono);min-width:28px">C'+v.c+'</span><span class="dot" style="background:'+getCCBackground(v.col)+'"></span><span style="font-size:11px">'+v.col+'</span><span class="ck" style="text-decoration:line-through;color:var(--t3)">'+v.cot+'</span><span style="flex:1;font-size:11px;color:var(--t2);font-style:italic">'+(v.n||'')+'</span><span style="font-size:10px;color:var(--t3);font-family:var(--mono)">dem:'+(v.dateDem?v.dateDem.slice(5).replace('-','/'):'?')+'</span></div>').join('')+'</div>':'');
+  renderProfil(name);
 }
 
 function toggleOuHist(name){window.__ouHistTout=(window.__ouHistTout===name?null:name);rOuDetail(name);}
@@ -3863,8 +4326,8 @@ function showHideAddOu(){const f=document.getElementById('add-ou-form');if(f)f.s
 function showAddOu(){const f=document.getElementById('add-ou-form');f.style.display=f.style.display==='none'?'block':'none';}
 async function addOu(){if(!guard({chef:true}))return;const name=document.getElementById('ou-name').value.trim();if(!name){toast('Prénom obligatoire');return;}if(OUS.find(o=>o.name===name)){toast('Ouvreur déjà existant');return;}OUS.push({name,color:document.getElementById('ou-color').value,role:document.getElementById('ou-role').value||'Ouvreur'});await saveOus();document.getElementById('ou-name').value='';document.getElementById('add-ou-form').style.display='none';updOuSel();rOus();toast(name+' ajouté ✓');}
 async function delOu(name){if(!guard({chef:true}))return;OUS=OUS.filter(o=>o.name!==name);await saveOus();updOuSel();rOus();toast(name+' supprimé');}
-async function setOuRole(name,role){if(!guard({chef:true}))return;const o=OUS.find(x=>x.name===name);if(!o)return;o.role=role;await saveOus();if(currentUser&&currentUser.name===name){currentUser=o;updAuthUI();}rOus(name);toast(name+' → '+role);}
-async function resetOuPin(name){if(!guard({chef:true}))return;const o=OUS.find(x=>x.name===name);if(!o)return;delete o.pin;await saveOus();rOus(name);toast('PIN de '+name+' réinitialisé — il le recréera à sa prochaine connexion');}
+async function setOuRole(name,role){if(!guard({chef:true}))return;const o=OUS.find(x=>x.name===name);if(!o)return;if(role!=='Chef ouvreur'&&!OUS.some(x=>x!==o&&x.role==='Chef ouvreur')){toast('Il faut garder au moins un chef');rOus(name);return;}o.role=role;await saveOus();if(currentUser&&currentUser.name===name){currentUser=o;updAuthUI();}rOus(name);toast(name+' → '+role);}
+async function resetOuPin(name){if(!guard({chef:true}))return;const o=OUS.find(x=>x.name===name);if(!o)return;if(o.pin){delete o.pin;saveOus();}await majProfil(name,p=>{delete p.pin;});rOus(name);toast('PIN de '+name+' effacé : il en choisira un nouveau à sa prochaine connexion',4000);}
 
 // ═══════════════════════════════════════════════════════════════════
 // AGENT IA
