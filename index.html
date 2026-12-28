@@ -1157,11 +1157,15 @@ function rAccueil(){
   const tard=ouv.filter(v=>v.dateCible&&v.dateCible<TODAY).filter(deMoi);
   if(tard.length)jours+='<div class="jour tard dansauj"><b>En retard</b><div>'+tard.map(v=>ligne(v,v.s==='A ouvrir'?'Ouvrir':'Démonter')).join('')+'</div></div>';
   for(let i=0,n=0;i<21&&n<6;i++){
-    const d=plusJours(TODAY,i),ev=CAL.filter(e=>e.du<=d&&d<=e.au&&(e.du===d||i===0)),o=ouv.filter(v=>v.dateCible===d&&deMoi(v)),la=OUS.filter(x=>estDispo(x.name,d)),vd=OUS.filter(x=>vientDem(x.name,d));
+    const d=plusJours(TODAY,i),ev=CAL.filter(e=>e.du<=d&&d<=e.au&&(e.du===d||i===0||e.inv)),o=ouv.filter(v=>v.dateCible===d&&deMoi(v)),la=OUS.filter(x=>estDispo(x.name,d)),vd=OUS.filter(x=>vientDem(x.name,d));
     if(i&&!ev.length&&!o.length&&!la.length&&!vd.length)continue;n++;
-    jours+='<div class="jour'+(i?'':' dansauj')+'"><b>'+(i===0?'Aujourd\'hui':i===1?'Demain':frJour(d))+'</b><div>'+ev.map(e=>'<div><span class="tag" style="background:'+EV[e.type].c+';color:#fff">'+vfEsc(e.titre)+'</span></div>').join('')+o.map(v=>ligne(v,'Ouvrir')).join('')
+    jours+='<div class="jour'+(i?'':' dansauj')+'" data-j="'+d+'"><b>'+(i===0?'Aujourd\'hui':i===1?'Demain':frJour(d))+'</b><div>'+ev.map(e=>evTag(e,d)).join('')+o.map(v=>ligne(v,'Ouvrir')).join('')
       +(la.length||vd.length?'<div class="gens">'+vd.map(x=>'<u class="vd" style="border-color:'+x.color+'">'+vfEsc(x.name)+' démonte'+(vientDem(x.name,d)===1?'':' '+MOMENTS[vientDem(x.name,d)].c)+'</u>').join('')+la.map(x=>'<u style="background:'+x.color+'">'+vfEsc(x.name)+(momentDe(x.name,d)===1?'':' '+MOMENTS[momentDe(x.name,d)].c)+'</u>').join('')+'</div>':(!ev.length&&!o.length?'<span class="sec">Rien de prévu'+(estFerme(d)?'':', personne n\'a indiqué sa présence')+'.</span>':''))+'</div></div>';
   }
+  // Évents trop lointains pour la liste des jours : on les annonce quand même (3 mois)
+  const dernier=[...jours.matchAll(/data-j="([\d-]+)"/g)].map(m=>m[1]).pop()||TODAY,loin=CAL.filter(e=>e.du>dernier&&e.du<=plusJours(TODAY,92)).sort((a,b)=>a.du.localeCompare(b.du)).slice(0,4);
+  jours+=loin.map(e=>'<div class="jour"><b>'+frJour(e.du)+'</b><div>'+evTag(e,e.du)+'</div></div>').join('');
+  if(chef)jours+='<div class="jour" style="display:block"><button class="btn" onclick="gv(\'calendrier\');document.getElementById(\'ev-type\').scrollIntoView({block:\'center\'})">Ajouter une date ou un ouvreur invité</button></div>';
   const R=[],aj=(n,t,f,fort)=>{if(n)R.push('<button class="regler'+(fort?' fort':'')+'" onclick="'+f+'"><b>'+n+'</b><span>'+t+'</span></button>');},s=(n,a,b)=>n>1?b:a;
   if(chef){
     let n=Object.values(NOTES).filter(x=>!x.vu).length;aj(n,s(n,'note à lire','notes à lire'),"gv('notes')",1);
@@ -1182,7 +1186,7 @@ function rAccueil(){
   const puces=[...OUS.filter(x=>vientDem(x.name,TODAY)).map(x=>'<u class="vd" style="border-color:'+x.color+'">'+vfEsc(x.name)+' démonte</u>'),...OUS.filter(x=>estDispo(x.name,TODAY)).map(x=>'<u style="background:'+x.color+'">'+vfEsc(x.name)+(momentDe(x.name,TODAY)===1?'':' '+MOMENTS[momentDe(x.name,TODAY)].c)+'</u>')];
   const suiv=ouv.filter(v=>v.dateCible>TODAY&&deMoi(v)).sort((a,b)=>a.dateCible.localeCompare(b.dateCible)),sd=suiv.length&&suiv[0].dateCible,sl=suiv.filter(v=>v.dateCible===sd);
   const carte='<section class="auj"><h2>'+(moi?'Salut '+vfEsc(moi):'Aujourd\'hui en salle')+'</h2>'
-    +evA.map(e=>'<div><span class="tag" style="background:'+EV[e.type].c+';color:#fff">'+vfEsc(e.titre)+'</span></div>').join('')
+    +evA.map(e=>evTag(e,TODAY)).join('')
     +(tard.length?'<p class="tardif">En retard</p>'+tard.map(v=>ligne(v,'Ouvrir')).join(''):'')
     +(auj.length?'<p>À faire aujourd\'hui</p>'+auj.map(v=>ligne(v,'Ouvrir')).join(''):'<p>Rien à ouvrir aujourd\'hui.'+(sd?' Prochaine ouverture '+nomJ(sd)+' :':'')+'</p>'+sl.map(v=>ligne(v,'Ouvrir')).join(''))
     +(puces.length?'<p>En salle aujourd\'hui</p><div class="gens">'+puces.join('')+'</div>':'')
@@ -1517,13 +1521,15 @@ function brancherLimites(name){
 
 // ── Grille de mois réutilisable ──
 let calMois=TODAY.slice(0,7);
-const EV={ferme:{l:'Fermé',c:'#8b2635'},event:{l:'Évent',c:'#6d28d9'},important:{l:'Date importante',c:'#b45309'}};
+const EV={ferme:{l:'Fermé',c:'#8b2635'},event:{l:'Évent',c:'#6d28d9'},important:{l:'Date importante',c:'#b45309'},invite:{l:'Ouvreur invité',c:'#0f766e'}};
+const evT=e=>EV[e.inv?'invite':e.type]||EV.event;
+const evTag=(e,d)=>'<div><span class="tag" style="background:'+evT(e).c+';color:#fff">'+(e.inv?'Ouvreur invité'+(e.titre!==EV.invite.l?' : '+vfEsc(e.titre):''):vfEsc(e.titre))+(d&&d<e.au?', jusqu\'au '+frJour(e.au):'')+'</span></div>';
 function grille(el,infos,onJour,redessiner){
   if(!el)return;const [a,m]=calMois.split('-').map(Number),prem=new Date(a,m-1,1),nb=new Date(a,m,0).getDate(),dec=(prem.getDay()+6)%7;
   let h='<div class="cal-nav"><button class="btn" data-m="-1" aria-label="Mois précédent">◀</button><b>'+prem.toLocaleDateString('fr-BE',{month:'long',year:'numeric'})+'</b><button class="btn" data-m="1" aria-label="Mois suivant">▶</button></div><div class="cal">'+['L','M','M','J','V','S','D'].map(x=>'<div class="cal-h">'+x+'</div>').join('')+'<div></div>'.repeat(dec);
   for(let j=1;j<=nb;j++){
     const d=calMois+'-'+String(j).padStart(2,'0'),i=infos(d),ev=CAL.filter(e=>e.du<=d&&d<=e.au);
-    h+='<button class="cal-j '+(estFerme(d)?'ferme ':i.cls||'')+(d<TODAY?' passe':'')+(d===TODAY?' auj':'')+(d===calJour&&i.sel?' sel':'')+'" data-d="'+d+'"'+(onJour?'':' disabled')+'><span>'+j+'</span>'+ev.map(e=>'<i style="background:'+EV[e.type].c+'">'+vfEsc(e.titre)+'</i>').join('')+(i.html||(i.txt&&!estFerme(d)?'<small>'+i.txt+'</small>':''))+'</button>';
+    h+='<button class="cal-j '+(estFerme(d)?'ferme ':i.cls||'')+(d<TODAY?' passe':'')+(d===TODAY?' auj':'')+(d===calJour&&i.sel?' sel':'')+'" data-d="'+d+'"'+(onJour?'':' disabled')+'><span>'+j+'</span>'+ev.map(e=>'<i style="background:'+evT(e).c+'">'+vfEsc(e.titre)+'</i>').join('')+(i.html||(i.txt&&!estFerme(d)?'<small>'+i.txt+'</small>':''))+'</button>';
   }
   el.innerHTML=h+'</div>';
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const x=new Date(a,m-1+ +b.dataset.m,1);calMois=dateLocale(x).slice(0,7);redessiner();});
@@ -1545,13 +1551,13 @@ function rCal(){
   const d=calJour,ev=CAL.filter(e=>e.du<=d&&d<=e.au),qui=OUS.filter(o=>estDispo(o.name,d)),vs=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d);
   const moi=currentUser&&currentUser.name,vds=d>=TODAY?OUS.filter(o=>vientDem(o.name,d)):[];
   document.getElementById('cal-jour').innerHTML='<div class="fc"><div style="font-size:15px;font-weight:600;margin-bottom:8px">'+new Date(d+'T12:00').toLocaleDateString('fr-BE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div>'
-    +ev.map(e=>'<div class="ou-row"><span class="dot" style="background:'+EV[e.type].c+'"></span><b>'+EV[e.type].l+'</b> '+vfEsc(e.titre)+(e.du!==e.au?' <span style="color:var(--t2)">('+frJour(e.du)+' → '+frJour(e.au)+')</span>':'')+(isChef()?'<button class="btn btnd" style="margin-left:auto" onclick="supprDate(\''+e.id+'\')">Supprimer</button>':'')+'</div>').join('')
+    +ev.map(e=>'<div class="ou-row"><span class="dot" style="background:'+evT(e).c+'"></span><b>'+evT(e).l+'</b> '+vfEsc(e.titre)+(e.du!==e.au?' <span style="color:var(--t2)">('+frJour(e.du)+' → '+frJour(e.au)+')</span>':'')+(isChef()?'<button class="btn btnd" style="margin-left:auto" onclick="supprDate(\''+e.id+'\')">Supprimer</button>':'')+'</div>').join('')
     +(d<=TODAY?(()=>{const f=faitLe(d),k=Object.keys(f).sort((a,b)=>!a-!b);return k.length||d<TODAY?'<div class="tit" style="margin-top:10px">Fait ce jour-là</div>'+(k.length?k.map(n=>'<div class="ou-row"><b>'+(n?vfEsc(n):'Sans nom')+'</b><span>'+phraseFait(f[n])+'</span></div>').join(''):'<div class="sec">Rien d\'enregistré.</div>'):'';})():'')
     +(d<TODAY&&!qui.length?'':'<div class="tit" style="margin-top:10px">Disponibles pour ouvrir ('+qui.length+')</div>')+(qui.length?qui.map(o=>'<div class="ou-row"><span class="dot" style="background:'+o.color+'"></span>'+vfEsc(o.name)+' <span style="color:var(--t2)">'+MOMENTS[momentDe(o.name,d)].l.toLowerCase()+'</span><span style="margin-left:auto;color:var(--t2)">'+vs.filter(v=>v.ou===o.name).length+' / '+parJour(o.name,d)+' voies</span></div>').join(''):d<TODAY?'':'<div style="font-size:12px;color:var(--t2)">Personne.</div>')
     +(vds.length?'<div class="tit" style="margin-top:12px">Vient démonter</div>'+vds.map(o=>'<div class="ou-row"><span class="dot" style="background:'+o.color+'"></span>'+vfEsc(o.name)+' <span style="color:var(--t2)">'+MOMENTS[vientDem(o.name,d)].l.toLowerCase()+'</span></div>').join(''):'')
     +(vs.length?'<div class="tit" style="margin-top:12px">Ouvertures prévues</div>'+vs.map(v=>'<div class="ou-row">'+libPuce(v)+'<span style="margin-left:auto">'+vfEsc(v.ou||'personne')+(probleme(v)?' <span style="color:var(--dem)">⚠️ '+vfEsc(probleme(v))+'</span>':'')+'</span></div>').join(''):'')
     +(moi&&d>=TODAY&&!estFerme(d)?'<div class="tit" style="margin-top:12px">Je viens ouvrir</div><div class="pills">'+Object.keys(MOMENTS).map(m=>'<button class="pill'+(String(momentDe(moi,d))===m?' on':'')+'" data-cm="'+m+'">'+MOMENTS[m].l+'</button>').join('')+(estDispo(moi,d)?'<button class="pill" data-cm="">Me retirer</button>':'')+'</div><div class="tit" style="margin-top:12px">Je viens démonter</div><div class="pills">'+Object.keys(MOMENTS).map(m=>'<button class="pill'+(String(vientDem(moi,d))===m?' on':'')+'" data-cd="'+m+'">'+MOMENTS[m].l+'</button>').join('')+(vientDem(moi,d)?'<button class="pill" data-cd="">Me retirer</button>':'')+'</div>':'')+'</div>'
-    +(isChef()?'<div class="fc"><div class="tit">Ajouter une date</div><div class="fg"><div><label>Type</label><select id="ev-type">'+Object.keys(EV).map(k=>'<option value="'+k+'">'+EV[k].l+'</option>').join('')+'</select></div><div><label>Titre</label><input type="text" id="ev-titre" placeholder="ex: Contest, congés"></div><div><label>Du</label><input type="date" id="ev-du" value="'+d+'"></div><div><label>Au (inclus)</label><input type="date" id="ev-au" value="'+d+'"></div></div><button class="btn btnp" onclick="ajoutDate()">Ajouter</button><div style="font-size:13px;color:var(--t2);margin-top:7px">« Fermé » bloque les dispos et l\'attribution. Les deux autres sont affichés à toute l\'équipe.</div></div>':'');
+    +(isChef()?'<div class="fc"><div class="tit">Ajouter une date</div><div class="fg"><div><label>Type</label><select id="ev-type">'+Object.keys(EV).map(k=>'<option value="'+k+'">'+EV[k].l+'</option>').join('')+'</select></div><div><label>Titre</label><input type="text" id="ev-titre" placeholder="ex : Contest, congés, nom de l\'invité"></div><div><label>Du</label><input type="date" id="ev-du" value="'+d+'"></div><div><label>Au (inclus)</label><input type="date" id="ev-au" value="'+d+'"></div></div><button class="btn btnp" onclick="ajoutDate()">Ajouter</button><div style="font-size:13px;color:var(--t2);margin-top:7px">« Fermé » bloque les dispos et l\'attribution. Les deux autres sont affichés à toute l\'équipe.</div></div>':'');
   document.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{mettreDispo(moi,[d],b.dataset.cm||null);rCal();});
   document.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>{mettreDispo(moi,[d],b.dataset.cd||null,1);rCal();});
 }
@@ -1559,7 +1565,7 @@ async function ajoutDate(){
   if(!guard({chef:true}))return;const g=i=>document.getElementById(i).value;
   const type=g('ev-type'),du=g('ev-du'),au=g('ev-au')||du,titre=g('ev-titre').trim()||EV[type].l;
   if(!du||au<du){toast('Vérifie les dates : la fin est avant le début');return;}
-  CAL.push({id:uid(),type,titre,du,au});
+  CAL.push(type==='invite'?{id:uid(),type:'event',inv:1,titre,du,au}:{id:uid(),type,titre,du,au});
   const n=type==='ferme'?V.filter(v=>v.s==='A ouvrir'&&v.dateCible>=du&&v.dateCible<=au).length:0;
   rCal();toast(n?'Ajouté — '+n+' ouverture(s) étaient prévues pendant la fermeture':'Date ajoutée ✓',n?4500:2500);
   await window.storage.set(KCAL,'');
