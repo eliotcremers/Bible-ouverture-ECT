@@ -293,9 +293,6 @@ select.prise option{background:#fff;color:#14252b;font:16px var(--sans);text-sha
 .corde .prise{width:100%;max-width:38px;height:28px;font-size:14px;position:relative}
 .corde .prise.use::after{content:'';position:absolute;top:-3px;right:-1px;width:9px;height:9px;border-radius:50%;background:#d9342b;border:1.5px solid #fff}
 .mur.grand .corde{gap:6px;padding-top:14px}.mur.grand .corde .prise{height:46px;max-width:58px;font-size:18px}.mur.grand .corde b{font-size:18px;padding-top:8px}
-.leg2{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--t2);padding:10px 2px 2px;align-items:center}
-.leg2 span{display:inline-flex;align-items:center;gap:7px}.leg2 .prise{width:22px;height:18px;border-width:1px}.leg2 .neuve{border-width:2px}
-.leg2 i{width:9px;height:9px;border-radius:50%;background:#d9342b}
 
 /* Accueil */
 .acc{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;margin-top:22px}
@@ -370,7 +367,6 @@ select.prise option{background:#fff;color:#14252b;font:16px var(--sans);text-sha
   #haut{flex-wrap:wrap;padding:12px 14px 8px;gap:8px 10px}#haut h1{flex:1;font-size:24px}#sous{order:3;flex-basis:100%;gap:2px}#sous:empty{display:none}#sous button{padding:9px 13px}
   .view{padding:6px 14px 26px}
   .mur-cadre{padding:12px 8px 8px}
-  .mur.mini{gap:3px}.mur.mini .prise{height:15px;font-size:0;border-radius:4px 6px 5px 4px}.mur.mini .corde{padding:3px .5px 0}.mur.mini .corde b{font-size:0;padding:0;height:3px}.mur.mini .corde .use::after{width:5px;height:5px;border:0;top:-1px}.mur.mini .sect p{font-size:0;min-height:4px;padding:0}.mur.mini .prise.neuve{border-width:1.5px}
   .mur.grand{overflow-x:auto;padding-bottom:6px}.mur.grand .corde{min-width:46px}.mur.grand .prise{height:36px;max-width:42px;font-size:17px}.mur.grand .sect{flex:none!important}.mur.grand .corde b{font-size:17px}
   .acc{grid-template-columns:1fr;gap:24px}.jour{grid-template-columns:76px minmax(0,1fr)}
   .vl{grid-template-columns:52px 1fr auto;gap:4px 12px;padding:10px 12px}.vl .c-ou{display:none}.vl .c-us{width:74px}.vl .c-tag{grid-column:2/4}.vl .c-tag:empty{display:none}
@@ -392,12 +388,39 @@ body[data-role=ouvreur] #view-planning .outils,body[data-role=lecteur] #view-pla
 .hab button{border:1px solid var(--b1);border-radius:7px;background:var(--s1);font:inherit;color:var(--t1);padding:8px 2px;min-height:54px;cursor:pointer;touch-action:manipulation}.hab button span{display:block;font-weight:600}.hab button small{font-size:12px}.hab button:disabled{opacity:1;cursor:default}
 .hab .dispo{background:#a9dbb8;border-color:var(--accb)}.hab .demi-m{background:linear-gradient(to right,#a9dbb8 50%,var(--s1) 50%)}.hab .demi-a{background:linear-gradient(to right,var(--s1) 50%,#a9dbb8 50%)}
 .sect p{white-space:normal;line-height:1.2;min-height:34px;overflow:visible}
-@media(max-width:760px){.mur.mini .sect p{min-height:4px}}
 .gens u.vd,.cal u.vd,u.vd{background:var(--s1)!important;color:var(--t1)!important;border:2px solid;text-shadow:none!important;padding-top:0;padding-bottom:0}.leg{align-items:center;font-size:13px;color:var(--t2);margin-top:8px}
 .trav{width:100%;border-collapse:collapse;font-size:14px}.trav th{font-weight:500;background:none;color:var(--t2);text-align:right;padding:4px 0}.trav th[scope=row]{text-align:left;color:var(--t1)}.trav td{text-align:right;font-weight:600;padding:5px 0;width:88px}.trav tr+tr{border-top:1px solid var(--b1)}.trav .o{color:var(--ouv)}.trav .d{color:var(--dem)}#travail details{margin-top:8px}
 .mois{display:flex;gap:4px;align-items:flex-end}.mois>div{flex:1;min-width:0;text-align:center}.mois>div>div{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:112px;border-bottom:1px solid var(--b2)}.mois i{flex:1;max-width:22px;font-style:normal;border-radius:3px 3px 0 0;position:relative}.mois i.o{background:var(--ouv)}.mois i.d{background:var(--dem)}.mois b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:12px;font-weight:600}.mois small{font-size:12px;color:var(--t2)}
-.leg2{display:flex;gap:16px;font-size:13px;margin-bottom:6px}.leg2 span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}.leg2 .o::before{background:var(--ouv)}.leg2 .d::before{background:var(--dem)}
+.legm{display:flex;gap:16px;font-size:13px;margin-bottom:6px}.legm span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}.legm .o::before{background:var(--ouv)}.legm .d::before{background:var(--dem)}
 @media(max-width:760px){.mois{gap:3px}.mois b{font-size:10px}.mois small{font-size:10px}}
+.voir{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.voir button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--b1);border-radius:9px;background:var(--s1);font:inherit;font-size:14px;color:var(--t1);padding:6px 11px;min-height:38px;cursor:pointer;touch-action:manipulation}
+.voir button[aria-pressed=true]{background:var(--t1);border-color:var(--t1);color:#fff}
+.voir .prise{width:20px;height:16px;border-width:1px}.voir .neuve{border-width:2px}.voir i{width:9px;height:9px;border-radius:50%;background:#d9342b}
+.aide-mur{font-size:13px;margin-top:8px}.saut,.auj{display:none}
+.mur .prise{transition:opacity .15s}
+.mur.v-neuve .prise:not(.neuve),.mur.v-dem .prise:not(.dem),.mur.v-use .prise:not(.use){opacity:.13}.mur.v-dem .prise.dem{opacity:1;text-decoration:none}
+.mqs{margin-top:26px}
+@media(prefers-reduced-motion:reduce){.mur .prise{transition:none}}
+@media(max-width:760px){
+  #view-accueil.on,#view-accueil.active{display:flex;flex-direction:column}
+  #view-accueil .acc,#view-accueil .cote{display:contents}
+  .auj{display:block;order:1;background:#0f2f36;color:#fff;margin:0 -14px;padding:14px 16px 18px}
+  .auj h2{font:600 30px/1.1 var(--mono);margin:0 0 4px}.auj p{color:#a9c4c9;margin:12px 0 4px;font-size:14px}.auj h2+p{margin-top:2px}.auj .tardif{color:#ffb3aa}
+  .auj .evt{min-height:44px;font-size:16px}.auj .gens u.vd{background:transparent!important;color:#fff!important}
+  .agir{display:flex;gap:8px;margin-top:16px}.agir button{flex:1;min-height:48px;border:1px solid #4d747b;border-radius:11px;background:transparent;color:#fff;font:inherit;font-weight:600;font-size:16px;cursor:pointer}.agir button:first-child{background:#fff;border-color:#fff;color:#0f2f36}
+  .areg{order:2;margin-top:20px}.areg.anon{display:none}.areg .det{display:none}
+  .tuiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .tuiles .regler{border:0;border-radius:11px;background:var(--s1);padding:10px 12px;gap:10px;min-height:62px;font-size:15px;line-height:1.2}.tuiles .regler b{min-width:0;font-size:30px}.tuiles .regler:last-child:nth-child(odd),.tuiles .jour{grid-column:1/-1}
+  #view-accueil .mur-cadre{order:3;margin:20px -6px 0;padding:12px 8px}
+  .venir{order:4;margin-top:26px}.venir .dansauj{display:none}.mqs{order:5}
+  .voir{gap:5px}.voir button{flex:1 1 auto;justify-content:center;padding:6px 7px;font-size:13px;gap:5px}
+  .mur.mini{flex-wrap:wrap;gap:14px 5px}.mur.mini .saut{display:block;flex:0 0 100%;height:0;margin-top:-14px}
+  .mur.mini .corde{gap:3px;padding:4px .5px 0}.mur.mini .prise{height:27px;font-size:14px;letter-spacing:-.02em;padding:0}.mur.mini .corde b{font-size:14px}.mur.mini .sect p{min-height:22px;font-size:12px;white-space:nowrap}
+}
+@media(max-width:760px){body:has(#view-accueil.on) #haut{background:#0f2f36;color:#fff;padding-bottom:2px}body:has(#view-accueil.on) #haut h1{font-size:18px;font-weight:500;color:#a9c4c9}body:has(#view-accueil.on) #auth-btn{background:transparent;color:#fff;border-color:#4d747b}#view-accueil{padding-top:0}.auj{padding-top:4px}}
+.gr-c{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:7px;margin-bottom:10px}.gr-c button{min-height:50px;border:1px solid var(--b2);border-radius:10px;background:var(--s1);color:var(--t1);font:600 20px var(--mono);cursor:pointer;touch-action:manipulation}.gr-c button:hover{background:var(--s3)}
+body:has(#view-accueil.on) #read-banner{display:none!important}#read-banner{text-align:center}
 </style>
 </head>
 <body>
@@ -430,7 +453,7 @@ body[data-role=ouvreur] #view-planning .outils,body[data-role=lecteur] #view-pla
 </nav>
 <header id="haut"><h1 id="haut-t"></h1><div id="sous"></div><button id="auth-btn" onclick="showAuthModal()">Connexion</button></header>
 <div id="net-banner" style="display:none;align-items:center;justify-content:center;gap:10px;background:#8b2635;color:#fff;font-size:13px;padding:7px 12px">Pas encore enregistré (réseau). Garde cette page ouverte. <button class="btn" style="color:#fff;border-color:#fff" onclick="reessayer()">Réessayer</button></div>
-<div id="read-banner" style="display:none;align-items:center;justify-content:center;gap:8px;background:#fef3c7;color:#92400e;font-size:12px;padding:5px 12px;border-bottom:1px solid #fde68a">👁 Mode lecture seule — <a onclick="showAuthModal()" style="color:#92400e;text-decoration:underline;cursor:pointer;font-weight:600">connecte-toi</a> pour modifier</div>
+<div id="read-banner" style="display:none;align-items:center;justify-content:center;gap:8px;background:#fef3c7;color:#92400e;font-size:12px;padding:5px 12px;border-bottom:1px solid #fde68a"><span><a onclick="signaler()" style="color:#92400e;text-decoration:underline;cursor:pointer;font-weight:600">Signaler un problème</a> est ouvert à tous. Pour le reste, <a onclick="showAuthModal()" style="color:#92400e;text-decoration:underline;cursor:pointer;font-weight:600">connecte-toi</a>.</span></div>
 <!-- ACCUEIL -->
 <div class="view on" id="view-accueil"></div>
 <!-- MUR -->
@@ -1100,18 +1123,28 @@ const jauge=v=>{const p=Math.round(gr(v)*100);return '<div class="jauge"><i styl
 
 // ── Le mur ──
 const NOMSECT=['Mix','Dalle','Léger dévers','Dièdre','Vertical','Vertical','','','','Dévers en tête','Dévers'];
+let murVu='';
 function murHTML(cl){
-  return '<div class="mur-cadre"><div class="mur '+cl+'">'+SECS.map((s,i)=>'<div class="sect" style="flex:'+s.c.length+'"><div>'+s.c.map(c=>{
+  const au=V.filter(v=>v.s!=='Démontée'&&!v.enAttente),nb={neuve:au.filter(v=>v.s==='A ouvrir').length,dem:au.filter(v=>v.s==='A démonter').length,use:au.filter(v=>v.s==='Actuelle'&&gr(v)>=1.3).length};
+  const f=(k,ic,t)=>'<button data-voir="'+k+'" aria-pressed="'+(murVu===k)+'" onclick="voirMur(\''+k+'\')">'+ic+'<b>'+nb[k]+'</b> '+t+'</button>';
+  return '<div class="mur-cadre"><div class="voir">'+f('neuve','<span class="prise neuve" style="border-color:#1f6fd0"></span>','à ouvrir')+f('dem','<span class="prise dem" style="background:#1f6fd0"></span>','à démonter')+f('use','<i></i>',nb.use>1?'usées':'usée')+'</div>'
+    +'<div class="mur '+cl+(murVu?' v-'+murVu:'')+'">'+SECS.map((s,i)=>'<div class="sect" style="flex:'+s.c.length+'"><div>'+s.c.map(c=>{
     const l=V.filter(v=>v.c===c&&v.s!=='Démontée'&&!v.enAttente).sort((a,b)=>(b.s==='A ouvrir')-(a.s==='A ouvrir')||COT.indexOf(b.cot)-COT.indexOf(a.cot));
-    return '<button class="corde" onclick="ouvrirCorde('+c+')" aria-label="Corde '+c+', '+l.filter(v=>v.s!=='A ouvrir').length+' voies">'+l.map(v=>prise(v,'mur')).join('')+'<b>'+c+'</b></button>';}).join('')+'</div><p>'+NOMSECT[i]+'</p></div>').join('')+'</div>'
-    +'<div class="leg2"><span><span class="prise neuve" style="border-color:#1f6fd0"></span>à ouvrir</span><span><span class="prise dem" style="background:#1f6fd0"></span>à démonter</span><span><i></i>très usée (130 % et plus)</span><span>Touche une corde pour voir ses voies</span></div></div>';
+    return '<button class="corde" onclick="ouvrirCorde('+c+')" aria-label="Corde '+c+', '+l.filter(v=>v.s!=='A ouvrir').length+' voies">'+l.map(v=>prise(v,'mur')).join('')+'<b>'+c+'</b></button>';}).join('')+'</div><p>'+NOMSECT[i]+'</p></div>'+(i===2||i===8?'<span class="saut"></span>':'')).join('')+'</div>'
+    +'<div class="sec aide-mur">Touche une corde pour voir ses voies. Usée : 130 % et plus.</div></div>';
+}
+// Met en avant une sorte de voie sur le mur ; un deuxième appui remet tout.
+function voirMur(k){
+  murVu=murVu===k?'':k;
+  document.querySelectorAll('.mur').forEach(m=>['neuve','dem','use'].forEach(x=>m.classList.toggle('v-'+x,x===murVu)));
+  document.querySelectorAll('[data-voir]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.voir===murVu));
 }
 function rSalle(){const e=document.getElementById('view-salle'),m=e.querySelector('.mur'),x=m?m.scrollLeft:0;e.innerHTML=murHTML('grand');e.querySelector('.mur').scrollLeft=x;}
 function ouvrirCorde(c){
   const r=REGLES[c]||{},l=V.filter(v=>v.c===c&&v.s!=='Démontée').sort((a,b)=>(a.s==='A ouvrir')-(b.s==='A ouvrir')||COT.indexOf(b.cot)-COT.indexOf(a.cot));
   fenetre('<div class="auth-title">Corde '+c+'</div><div class="sec" style="margin:-3px 0 10px">'+(TYPES_MUR[r.type]||'')+(r.min?', de '+r.min+' à '+r.max:'')+(CORDES_GELEES.includes(c)?', gelée':'')+'</div>'
     +(l.map(v=>'<button class="lv" onclick="fermerFenetre();'+(v.s==='A ouvrir'?'showVoiePanel':'openPopup')+'(\''+v.id+'\')">'+prise(v)+'<span><b>'+vfEsc(v.n||nomCol(v.col))+'</b><span class="sec">'+[v.n?nomCol(v.col):'',v.ou].filter(Boolean).map(vfEsc).join(', ')+'</span></span><span style="width:104px">'+(v.s==='A ouvrir'?'<span class="tag b">'+(v.enAttente?'en attente':'à ouvrir')+'</span>':v.s==='A démonter'?'<span class="tag r">à démonter</span>':jauge(v))+'</span></button>').join('')||'<div class="info">Aucune voie sur cette corde.</div>')
-    +(isChef()?'<button class="btn btnp gros" onclick="ouvrirAjout(\'ouvrir\','+c+')">Ajouter une voie ici</button>':'')+(isLogged()?'<button class="btn gros" onclick="fermerFenetre();verifCorde='+c+';verifTreated=new Set();gv(\'verif\')">Vérifier cette corde</button>':'')+'<button class="btn gros" onclick="fermerFenetre()">Fermer</button>');
+    +(isChef()?'<button class="btn btnp gros" onclick="ouvrirAjout(\'ouvrir\','+c+')">Ajouter une voie ici</button>':'')+(isLogged()?'<button class="btn gros" onclick="fermerFenetre();verifCorde='+c+';verifTreated=new Set();gv(\'verif\')">Vérifier cette corde</button>':'')+'<button class="btn gros" onclick="signaler('+c+')">Signaler un problème</button><button class="btn gros" onclick="fermerFenetre()">Fermer</button>');
 }
 
 // ── Accueil ──
@@ -1122,31 +1155,41 @@ function rAccueil(){
   const ligne=(v,t)=>'<button class="evt" onclick="'+(v.s==='A ouvrir'?'showVoiePanel':'openPopup')+'(\''+v.id+'\')">'+prise(v,'s')+'<span>'+t+' corde '+v.c+(v.s==='A ouvrir'?(v.ou?', '+vfEsc(v.ou):''):'')+(v.s==='A ouvrir'&&probleme(v)?' <span class="tag r">'+vfEsc(probleme(v))+'</span>':'')+'</span></button>';
   let jours='';
   const tard=ouv.filter(v=>v.dateCible&&v.dateCible<TODAY).filter(deMoi);
-  if(tard.length)jours+='<div class="jour tard"><b>En retard</b><div>'+tard.map(v=>ligne(v,v.s==='A ouvrir'?'Ouvrir':'Démonter')).join('')+'</div></div>';
+  if(tard.length)jours+='<div class="jour tard dansauj"><b>En retard</b><div>'+tard.map(v=>ligne(v,v.s==='A ouvrir'?'Ouvrir':'Démonter')).join('')+'</div></div>';
   for(let i=0,n=0;i<21&&n<6;i++){
     const d=plusJours(TODAY,i),ev=CAL.filter(e=>e.du<=d&&d<=e.au&&(e.du===d||i===0)),o=ouv.filter(v=>v.dateCible===d&&deMoi(v)),la=OUS.filter(x=>estDispo(x.name,d)),vd=OUS.filter(x=>vientDem(x.name,d));
     if(i&&!ev.length&&!o.length&&!la.length&&!vd.length)continue;n++;
-    jours+='<div class="jour"><b>'+(i===0?'Aujourd\'hui':i===1?'Demain':frJour(d))+'</b><div>'+ev.map(e=>'<div><span class="tag" style="background:'+EV[e.type].c+';color:#fff">'+vfEsc(e.titre)+'</span></div>').join('')+o.map(v=>ligne(v,'Ouvrir')).join('')
+    jours+='<div class="jour'+(i?'':' dansauj')+'"><b>'+(i===0?'Aujourd\'hui':i===1?'Demain':frJour(d))+'</b><div>'+ev.map(e=>'<div><span class="tag" style="background:'+EV[e.type].c+';color:#fff">'+vfEsc(e.titre)+'</span></div>').join('')+o.map(v=>ligne(v,'Ouvrir')).join('')
       +(la.length||vd.length?'<div class="gens">'+vd.map(x=>'<u class="vd" style="border-color:'+x.color+'">'+vfEsc(x.name)+' démonte'+(vientDem(x.name,d)===1?'':' '+MOMENTS[vientDem(x.name,d)].c)+'</u>').join('')+la.map(x=>'<u style="background:'+x.color+'">'+vfEsc(x.name)+(momentDe(x.name,d)===1?'':' '+MOMENTS[momentDe(x.name,d)].c)+'</u>').join('')+'</div>':(!ev.length&&!o.length?'<span class="sec">Rien de prévu'+(estFerme(d)?'':', personne n\'a indiqué sa présence')+'.</span>':''))+'</div></div>';
   }
   const R=[],aj=(n,t,f,fort)=>{if(n)R.push('<button class="regler'+(fort?' fort':'')+'" onclick="'+f+'"><b>'+n+'</b><span>'+t+'</span></button>');},s=(n,a,b)=>n>1?b:a;
   if(chef){
     let n=Object.values(NOTES).filter(x=>!x.vu).length;aj(n,s(n,'note à lire','notes à lire'),"gv('notes')",1);
-    n=ouv.filter(v=>probleme(v)).length;aj(n,s(n,'ouverture pose problème','ouvertures posent problème')+' (dispo, niveau ou journée trop pleine)','ouvrirAttribution()',1);
+    n=ouv.filter(v=>probleme(v)).length;aj(n,s(n,'ouverture pose problème','ouvertures posent problème')+'<span class="det"> (dispo, niveau ou journée trop pleine)</span>','ouvrirAttribution()',1);
     n=ouv.filter(v=>!v.cot).length;aj(n,s(n,'ouverture sans cotation','ouvertures sans cotation'),"gv('planning')");
     n=ouv.filter(v=>v.cot&&(!v.ou||!v.dateCible)&&v.ou!=='Invité').length;aj(n,s(n,'ouverture à attribuer','ouvertures à attribuer'),'ouvrirAttribution()');
     n=dem.length;aj(n,s(n,'voie à démonter','voies à démonter'),'ouvrirDemontages()');
     n=V.filter(v=>isProvisoire(v)).length;aj(n,s(n,'cotation à confirmer','cotations à confirmer'),"filtrerVoies('prov')");
-    n=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1.5).length;aj(n,s(n,'voie à plus de 150 % d\'usure, hors rotations','voies à plus de 150 % d\'usure, hors rotations'),"filtrerVoies('old')");
+    n=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1.5).length;aj(n,s(n,'voie trop vieille','voies trop vieilles')+'<span class="det"> (plus de 150 % d\'usure), pas encore dans les rotations</span>'+s(n,'',''),"filtrerVoies('old')");
   }else if(moi){
     let n=ouv.filter(v=>v.ou===moi).length;aj(n,s(n,'voie à ouvrir à ton nom','voies à ouvrir à ton nom'),"gv('planning')");
     n=dem.length;aj(n,s(n,'voie à démonter, par qui veut','voies à démonter, par qui veut'),'ouvrirDemontages()');
     if(!fenetre28().some(d=>estDispo(moi,d)))R.push('<button class="regler fort" onclick="maFiche()"><b>!</b><span>Tu n\'as indiqué aucune dispo pour les 4 prochaines semaines</span></button>');
   }
   const ct=ac(),mq=COT.map(c=>[c,(IDEAL_G[c]||0)-(ct[c]||0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,6);
-  el.innerHTML=murHTML('mini')+'<div class="acc"><section><h2>'+(moi&&!chef?'Ton programme':'À venir')+'</h2>'+jours+'</section><section>'
-    +'<h2>'+(moi?'À régler':'Pour agir')+'</h2>'+(moi?(R.join('')||'<div class="jour" style="display:block">Tout est en ordre.</div>'):'<button class="btn btnp" style="margin-bottom:8px" onclick="showAuthModal()">Me connecter</button>')
-    +(mq.length?'<h2 style="margin-top:26px">Il manque sur le mur</h2><div class="manq">'+mq.map(x=>'<span>'+x[0]+'<small>−'+x[1]+'</small></span>').join('')+'</div>':'')+'</section></div>';
+  // Carte du jour (téléphone) : ce qui se passe aujourd'hui, sinon la prochaine échéance
+  const auj=ouv.filter(v=>v.dateCible===TODAY&&deMoi(v)),evA=CAL.filter(e=>e.du<=TODAY&&TODAY<=e.au),nomJ=d=>d===plusJours(TODAY,1)?'demain':frJour(d);
+  const puces=[...OUS.filter(x=>vientDem(x.name,TODAY)).map(x=>'<u class="vd" style="border-color:'+x.color+'">'+vfEsc(x.name)+' démonte</u>'),...OUS.filter(x=>estDispo(x.name,TODAY)).map(x=>'<u style="background:'+x.color+'">'+vfEsc(x.name)+(momentDe(x.name,TODAY)===1?'':' '+MOMENTS[momentDe(x.name,TODAY)].c)+'</u>')];
+  const suiv=ouv.filter(v=>v.dateCible>TODAY&&deMoi(v)).sort((a,b)=>a.dateCible.localeCompare(b.dateCible)),sd=suiv.length&&suiv[0].dateCible,sl=suiv.filter(v=>v.dateCible===sd);
+  const carte='<section class="auj"><h2>'+(moi?'Salut '+vfEsc(moi):'Aujourd\'hui en salle')+'</h2>'
+    +evA.map(e=>'<div><span class="tag" style="background:'+EV[e.type].c+';color:#fff">'+vfEsc(e.titre)+'</span></div>').join('')
+    +(tard.length?'<p class="tardif">En retard</p>'+tard.map(v=>ligne(v,'Ouvrir')).join(''):'')
+    +(auj.length?'<p>À faire aujourd\'hui</p>'+auj.map(v=>ligne(v,'Ouvrir')).join(''):'<p>Rien à ouvrir aujourd\'hui.'+(sd?' Prochaine ouverture '+nomJ(sd)+' :':'')+'</p>'+sl.map(v=>ligne(v,'Ouvrir')).join(''))
+    +(puces.length?'<p>En salle aujourd\'hui</p><div class="gens">'+puces.join('')+'</div>':'')
+    +'<div class="agir">'+(moi?'<button onclick="gv(\'verif\')">Vérifier les voies</button>'+(chef?'<button onclick="ouvrirAjout(\'ouvrir\')">Ajouter une voie</button>':'<button onclick="ouvrirDemontages()">Démontages</button>'):'<button onclick="signaler()">Signaler un problème</button><button onclick="showAuthModal()">Me connecter</button>')+'</div></section>';
+  el.innerHTML=carte+murHTML('mini')+'<div class="acc"><section class="venir"><h2>'+(moi&&!chef?'Ton programme':'À venir')+'</h2>'+jours+'</section><section class="cote"><div class="areg'+(moi?'':' anon')+'">'
+    +'<h2>'+(moi?'À régler':'Pour agir')+'</h2><div class="tuiles">'+(moi?(R.join('')||'<div class="jour" style="display:block">Tout est en ordre.</div>'):'<button class="btn btnp" style="margin:0 8px 8px 0" onclick="signaler()">Signaler un problème sur une voie</button><button class="btn" style="margin-bottom:8px" onclick="showAuthModal()">Me connecter</button>')+'</div></div>'
+    +(mq.length?'<div class="mqs"><h2>Il manque sur le mur</h2><div class="manq">'+mq.map(x=>'<span>'+x[0]+'<small>−'+x[1]+'</small></span>').join('')+'</div></div>':'')+'</section></div>';
 }
 function filtrerVoies(f){fm=f;sk='age';sd=-1;gv('voies');}
 
@@ -1173,7 +1216,7 @@ function openPopup(id){
   if(ed&&isProvisoire(v))a+=b('Confirmer la cotation','peFaire(\'ok\')','btnv');
   if(ed&&v.s==='Actuelle')a+=b('Démonter et rouvrir','peFaire(\'dem\')')+b('Démonter seulement','peFaire(\'demseul\')');
   if(v.s==='A démonter'&&(ed||currentUser))a+=b('Descendue','peFaire(\'desc\')','btnv')+(ed?b('Annuler le démontage','peFaire(\'garder\')'):'');
-  a+=b('Notes'+(nn?' ('+nn+')':''),'const i=peId;closePopup();ouvrirNotes(i)');if(ed)a+=b('Corbeille','const i=peId;closePopup();trashVoie(i)','btnd');
+  a+=b((currentUser?'Notes':'Signaler un problème')+(nn?' ('+nn+')':''),'const i=peId;closePopup();ouvrirNotes(i)');if(ed)a+=b('Corbeille','const i=peId;closePopup();trashVoie(i)','btnd');
   g('pe-actions').innerHTML=a;
   g('popup').style.display='block';g('overlay').style.display='block';
 }
@@ -1539,24 +1582,40 @@ const frHeure=s=>new Date(s).toLocaleString('fr-BE',{day:'numeric',month:'short'
 function noteHTML(n,avecVoie){
   const v=V.find(x=>x.id===n.voie);
   return '<div class="note'+(n.vu?' vu':'')+'">'+(avecVoie?'<div style="font-weight:600;margin-bottom:3px">'+(v?'<span class="dot" style="background:'+getCCBackground(v.col)+'"></span>'+vfEsc(libVoie(v)):vfEsc(n.lib)+' <span style="font-weight:400;color:var(--t2)">(voie retirée)</span>')+'</div>':'')
-    +'<div style="font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere">'+vfEsc(n.txt)+'</div><div class="note-pied"><span>'+vfEsc(n.par)+', '+frHeure(n.le)+'</span>'
+    +'<div style="font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere">'+vfEsc(n.txt)+'</div><div class="note-pied"><span>'+vfEsc(n.par)+(n.accueil?' (accueil)':'')+', '+frHeure(n.le)+'</span>'
     +(isChef()?'<label class="note-vu"><input type="checkbox" onchange="cocherNote(\''+n.id+'\',this.checked)"'+(n.vu?' checked':'')+'> Pris en compte</label>':(n.vu?'<span style="color:var(--acc);font-weight:600">✓ Pris en compte</span>':'<span>En attente</span>'))
-    +(isChef()||(currentUser&&n.par===currentUser.name&&!n.vu)?'<button class="btn btnd" onclick="supprNote(\''+n.id+'\')">Supprimer</button>':'')+'</div></div>';
+    +(isChef()||(currentUser&&!n.accueil&&n.par===currentUser.name&&!n.vu)?'<button class="btn btnd" onclick="supprNote(\''+n.id+'\')">Supprimer</button>':'')+'</div></div>';
 }
 function ouvrirNotes(id,apres){
   const v=V.find(x=>x.id===id);if(!v)return;
   const l=notesDe(id);
   fenetre('<div class="auth-title">'+vfEsc(libVoie(v))+'</div>'+(v.n?'<div style="color:var(--t2);margin:-4px 0 8px">'+vfEsc(v.n)+'</div>':'')
     +(l.length?l.map(n=>noteHTML(n)).join(''):'<div style="color:var(--t2);margin-bottom:10px">Pas encore de note sur cette voie.</div>')
-    +(isLogged()?'<textarea id="nt-txt" rows="3" maxlength="1000" placeholder="ex: prise qui tourne, cotation dure…" style="font-size:16px;margin-top:6px"></textarea><button class="btn btnp gros" id="nt-ok">Envoyer la note</button>':'<button class="btn btnp gros" onclick="fermerFenetre();showAuthModal()">Me connecter pour écrire une note</button>')
-    +'<button class="btn gros" onclick="fermerFenetre()">Fermer</button>');
-  const b=document.getElementById('nt-ok');
-  if(b)b.onclick=()=>{
-    const txt=document.getElementById('nt-txt').value.trim();if(!txt){toast('Écris ta note d\'abord');return;}
-    const n={id:uid(),voie:id,lib:libVoie(v),txt,par:currentUser.name,le:new Date().toISOString()};
+    +'<div class="pills nt-p" style="margin-top:8px">'+['Prise qui tourne','Prise cassée','Prise manquante','Voie sale','Étiquette à refaire'].map(t=>'<button class="pill" type="button">'+t+'</button>').join('')+'</div>'
+    +'<label class="auth-lbl" for="nt-txt">Ce qui ne va pas</label><textarea id="nt-txt" rows="3" maxlength="1000" placeholder="ex : la 3e prise tourne" style="font-size:16px"></textarea>'
+    +(isLogged()?'':'<label class="auth-lbl" for="nt-qui">Ton prénom</label><input id="nt-qui" type="text" maxlength="30" autocomplete="given-name" style="font-size:16px;width:100%;margin-bottom:10px" value="'+vfEsc(prenomNote())+'">')
+    +'<button class="btn btnp gros" id="nt-ok">Envoyer la note</button><button class="btn gros" onclick="fermerFenetre()">Fermer</button>');
+  document.querySelectorAll('.nt-p button').forEach(b=>b.onclick=()=>{const t=document.getElementById('nt-txt');t.value=(t.value.trim()?t.value.trim()+', '+b.textContent.toLowerCase():b.textContent);});
+  document.getElementById('nt-ok').onclick=()=>{
+    const txt=document.getElementById('nt-txt').value.trim();if(!txt){toast('Écris ce qui ne va pas');return;}
+    const q=document.getElementById('nt-qui'),qui=isLogged()?currentUser.name:q.value.trim();
+    if(!qui){toast('Indique ton prénom, pour qu\'on puisse te poser une question');q.focus();return;}
+    const n={id:uid(),voie:id,lib:libVoie(v),txt,par:qui,le:new Date().toISOString()};
+    if(!isLogged()){n.accueil=1;try{localStorage.setItem('ect_prenom_note',qui);}catch(e){}}
     NOTES[n.id]=n;majRangee(NOTE+n.id,o=>Object.assign(o,n));
-    fermerFenetre();updAuthUI();refreshCurrentView();toast('Note envoyée au chef ✓');if(apres)apres();
+    fermerFenetre();updAuthUI();refreshCurrentView();toast('Note envoyée au chef ouvreur ✓');if(apres)apres();
   };
+}
+const prenomNote=()=>{try{return localStorage.getItem('ect_prenom_note')||'';}catch(e){return '';}};
+// Signaler : la corde, puis la voie, puis ce qui ne va pas.
+function signaler(c){
+  const l=c?V.filter(v=>v.c===c&&(v.s==='Actuelle'||v.s==='A démonter')).sort((a,b)=>COT.indexOf(a.cot)-COT.indexOf(b.cot)):[];
+  fenetre('<div class="auth-title">Signaler un problème</div>'+(c?'<div class="sec" style="margin-bottom:8px">Corde '+c+' : quelle voie ?</div>'
+    +(l.map(v=>{const n=nbNotes(v.id);return '<button class="lv" data-sv="'+v.id+'">'+prise({col:v.col,cot:v.cot,s:''})+'<span><b>'+nomCol(v.col)+'</b><span class="sec">'+vfEsc(v.n||'')+'</span></span>'+(n?'<span class="tag o">déjà '+n+' note'+(n>1?'s':'')+'</span>':'')+'</button>';}).join('')||'<div class="info">Aucune voie sur cette corde.</div>')
+    +'<button class="btn gros" onclick="signaler()">Autre corde</button>'
+    :'<div class="sec" style="margin-bottom:8px">Sur quelle corde ?</div><div class="gr-c">'+SECS.flatMap(s=>s.c).map(x=>'<button onclick="signaler('+x+')">'+x+'</button>').join('')+'</div>')
+    +'<button class="btn gros" onclick="fermerFenetre()">Fermer</button>');
+  document.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>ouvrirNotes(b.dataset.sv));
 }
 function cocherNote(id,on){
   if(!isChef())return refus('Réservé au chef ouvreur');
@@ -1564,16 +1623,15 @@ function cocherNote(id,on){
   majBadgeNotes();if(document.getElementById('view-notes').classList.contains('on'))rNotes();toast(on?'Note prise en compte ✓':'Note remise à traiter');
 }
 function supprNote(id){
-  const n=NOTES[id];if(!n||!(isChef()||(currentUser&&n.par===currentUser.name)))return;
+  const n=NOTES[id];if(!n||!(isChef()||(currentUser&&!n.accueil&&n.par===currentUser.name)))return;
   if(!confirm('Supprimer cette note ?'))return;
   delete NOTES[id];majRangee(NOTE+id,o=>{o.suppr=1;});fermerFenetre();majBadgeNotes();refreshCurrentView();toast('Note supprimée');
 }
 let filtreNotes='todo';
 function rNotes(){
   const el=document.getElementById('notes-liste');
-  if(!isLogged()){el.innerHTML='<div class="plan-empty">Connecte-toi pour voir les notes.</div>';return;}
-  const l=notesTriees().filter(n=>isChef()||n.par===currentUser.name),todo=l.filter(n=>!n.vu),vu=l.filter(n=>n.vu),aff=filtreNotes==='todo'?todo:vu;
-  el.innerHTML='<div style="font-size:15px;font-weight:600;margin-bottom:9px">'+(isChef()?'Notes des ouvreurs':'Mes notes')+'</div><div class="pills"><button class="pill'+(filtreNotes==='todo'?' on':'')+'" onclick="filtreNotes=\'todo\';rNotes()">'+(isChef()?'À traiter':'En attente')+' ('+todo.length+')</button><button class="pill'+(filtreNotes==='vu'?' on':'')+'" onclick="filtreNotes=\'vu\';rNotes()">Pris en compte ('+vu.length+')</button></div>'
+  const l=notesTriees().filter(n=>isChef()||(currentUser?!n.accueil&&n.par===currentUser.name:n.accueil)),todo=l.filter(n=>!n.vu),vu=l.filter(n=>n.vu),aff=filtreNotes==='todo'?todo:vu;
+  el.innerHTML='<div style="font-size:15px;font-weight:600;margin-bottom:9px">'+(isChef()?'Notes de l\'équipe et de l\'accueil':currentUser?'Mes notes':'Notes de l\'accueil')+'</div><button class="btn btnp" style="margin-bottom:12px" onclick="signaler()">Signaler un problème</button><div class="pills"><button class="pill'+(filtreNotes==='todo'?' on':'')+'" onclick="filtreNotes=\'todo\';rNotes()">'+(isChef()?'À traiter':'En attente')+' ('+todo.length+')</button><button class="pill'+(filtreNotes==='vu'?' on':'')+'" onclick="filtreNotes=\'vu\';rNotes()">Pris en compte ('+vu.length+')</button></div>'
     +(aff.map(n=>noteHTML(n,true)).join('')||'<div class="plan-empty">'+(filtreNotes==='todo'?'Rien à traiter.':'Aucune note pour l\'instant.')+'</div>');
 }
 function majBadgeNotes(){
@@ -4224,7 +4282,7 @@ function rStats(){
   // Par mois, 12 derniers mois
   const mois=[];for(let i=11;i>=0;i--){const x=new Date(+TODAY.slice(0,4),+TODAY.slice(5,7)-1-i,1),m=dateLocale(x).slice(0,7);mois.push({l:x.toLocaleDateString('fr-BE',{month:'short'}),t:x.toLocaleDateString('fr-BE',{month:'long',year:'numeric'}),o:ouvertes(m+'-01',m+'-31').length,d:demontees(m+'-01',m+'-31').length});}
   const mxM=Math.max(1,...mois.map(m=>Math.max(m.o,m.d))),bar=(n,k)=>'<i class="'+k+'" style="height:'+Math.round(n/mxM*90)+'px"><b>'+(n||'')+'</b></i>';
-  document.getElementById('ouv-chart').innerHTML='<div class="leg2"><span class="o">Ouvertes</span><span class="d">Démontées</span></div><div class="mois">'+mois.map(m=>'<div title="'+m.t+' : '+m.o+' ouvertes, '+m.d+' démontées"><div>'+bar(m.o,'o')+bar(m.d,'d')+'</div><small>'+m.l+'</small></div>').join('')+'</div>';
+  document.getElementById('ouv-chart').innerHTML='<div class="legm"><span class="o">Ouvertes</span><span class="d">Démontées</span></div><div class="mois">'+mois.map(m=>'<div title="'+m.t+' : '+m.o+' ouvertes, '+m.d+' démontées"><div>'+bar(m.o,'o')+bar(m.d,'d')+'</div><small>'+m.l+'</small></div>').join('')+'</div>';
 }
 
 // ═══════════════════════════════════════════════════════════════════
