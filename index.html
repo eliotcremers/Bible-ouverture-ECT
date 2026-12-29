@@ -3145,7 +3145,7 @@ function rPlanCartes(){
     enAttente.forEach(v=>{
       const card=document.createElement('div');card.className='plan-card';card.dataset.vid=v.id;card.style.borderLeft='4px solid #94a3b8';card.style.opacity='.8';
       card.innerHTML='<div class="pc">'+prise({col:v.col,cot:v.cot,s:''},'xl')+'<div class="plan-info"><div class="pc-t">Corde '+v.c+' '+nomCol(v.col).toLowerCase()+'</div><div class="pc-s">'+vfEsc(v.attenteNote||'à ouvrir plus tard')+'</div></div>'+menuCarte(v,'<button class="plan-action-btn reactiver">Remettre dans les rotations</button><button class="plan-action-btn del-att">Supprimer</button>')+'</div>';
-      card.querySelector('.reactiver').addEventListener('click',async()=>{delete v.enAttente;delete v.attenteNote;await saveV();all();rPlan();toast('C'+v.c+' '+v.col+' remise dans les rotations');});
+      card.querySelector('.reactiver').addEventListener('click',async()=>{delete v.enAttente;delete v.attenteNote;const a=demontageDe(v),d=a&&a.s==='Actuelle';if(d)a.s='A démonter';const p=saveV();all();rPlan();await p;toast('Corde '+v.c+' '+nomCol(v.col).toLowerCase()+' remise dans les rotations'+(d?', l\'ancienne ('+a.cot+') est à démonter':''),4000);});
       card.querySelector('.del-att').addEventListener('click',async()=>{if(confirm('Supprimer définitivement C'+v.c+' '+v.col+' ?')){V=V.filter(x=>x.id!==v.id);await saveV();all();rPlan();toast('Voie supprimée');}});
       cont.appendChild(card);
     });
