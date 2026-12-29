@@ -431,6 +431,9 @@ body:has(#view-accueil.on) #read-banner{display:none!important}#read-banner{text
 .gen-b .btn{margin:0;flex:1}.gen-b .btnp{flex:1.5}
 @media(max-width:760px){.gen-n{grid-template-columns:auto 22px auto}.gen-n p{grid-column:1/-1}.gen-v{grid-template-columns:22px minmax(0,1fr) auto;row-gap:8px}.gen-v>.gen-p{grid-column:2}.gen-v>div:nth-child(3){grid-column:2/4;grid-row:2}.gen-v>button{grid-column:3;grid-row:1}}
 .gr-c.petit{grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:5px}.gr-c.petit button{min-height:42px;font-size:17px}.gr-c button[aria-pressed=true]{background:var(--t1);color:#fff;border-color:var(--t1)}
+.pc-a{display:flex;align-items:center;gap:2px}.cadenas{width:40px;height:40px;border:0;border-radius:8px;background:none;color:var(--t2);display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation}span.cadenas{cursor:default}.cadenas[aria-pressed=true],span.cadenas{color:#c2570c}button.cadenas:hover{background:var(--s3)}
+.act-dem{margin-left:auto;display:flex;gap:6px;flex-shrink:0}.act-dem .btn{margin:0}.ic-dem{min-width:26px;height:22px;border-radius:7px;background:var(--dem);color:#fff;font:600 14px/22px var(--mono);text-align:center;padding:0 5px}
+@media(max-width:760px){.pc{grid-template-columns:62px minmax(0,1fr) auto}.act-dem{flex-direction:column}}
 </style>
 </head>
 <body>
@@ -983,7 +986,7 @@ const hideLoad=()=>{const el=document.getElementById('plan-load');if(el)el.style
 // ═══════════════════════════════════════════════════════════════════
 // STORAGE
 // ═══════════════════════════════════════════════════════════════════
-const saveV=async()=>{appliquerDroits();if(!isLogged())return;return window.storage.set(SK,'');};
+const saveV=async()=>{if(isChef())V.forEach(v=>{if(v.demDate&&v.s!=='A démonter')delete v.demDate;});appliquerDroits();if(!isLogged())return;return window.storage.set(SK,'');};
 const saveOus=async()=>{try{await window.storage.set(OK,JSON.stringify(OUS));}catch{}};
 const saveCorbeille=async()=>{try{await window.storage.set(CK,JSON.stringify(CORBEILLE));}catch{}};
 const saveIdeal=async()=>{try{await window.storage.set(IK,JSON.stringify(IDEAL_G));}catch{}};
@@ -1151,22 +1154,23 @@ function voirMur(k){
 }
 function rSalle(){const e=document.getElementById('view-salle'),m=e.querySelector('.mur'),x=m?m.scrollLeft:0;e.innerHTML=murHTML('grand');e.querySelector('.mur').scrollLeft=x;}
 // Démonter d'un coup tout ce qui est sur une ou plusieurs cordes, sauf ce qu'on décoche.
-let vid={c:new Set(),non:new Set(),re:true,ia:false};
-function ouvrirVider(c){if(!guard({chef:true}))return;vid={c:new Set(c?[c]:[]),non:new Set(),re:true,ia:false};rVider();}
+let vid={c:new Set(),non:new Set(),re:true,ia:false,date:''};
+function ouvrirVider(c){if(!guard({chef:true}))return;vid={c:new Set(c?[c]:[]),non:new Set(),re:true,ia:false,date:''};rVider();}
 const enAtt=v=>V.find(x=>x.s==='A ouvrir'&&x.enAttente&&(x.demId===v.id||(!x.demId&&x.c===v.c&&x.col===v.col)));
 function rVider(){
   const l=V.filter(v=>vid.c.has(v.c)&&(v.s==='Actuelle'||v.s==='A démonter')).sort((a,b)=>a.c-b.c||COT.indexOf(a.cot)-COT.indexOf(b.cot)),ok=l.filter(v=>!vid.non.has(v.id));
   const ov=fenetre('<div class="auth-title">Vider des cordes</div><div class="sec" style="margin-bottom:8px">Choisis les cordes, puis décoche les voies que tu gardes.</div><div class="gr-c petit">'+SECS.flatMap(s=>s.c).map(c=>'<button aria-pressed="'+vid.c.has(c)+'" data-vc="'+c+'">'+c+'</button>').join('')+'</div>'
     +l.map(v=>'<label class="ou-row at"><input type="checkbox" data-vv="'+v.id+'"'+(vid.non.has(v.id)?'':' checked')+'><span>'+libPuce(v)+' '+nomCol(v.col).toLowerCase()+'<br><span style="color:var(--t2)">'+(vid.non.has(v.id)?'reste au mur':'à démonter')+', '+v.age+' jours ('+Math.round(gr(v)*100)+' %)'+(enAtt(v)?'<br>une ouverture en '+vfEsc(enAtt(v).cot||'?')+' attend déjà à sa place'+(enAtt(v).attenteNote?' ('+vfEsc(enAtt(v).attenteNote)+')':''):'')+'</span></span></label>').join('')
-    +(l.length?'<label class="gen-o"><input type="checkbox" id="vi-re"'+(vid.re?' checked':'')+'><span><b>Rééquiper tout de suite</b><small>Je propose une nouvelle voie pour chaque voie démontée. Les autres cordes ne bougent pas.</small></span></label>'+(vid.re&&ANTHROPIC_KEY?'<label class="gen-o"><input type="checkbox" id="vi-ia"'+(vid.ia?' checked':'')+'><span><b>Avec la réflexion de l\'IA</b><small>1 à 3 minutes. Sans elle, c\'est immédiat.</small></span></label>':'')+'<button class="btn btnp gros" id="vi-ok"'+(ok.length?'':' disabled')+'>'+(vid.re?'Démonter et proposer':'Mettre à démonter')+' ('+ok.length+' voie'+(ok.length>1?'s':'')+')</button>':'')
+    +(l.length?'<label for="vi-d" style="margin-top:12px">Démontage prévu le (facultatif)</label><input type="date" id="vi-d" value="'+vid.date+'" style="font-size:16px;margin-bottom:12px"><label class="gen-o"><input type="checkbox" id="vi-re"'+(vid.re?' checked':'')+'><span><b>Rééquiper tout de suite</b><small>Je propose une nouvelle voie pour chaque voie démontée. Les autres cordes ne bougent pas.</small></span></label>'+(vid.re&&ANTHROPIC_KEY?'<label class="gen-o"><input type="checkbox" id="vi-ia"'+(vid.ia?' checked':'')+'><span><b>Avec la réflexion de l\'IA</b><small>1 à 3 minutes. Sans elle, c\'est immédiat.</small></span></label>':'')+'<button class="btn btnp gros" id="vi-ok"'+(ok.length?'':' disabled')+'>'+(vid.re?'Démonter et proposer':'Mettre à démonter')+' ('+ok.length+' voie'+(ok.length>1?'s':'')+')</button>':'')
     +'<button class="btn gros" onclick="fermerFenetre()">Annuler</button>',true);
   const refaire=f=>{const m=ov.querySelector('.mod'),y=m.scrollTop,y2=ov.scrollTop;f();rVider();const o=document.getElementById('mod-overlay');o.scrollTop=y2;o.querySelector('.mod').scrollTop=y;};
   ov.querySelectorAll('[data-vc]').forEach(b=>b.onclick=()=>refaire(()=>{const c=+b.dataset.vc;if(!vid.c.delete(c))vid.c.add(c);}));
   ov.querySelectorAll('[data-vv]').forEach(b=>b.onchange=()=>refaire(()=>{const i=b.dataset.vv;if(b.checked)vid.non.delete(i);else vid.non.add(i);}));
+  const vd=document.getElementById('vi-d');if(vd)vd.onchange=()=>{vid.date=vd.value;};
   const re=document.getElementById('vi-re');if(re)re.onchange=()=>refaire(()=>{vid.re=re.checked;});const ia=document.getElementById('vi-ia');if(ia)ia.onchange=()=>{vid.ia=ia.checked;};
   const go=document.getElementById('vi-ok');if(go)go.onclick=async()=>{
     let n=0,o=0;ok.forEach(({id})=>{const v=V.find(x=>x.id===id);if(!v||(v.s!=='Actuelle'&&v.s!=='A démonter'))return;
-      v.s='A démonter';delete v.demPlan;v.prioDem=true;delete v.demAuto;n++;                       // ta décision : une nouvelle proposition ne la remet pas en cause
+      v.s='A démonter';delete v.demPlan;v.prioDem=true;delete v.demAuto;if(vid.date)v.demDate=vid.date;n++;                       // ta décision : une nouvelle proposition ne la remet pas en cause
       if(vid.re&&!V.some(x=>x.s==='A ouvrir'&&(x.demId===v.id||(!x.demId&&x.c===v.c&&x.col===v.col)))){autoAddAOuvrir(v);o++;}});
     const cs=[...new Set(ok.map(v=>v.c))];if(vid.re)V.forEach(x=>{if(estPrevue(x)&&cs.includes(x.c))x.rush=1;});
     fermerFenetre();const p=saveV();refreshCurrentView();await p;if(vid.re&&V.some(x=>x.rush&&estPrevue(x)&&cs.includes(x.c)))return genPlanFull({cordes:cs,ia:vid.ia});toast(n+' voie'+(n>1?'s':'')+' à démonter'+(o?', '+o+' ouverture'+(o>1?'s':'')+' à coter':'')+' ✓',4500);};
@@ -1186,15 +1190,17 @@ function rAccueil(){
   const ligne=(v,t)=>'<button class="evt" onclick="'+(v.s==='A ouvrir'?'showVoiePanel':'openPopup')+'(\''+v.id+'\')">'+prise(v,'s')+'<span>'+t+' corde '+v.c+(v.s==='A ouvrir'?(v.ou?', '+vfEsc(v.ou):''):'')+(v.s==='A ouvrir'&&probleme(v)?' <span class="tag r">'+vfEsc(probleme(v))+'</span>':'')+'</span></button>';
   let jours='';
   const tard=ouv.filter(v=>v.dateCible&&v.dateCible<TODAY).filter(deMoi);
-  if(tard.length)jours+='<div class="jour tard dansauj"><b>En retard</b><div>'+tard.map(v=>ligne(v,v.s==='A ouvrir'?'Ouvrir':'Démonter')).join('')+'</div></div>';
+  const demT=dem.filter(v=>DEMD(v)&&DEMD(v)<TODAY),demA=dem.filter(v=>DEMD(v)===TODAY);
+  if(tard.length||demT.length)jours+='<div class="jour tard dansauj"><b>En retard</b><div>'+(demT.length?ligneDem(demT):'')+tard.map(v=>ligne(v,v.s==='A ouvrir'?'Ouvrir':'Démonter')).join('')+'</div></div>';
   for(let i=0,n=0;i<21&&n<6;i++){
-    const d=plusJours(TODAY,i),ev=CAL.filter(e=>e.du<=d&&d<=e.au&&(e.du===d||i===0||e.inv)),o=ouv.filter(v=>v.dateCible===d&&deMoi(v)),la=OUS.filter(x=>estDispo(x.name,d)),vd=OUS.filter(x=>vientDem(x.name,d));
-    if(i&&!ev.length&&!o.length&&!la.length&&!vd.length)continue;n++;
-    jours+='<div class="jour'+(i?'':' dansauj')+'" data-j="'+d+'"><b>'+(i===0?'Aujourd\'hui':i===1?'Demain':frJour(d))+'</b><div>'+ev.map(e=>evTag(e,d)).join('')+o.map(v=>ligne(v,'Ouvrir')).join('')
-      +(la.length||vd.length?'<div class="gens">'+vd.map(x=>'<u class="vd" style="border-color:'+x.color+'">'+vfEsc(x.name)+' démonte'+(vientDem(x.name,d)===1?'':' '+MOMENTS[vientDem(x.name,d)].c)+'</u>').join('')+la.map(x=>'<u style="background:'+x.color+'">'+vfEsc(x.name)+(momentDe(x.name,d)===1?'':' '+MOMENTS[momentDe(x.name,d)].c)+'</u>').join('')+'</div>':(!ev.length&&!o.length?'<span class="sec">Rien de prévu'+(estFerme(d)?'':', personne n\'a indiqué sa présence')+'.</span>':''))+'</div></div>';
+    const d=plusJours(TODAY,i),ev=CAL.filter(e=>e.du<=d&&d<=e.au&&(e.du===d||i===0||e.inv)),o=ouv.filter(v=>v.dateCible===d&&deMoi(v)),la=OUS.filter(x=>estDispo(x.name,d)),vd=OUS.filter(x=>vientDem(x.name,d)),dj=dem.filter(v=>DEMD(v)===d);
+    if(i&&!ev.length&&!dj.length&&!o.length&&!la.length&&!vd.length)continue;n++;
+    jours+='<div class="jour'+(i?'':' dansauj')+'" data-j="'+d+'"><b>'+(i===0?'Aujourd\'hui':i===1?'Demain':frJour(d))+'</b><div>'+ev.map(e=>evTag(e,d)).join('')+(dj.length?ligneDem(dj):'')+o.map(v=>ligne(v,'Ouvrir')).join('')
+      +(la.length||vd.length?'<div class="gens">'+vd.map(x=>'<u class="vd" style="border-color:'+x.color+'">'+vfEsc(x.name)+' démonte'+(vientDem(x.name,d)===1?'':' '+MOMENTS[vientDem(x.name,d)].c)+'</u>').join('')+la.map(x=>'<u style="background:'+x.color+'">'+vfEsc(x.name)+(momentDe(x.name,d)===1?'':' '+MOMENTS[momentDe(x.name,d)].c)+'</u>').join('')+'</div>':(!ev.length&&!o.length&&!dj.length?'<span class="sec">Rien de prévu'+(estFerme(d)?'':', personne n\'a indiqué sa présence')+'.</span>':''))+'</div></div>';
   }
   // Évents trop lointains pour la liste des jours : on les annonce quand même (3 mois)
   const dernier=[...jours.matchAll(/data-j="([\d-]+)"/g)].map(m=>m[1]).pop()||TODAY,loin=CAL.filter(e=>e.du>dernier&&e.du<=plusJours(TODAY,92)).sort((a,b)=>a.du.localeCompare(b.du)).slice(0,4);
+  jours+=[...new Set(dem.map(DEMD).filter(d=>d>dernier))].sort().slice(0,4).map(d=>'<div class="jour"><b>'+frJour(d)+'</b><div>'+ligneDem(dem.filter(v=>DEMD(v)===d))+'</div></div>').join('');
   jours+=loin.map(e=>'<div class="jour"><b>'+frJour(e.du)+'</b><div>'+evTag(e,e.du)+'</div></div>').join('');
   if(chef)jours+='<div class="jour" style="display:block"><button class="btn" onclick="gv(\'calendrier\');document.getElementById(\'ev-type\').scrollIntoView({block:\'center\'})">Ajouter une date ou un ouvreur invité</button></div>';
   const R=[],aj=(n,t,f,fort)=>{if(n)R.push('<button class="regler'+(fort?' fort':'')+'" onclick="'+f+'"><b>'+n+'</b><span>'+t+'</span></button>');},s=(n,a,b)=>n>1?b:a;
@@ -1203,7 +1209,7 @@ function rAccueil(){
     n=ouv.filter(v=>probleme(v)).length;aj(n,s(n,'ouverture pose problème','ouvertures posent problème')+'<span class="det"> (dispo, niveau ou journée trop pleine)</span>','ouvrirAttribution()',1);
     n=ouv.filter(v=>!v.cot).length;aj(n,s(n,'ouverture sans cotation','ouvertures sans cotation'),"gv('planning')");
     n=ouv.filter(v=>v.cot&&(!v.ou||!v.dateCible)&&v.ou!=='Invité').length;aj(n,s(n,'ouverture à attribuer','ouvertures à attribuer'),'ouvrirAttribution()');
-    n=dem.length;aj(n,s(n,'voie à démonter','voies à démonter'),'ouvrirDemontages()');
+    n=dem.length;aj(n,s(n,'voie à démonter','voies à démonter'),'ouvrirDemontages()',demT.length>0);
     n=V.filter(v=>isProvisoire(v)).length;aj(n,s(n,'cotation à confirmer','cotations à confirmer'),"filtrerVoies('prov')");
     n=V.filter(v=>v.s==='Actuelle'&&gr(v)>=1.5).length;aj(n,s(n,'voie trop vieille','voies trop vieilles')+'<span class="det"> (plus de 150 % d\'usure), pas encore dans les rotations</span>'+s(n,'',''),"filtrerVoies('old')");
   }else if(moi){
@@ -1218,8 +1224,8 @@ function rAccueil(){
   const suiv=ouv.filter(v=>v.dateCible>TODAY&&deMoi(v)).sort((a,b)=>a.dateCible.localeCompare(b.dateCible)),sd=suiv.length&&suiv[0].dateCible,sl=suiv.filter(v=>v.dateCible===sd);
   const carte='<section class="auj"><h2>'+(moi?'Salut '+vfEsc(moi):'Aujourd\'hui en salle')+'</h2>'
     +evA.map(e=>evTag(e,TODAY)).join('')
-    +(tard.length?'<p class="tardif">En retard</p>'+tard.map(v=>ligne(v,'Ouvrir')).join(''):'')
-    +(auj.length?'<p>À faire aujourd\'hui</p>'+auj.map(v=>ligne(v,'Ouvrir')).join(''):'<p>Rien à ouvrir aujourd\'hui.'+(sd?' Prochaine ouverture '+nomJ(sd)+' :':'')+'</p>'+sl.map(v=>ligne(v,'Ouvrir')).join(''))
+    +(tard.length||demT.length?'<p class="tardif">En retard</p>'+(demT.length?ligneDem(demT):'')+tard.map(v=>ligne(v,'Ouvrir')).join(''):'')
+    +(auj.length||demA.length?'<p>À faire aujourd\'hui</p>'+(demA.length?ligneDem(demA):'')+auj.map(v=>ligne(v,'Ouvrir')).join(''):'<p>Rien à ouvrir aujourd\'hui.'+(sd?' Prochaine ouverture '+nomJ(sd)+' :':'')+'</p>'+sl.map(v=>ligne(v,'Ouvrir')).join(''))
     +(puces.length?'<p>En salle aujourd\'hui</p><div class="gens">'+puces.join('')+'</div>':'')
     +'<div class="agir">'+(moi?'<button onclick="gv(\'verif\')">Vérifier les voies</button>'+(chef?'<button onclick="ouvrirAjout(\'ouvrir\')">Ajouter une voie</button>':'<button onclick="ouvrirDemontages()">Démontages</button>'):'<button onclick="signaler()">Signaler un problème</button><button onclick="showAuthModal()">Me connecter</button>')+'</div></section>';
   el.innerHTML=carte+murHTML('mini')+'<div class="acc"><section class="venir"><h2>'+(moi&&!chef?'Ton programme':'À venir')+'</h2>'+jours+'</section><section class="cote"><div class="areg'+(moi?'':' anon')+'">'
@@ -1250,7 +1256,7 @@ function openPopup(id){
   const b=(t,f,c)=>'<button class="btn '+(c||'')+'" onclick="'+f+'">'+t+'</button>',nn=nbNotes(id);let a='';
   if(ed&&isProvisoire(v))a+=b('Confirmer la cotation','peFaire(\'ok\')','btnv');
   if(ed&&v.s==='Actuelle')a+=b('Démonter et rouvrir','peFaire(\'dem\')')+b('Démonter seulement','peFaire(\'demseul\')');
-  if(v.s==='A démonter'&&(ed||currentUser))a+=b('Descendue','peFaire(\'desc\')','btnv')+(ed?b('Annuler le démontage','peFaire(\'garder\')'):'');
+  if(v.s==='A démonter'&&(ed||currentUser))a+=b('Descendue','peFaire(\'desc\')','btnv')+(ed?(isChef()?b('Date du démontage'+(DEMD(v)?' ('+frJour(DEMD(v))+')':''),'const i=peId;closePopup();ouvrirDateDem(i)'):'')+b('Annuler le démontage','peFaire(\'garder\')'):'');
   a+=b((currentUser?'Notes':'Signaler un problème')+(nn?' ('+nn+')':''),'const i=peId;closePopup();ouvrirNotes(i)');if(ed)a+=b('Corbeille','const i=peId;closePopup();trashVoie(i)','btnd');
   g('pe-actions').innerHTML=a;
   g('popup').style.display='block';g('overlay').style.display='block';
@@ -1437,12 +1443,33 @@ function ordreDemontages(){
   }
   return out;
 }
+const DEMD=v=>v.s==='A démonter'&&v.demDate?v.demDate:'';
+const cordesU=l=>{const c=[...new Set(l.map(v=>v.c))].sort((a,b)=>a-b);return (c.length>1?'cordes ':'corde ')+c.join(', ');};
+// Un jour de démontage tient sur une ligne : « Démonter cordes 1, 2, 3 (7 voies) »
+const ligneDem=l=>'<button class="evt" onclick="ouvrirDemontages()"><span class="ic-dem">'+l.length+'</span><span>Démonter '+cordesU(l)+' ('+l.length+' voie'+(l.length>1?'s':'')+')</span></button>';
+const demAvant=v=>{const o=V.find(o=>o.s==='A ouvrir'&&!o.enAttente&&o.dateCible&&demontageDe(o)===v);return o&&DEMD(v)&&DEMD(v)>o.dateCible?o.dateCible:'';};
+// Fixer, changer ou retirer la date d'un démontage ; en un geste pour toute la corde.
+function ouvrirDateDem(id,retour){
+  if(!guard({chef:true}))return;const v=V.find(x=>x.id===id);if(!v||v.s!=='A démonter')return;
+  const autres=V.filter(x=>x.id!==id&&x.c===v.c&&x.s==='A démonter');
+  fenetre('<div class="auth-title">Démontage prévu le</div><div class="ou-row">'+libPuce(v)+'</div><input type="date" id="dd-d" aria-label="Date du démontage" value="'+(v.demDate||'')+'" style="margin:10px 0;font-size:16px">'
+    +(autres.length?'<label class="gen-o"><input type="checkbox" id="dd-t"><span><b>Même date pour toute la corde '+v.c+'</b><small>'+autres.length+' autre'+(autres.length>1?'s':'')+' voie'+(autres.length>1?'s':'')+' à démonter</small></span></label>':'')
+    +'<button class="btn btnp gros" id="dd-ok">Enregistrer</button>'+(v.demDate?'<button class="btn gros" id="dd-non">Retirer la date</button>':'')+'<button class="btn gros" id="dd-x">Annuler</button>');
+  const fin=()=>{fermerFenetre();if(retour)ouvrirDemontages();};
+  const poser=async d=>{const t=document.getElementById('dd-t'),ids=[id].concat(t&&t.checked?autres.map(x=>x.id):[]);
+    ids.forEach(i=>{const x=V.find(y=>y.id===i);if(!x||x.s!=='A démonter')return;if(d){x.demDate=d;delete x.demPlan;}else delete x.demDate;}); // une date, c'est ta décision : une nouvelle proposition la respecte
+    const p=saveV();refreshCurrentView();fin();await p;toast(d?'Démontage prévu le '+frJour(d)+(ids.length>1?' ('+ids.length+' voies)':'')+' ✓':'Date retirée');};
+  document.getElementById('dd-x').onclick=fin;const non=document.getElementById('dd-non');if(non)non.onclick=()=>poser('');
+  document.getElementById('dd-ok').onclick=()=>{const d=document.getElementById('dd-d').value;if(!d){toast('Choisis une date');return;}poser(d);};
+}
 function ouvrirDemontages(){
-  const l=ordreDemontages();
+  const l=ordreDemontages(),dates=[...new Set(l.map(r=>DEMD(r.v)).filter(Boolean))].sort(),chef=isChef();
+  const groupes=[...dates.map(d=>[(d<TODAY?'En retard, prévu ':'')+(d===TODAY?'Aujourd\'hui':d===plusJours(TODAY,1)?'Demain':frJour(d)),l.filter(r=>DEMD(r.v)===d),d<TODAY]),[dates.length?'Sans date':'',l.filter(r=>!DEMD(r.v)),false]].filter(g=>g[1].length);
   fenetre('<div class="auth-title">Voies à démonter</div>'+(l.length?'<div class="sec" style="margin-bottom:8px">Les plus urgentes d\'abord. '+(currentUser?'Tout le monde peut en descendre : coche-la une fois que c\'est fait.':'Connecte-toi pour cocher une voie descendue.')+'</div>'
-    +l.map(r=>'<div class="ou-row"><span>'+libPuce(r.v)+'<br><span style="color:'+(r.urgent?'var(--dem)':'var(--t2)')+'">'+vfEsc(r.raison)+'</span>'+(r.avant?'<br><span style="color:var(--t2)">Son remplacement est prévu le '+frJour(r.avant)+'</span>':'')+'</span>'+(currentUser?'<button class="btn btnv" style="margin-left:auto;flex-shrink:0" data-desc="'+r.v.id+'">Descendue</button>':'')+'</div>').join(''):'<div style="color:var(--t2);margin:8px 0">Rien à démonter pour l\'instant.</div>')
+    +groupes.map(g=>(g[0]?'<div class="tit" style="margin-top:14px'+(g[2]?';color:var(--dem)':'')+'">'+g[0]+'</div>':'')+g[1].map(r=>'<div class="ou-row"><span>'+libPuce(r.v)+'<br><span style="color:'+(r.urgent?'var(--dem)':'var(--t2)')+'">'+vfEsc(r.raison)+'</span>'+(r.avant?'<br><span style="color:var(--'+(demAvant(r.v)?'dem':'t2')+')">Son remplacement est prévu le '+frJour(r.avant)+(demAvant(r.v)?', avant le démontage':'')+'</span>':'')+'</span><span class="act-dem">'+(chef?'<button class="btn" data-dd="'+r.v.id+'">'+(DEMD(r.v)?'Changer':'Date')+'</button>':'')+(currentUser?'<button class="btn btnv" data-desc="'+r.v.id+'">Descendue</button>':'')+'</span></div>').join('')).join(''):'<div style="color:var(--t2);margin:8px 0">Rien à démonter pour l\'instant.</div>')
     +(isChef()?'<button class="btn gros" onclick="ouvrirVider()">Vider une ou plusieurs cordes</button>':'')
     +'<button class="btn gros" onclick="fermerFenetre()">Fermer</button>',true);
+  document.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>ouvrirDateDem(b.dataset.dd,1));
   if(isChef()){document.querySelectorAll('[data-desc]').forEach(b=>b.onclick=()=>descendreVoie(b.dataset.desc,1));return;}
   // deux appuis, pour éviter un clic par erreur
   document.querySelectorAll('[data-desc]').forEach(b=>b.onclick=()=>{if(!b.dataset.sur){b.dataset.sur=1;b.textContent='Confirmer ?';setTimeout(()=>{delete b.dataset.sur;b.textContent='Descendue';},4000);return;}descendreVoie(b.dataset.desc,1);});
@@ -1571,7 +1598,7 @@ function rCal(){
     const coul=n=>(OUS.find(o=>o.name===n)||{color:'#6b7280'}).color,u=(n,m,dem)=>'<u'+(dem?' class="vd" style="border-color:':' style="background:')+coul(n)+'">'+vfEsc(n.slice(0,2))+({m:' ◐',a:' ◑'}[m]||'')+'</u>';
     let l,n,t='';const f=d<=TODAY?faitLe(d):{},noms=Object.keys(f).filter(Boolean);
     if(d<TODAY){l=noms.map(x=>u(x,0,!f[x].ouv.length));const a=Object.values(f).reduce((s,x)=>s+x.ouv.length,0),b=Object.values(f).reduce((s,x)=>s+x.dem.length,0);t=(a?'<small>'+a+' ouv.</small>':'')+(b?'<small>'+b+' dém.</small>':'');}
-    else{l=[...noms.filter(x=>!momentDe(x,d)&&!vientDem(x,d)).map(x=>u(x,0,!f[x].ouv.length)),...OUS.filter(o=>estDispo(o.name,d)).map(o=>u(o.name,momentDe(o.name,d))),...OUS.filter(o=>vientDem(o.name,d)).map(o=>u(o.name,vientDem(o.name,d),1))];n=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d).length;t=n?'<small>'+n+' voie'+(n>1?'s':'')+'</small>':'';}
+    else{l=[...noms.filter(x=>!momentDe(x,d)&&!vientDem(x,d)).map(x=>u(x,0,!f[x].ouv.length)),...OUS.filter(o=>estDispo(o.name,d)).map(o=>u(o.name,momentDe(o.name,d))),...OUS.filter(o=>vientDem(o.name,d)).map(o=>u(o.name,vientDem(o.name,d),1))];n=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d).length;const q=V.filter(v=>DEMD(v)===d).length;t=(n?'<small>'+n+' voie'+(n>1?'s':'')+'</small>':'')+(q?'<small>'+q+' dém.</small>':'');}
     return{sel:true,html:'<em>'+l.slice(0,6).join('')+(l.length>6?'+'+(l.length-6):'')+'</em>'+t};
   },d=>{calJour=d;rCal();},rCal);
   el.insertAdjacentHTML('beforeend','<div class="gens leg"><u style="background:var(--t2)">Plein</u> ouvre <u class="vd" style="border-color:var(--t2)">Contour</u> démonte. Jours passés : ce qui a été fait.</div>');
@@ -1582,6 +1609,7 @@ function rCal(){
     +(d<=TODAY?(()=>{const f=faitLe(d),k=Object.keys(f).sort((a,b)=>!a-!b);return k.length||d<TODAY?'<div class="tit" style="margin-top:10px">Fait ce jour-là</div>'+(k.length?k.map(n=>'<div class="ou-row"><b>'+(n?vfEsc(n):'Sans nom')+'</b><span>'+phraseFait(f[n])+'</span></div>').join(''):'<div class="sec">Rien d\'enregistré.</div>'):'';})():'')
     +(d<TODAY&&!qui.length?'':'<div class="tit" style="margin-top:10px">Disponibles pour ouvrir ('+qui.length+')</div>')+(qui.length?qui.map(o=>'<div class="ou-row"><span class="dot" style="background:'+o.color+'"></span>'+vfEsc(o.name)+' <span style="color:var(--t2)">'+MOMENTS[momentDe(o.name,d)].l.toLowerCase()+'</span><span style="margin-left:auto;color:var(--t2)">'+vs.filter(v=>v.ou===o.name).length+' / '+parJour(o.name,d)+' voies</span></div>').join(''):d<TODAY?'':'<div style="font-size:12px;color:var(--t2)">Personne.</div>')
     +(vds.length?'<div class="tit" style="margin-top:12px">Vient démonter</div>'+vds.map(o=>'<div class="ou-row"><span class="dot" style="background:'+o.color+'"></span>'+vfEsc(o.name)+' <span style="color:var(--t2)">'+MOMENTS[vientDem(o.name,d)].l.toLowerCase()+'</span></div>').join(''):'')
+    +(()=>{const q=V.filter(v=>DEMD(v)===d);return q.length?'<div class="tit" style="margin-top:12px">Démontages prévus</div>'+q.sort((a,b)=>a.c-b.c).map(v=>'<div class="ou-row">'+libPuce(v)+'</div>').join(''):'';})()
     +(vs.length?'<div class="tit" style="margin-top:12px">Ouvertures prévues</div>'+vs.map(v=>'<div class="ou-row">'+libPuce(v)+'<span style="margin-left:auto">'+vfEsc(v.ou||'personne')+(probleme(v)?' <span style="color:var(--dem)">⚠️ '+vfEsc(probleme(v))+'</span>':'')+'</span></div>').join(''):'')
     +(moi&&d>=TODAY&&!estFerme(d)?'<div class="tit" style="margin-top:12px">Je viens ouvrir</div><div class="pills">'+Object.keys(MOMENTS).map(m=>'<button class="pill'+(String(momentDe(moi,d))===m?' on':'')+'" data-cm="'+m+'">'+MOMENTS[m].l+'</button>').join('')+(estDispo(moi,d)?'<button class="pill" data-cm="">Me retirer</button>':'')+'</div><div class="tit" style="margin-top:12px">Je viens démonter</div><div class="pills">'+Object.keys(MOMENTS).map(m=>'<button class="pill'+(String(vientDem(moi,d))===m?' on':'')+'" data-cd="'+m+'">'+MOMENTS[m].l+'</button>').join('')+(vientDem(moi,d)?'<button class="pill" data-cd="">Me retirer</button>':'')+'</div>':'')+'</div>'
     +(isChef()?'<div class="fc"><div class="tit">Ajouter une date</div><div class="fg"><div><label>Type</label><select id="ev-type">'+Object.keys(EV).map(k=>'<option value="'+k+'">'+EV[k].l+'</option>').join('')+'</select></div><div><label>Titre</label><input type="text" id="ev-titre" placeholder="ex : Contest, congés, nom de l\'invité"></div><div><label>Du</label><input type="date" id="ev-du" value="'+d+'"></div><div><label>Au (inclus)</label><input type="date" id="ev-au" value="'+d+'"></div></div><button class="btn btnp" onclick="ajoutDate()">Ajouter</button><div style="font-size:13px;color:var(--t2);margin-top:7px">« Fermé » bloque les dispos et l\'attribution. Les deux autres sont affichés à toute l\'équipe.</div></div>':'');
@@ -2472,6 +2500,8 @@ function expliquerVoie(id){
     +'</div>';
 }
 function rPlan(){rPlanCartes();finPlanning();}
+const CADENAS=f=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9.500" rx="2"'+(f?' fill="currentColor"':'')+'/><path d="'+(f?'M8 11V7.500a4 4 0 0 1 8 0V11':'M8 11V7.500a4 4 0 0 1 7.600-1.700')+'"/></svg>';
+const boutonCadenas=v=>canEditVoie(v)?'<button class="cadenas lock-btn" aria-pressed="'+!!v.fige+'" aria-label="'+(v.fige?'Déverrouiller':'Verrouiller')+'" title="'+(v.fige?'Verrouillée : une nouvelle proposition n\'y touche pas':'Verrouiller cette ligne')+'">'+CADENAS(v.fige)+'</button>':v.fige?'<span class="cadenas" title="Verrouillée">'+CADENAS(1)+'</span>':'';
 function menuCarte(v,h){return '<details class="menu"><summary aria-label="Actions">⋯</summary><div><button class="plan-action-btn libre" onclick="showVoiePanel(\''+v.id+'\')">Modifier</button><button class="plan-action-btn libre" onclick="expliquerVoie(\''+v.id+'\')">Pourquoi ce choix ?</button>'+btnNote(v.id)+h+'</div></details>';}
 function rPlanCartes(){
   const aOuvrir=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente).sort(sortPlanVoies),nb=aOuvrir.length;
@@ -2490,8 +2520,8 @@ function rPlanCartes(){
     const bordCoul=v.prioDem?'#ec4899':(tresVieille?'#ea580c':'var(--dem)');
     const card=document.createElement('div');card.className='plan-card';card.style.borderLeft='4px solid '+bordCoul;
     const bandeauDem=tresVieille?'<div style="background:#ea580c;color:#fff;font-size:13px;font-weight:700;padding:2px 8px;border-radius:6px 6px 0 0">⏳ TRÈS VIEILLE ('+Math.round(gr(v)*100)+'%)</div>':'';
-    card.innerHTML='<div class="pc">'+prise({col:v.col,cot:v.cot,s:''},'xl')+'<div class="plan-info"><div class="pc-t">Corde '+v.c+' '+nomCol(v.col).toLowerCase()+(gr(v)>=1.3?' <span class="tag r">'+Math.round(gr(v)*100)+' % d\'usure</span>':'')+(v.prioDem?' <span class="tag o">prioritaire</span>':'')+'</div><div class="pc-s">Pas de réouverture prévue'+(v.ou?', ouverte par '+vfEsc(v.ou):'')+'</div></div>'
-      +menuCarte(v,'<button class="plan-action-btn done-dem">Marquer descendue</button><button class="plan-action-btn prio-dem">'+(v.prioDem?'Retirer la priorité':'Démonter en priorité')+'</button><button class="plan-action-btn add-ouv">Prévoir une réouverture</button><button class="plan-action-btn del-dem">Annuler le démontage</button>')+'</div>';
+    card.innerHTML='<div class="pc">'+prise({col:v.col,cot:v.cot,s:''},'xl')+'<div class="plan-info"><div class="pc-t">Corde '+v.c+' '+nomCol(v.col).toLowerCase()+(gr(v)>=1.3?' <span class="tag r">'+Math.round(gr(v)*100)+' % d\'usure</span>':'')+(v.prioDem?' <span class="tag o">prioritaire</span>':'')+'</div><div class="pc-s">'+(DEMD(v)?'<span class="tag'+(DEMD(v)<TODAY?' r':'')+'">démontage '+frJour(DEMD(v))+'</span> ':'')+'Pas de réouverture prévue'+(v.ou?', ouverte par '+vfEsc(v.ou):'')+'</div></div>'
+      +menuCarte(v,'<button class="plan-action-btn done-dem">Marquer descendue</button>'+(isChef()?'<button class="plan-action-btn libre" onclick="ouvrirDateDem(\''+v.id+'\')">Date du démontage</button>':'')+'<button class="plan-action-btn prio-dem">'+(v.prioDem?'Retirer la priorité':'Démonter en priorité')+'</button><button class="plan-action-btn add-ouv">Prévoir une réouverture</button><button class="plan-action-btn del-dem">Annuler le démontage</button>')+'</div>';
     card.querySelector('.prio-dem').addEventListener('click',async()=>{
       if(v.prioDem)delete v.prioDem;else v.prioDem=true;
       await saveV();rPlan();
@@ -2542,8 +2572,8 @@ function rPlanCartes(){
     } else if(urg.niv>0){
       bandeau='<div style="background:'+urg.c+';color:#fff;font-size:13px;font-weight:700;padding:2px 8px;border-radius:6px 6px 0 0;display:flex;align-items:center;gap:5px">'+(urg.niv===3?'⚡':urg.niv===2?'🔴':'⏳')+' '+urg.txt+'</div>';
     }
-    card.innerHTML='<div class="pc">'+(isFige?prise({col:v.col,cot:v.cot,s:''},'xl'):'<select class="cot-sel prise xl" style="'+styleCol(v.col)+'" aria-label="Cotation"><option value="">?</option>'+cotOptions+(actuelle?'<option value="__DEM__">Démonter sans rouvrir</option>':'')+'</select>')+'<div class="plan-info"><div class="pc-t">Corde '+v.c+' '+nomCol(v.col).toLowerCase()+(alerteProche?' <span class="tag r">trop proche du '+alerteProche+' de la corde</span>':urg.niv===2?' <span class="tag r">comble un manque</span>':urg.niv===1?' <span class="tag o">ancienne très usée</span>':'')+(isFige?' <span class="tag">verrouillée</span>':'')+(nbNotes(v.id)?' <span class="tag o">'+nbNotes(v.id)+' note'+(nbNotes(v.id)>1?'s':'')+'</span>':'')+'</div><div class="pc-s">'+(actuelle?'remplace '+prise(actuelle.s==='A démonter'?{col:actuelle.col,cot:actuelle.cot,s:''}:actuelle,'s')+(actuelle.c!==v.c?' de la corde '+actuelle.c:'')+' de '+actuelle.age+' jours'+(actuelle.prioDem?' <span class="tag o">démontage prioritaire</span>':''):'corde libre, rien à démonter')+'</div></div>'
-      +menuCarte(v,((actuelle&&actuelle.s==='A démonter')?'<button class="plan-action-btn done-old">Ancienne voie descendue</button><button class="plan-action-btn prio-dem-ouv">'+(actuelle.prioDem?'Retirer la priorité de démontage':'Démonter l\'ancienne en priorité')+'</button>':'')+'<button class="plan-action-btn lock-btn">'+(isFige?'Déverrouiller':'Verrouiller')+'</button><button class="plan-action-btn regen-btn">Proposer une autre cotation</button><button class="plan-action-btn attente-btn">Mettre en attente</button><button class="plan-action-btn del">Retirer des rotations</button>')+'</div><div class="plan-footer"></div>';
+    card.innerHTML='<div class="pc">'+(isFige?prise({col:v.col,cot:v.cot,s:''},'xl'):'<select class="cot-sel prise xl" style="'+styleCol(v.col)+'" aria-label="Cotation"><option value="">?</option>'+cotOptions+(actuelle?'<option value="__DEM__">Démonter sans rouvrir</option>':'')+'</select>')+'<div class="plan-info"><div class="pc-t">Corde '+v.c+' '+nomCol(v.col).toLowerCase()+(alerteProche?' <span class="tag r">trop proche du '+alerteProche+' de la corde</span>':urg.niv===2?' <span class="tag r">comble un manque</span>':urg.niv===1?' <span class="tag o">ancienne très usée</span>':'')+''+(nbNotes(v.id)?' <span class="tag o">'+nbNotes(v.id)+' note'+(nbNotes(v.id)>1?'s':'')+'</span>':'')+'</div><div class="pc-s">'+(actuelle?'remplace '+prise(actuelle.s==='A démonter'?{col:actuelle.col,cot:actuelle.cot,s:''}:actuelle,'s')+(actuelle.c!==v.c?' de la corde '+actuelle.c:'')+' de '+actuelle.age+' jours'+(DEMD(actuelle)?' <span class="tag'+(demAvant(actuelle)||DEMD(actuelle)<TODAY?' r':'')+'">démontage '+frJour(DEMD(actuelle))+(demAvant(actuelle)?', après l\'ouverture':'')+'</span>':'')+(actuelle.prioDem?' <span class="tag o">démontage prioritaire</span>':''):'corde libre, rien à démonter')+'</div></div>'
+      +'<div class="pc-a">'+boutonCadenas(v)+menuCarte(v,((actuelle&&actuelle.s==='A démonter')?'<button class="plan-action-btn done-old">Ancienne voie descendue</button>'+(isChef()?'<button class="plan-action-btn libre" onclick="ouvrirDateDem(\''+actuelle.id+'\')">Date du démontage</button>':'')+'<button class="plan-action-btn prio-dem-ouv">'+(actuelle.prioDem?'Retirer la priorité de démontage':'Démonter l\'ancienne en priorité')+'</button>':'')+'<button class="plan-action-btn lock-btn">'+(isFige?'Déverrouiller':'Verrouiller')+'</button><button class="plan-action-btn regen-btn">Proposer une autre cotation</button><button class="plan-action-btn attente-btn">Mettre en attente</button><button class="plan-action-btn del">Retirer des rotations</button>')+'</div></div><div class="plan-footer"></div>';
     const cotSel=card.querySelector('.cot-sel');if(cotSel)cotSel.addEventListener('change',async e=>{
       if(!guard({voie:v})){rPlan();return;}
       if(e.target.value==='__DEM__'){
@@ -2584,11 +2614,11 @@ function rPlanCartes(){
       toast('C'+v.c+' '+v.col+' mise en attente ⏸');
     });
     // Bouton cadenas — figer/défiger la ligne
-    card.querySelector('.lock-btn').addEventListener('click',async()=>{
-      v.fige=!v.fige;
+    card.querySelectorAll('.lock-btn').forEach(lb=>lb.addEventListener('click',async()=>{
+      if(!guard({voie:v}))return;v.fige=!v.fige;
       await saveV();rPlan();
-      toast(v.fige?'C'+v.c+' '+v.col+' figé 🔒':'C'+v.c+' '+v.col+' défigé 🔓');
-    });
+      toast('Corde '+v.c+' '+nomCol(v.col).toLowerCase()+(v.fige?' verrouillée':' déverrouillée'));
+    }));
     card.querySelector('.regen-btn').addEventListener('click',()=>{
       if(v.fige){toast('Ligne figée 🔒 — déverrouille dabord');return;}
       regenLigne(v.id);
@@ -3220,9 +3250,9 @@ function printPlan(){
   const PRIO_BG='#f9a8d4'; // rose fluo pour les démontages prioritaires (+ étoile devant la corde)
   let rows='';
   // Lignes de démontage seul EN PREMIER (priorité démonteur)
-  demSeuls.forEach(v=>{const tv=gr(v)>=1.3;const prio=!!v.prioDem;const bg=prio?PRIO_BG:(tv?'#ea580c14':'');rows+='<tr'+(bg?' class="tinted" style="--rbg:'+bg+'"':'')+'><td style="text-align:center;font-weight:700;font-family:monospace">'+(prio?'<span style="color:#db2777">★</span> ':'')+'C'+v.c+'</td><td>'+dot(v.col)+v.col+'</td><td style="font-family:monospace;color:#c00;font-weight:600">'+(v.cot||'—')+'</td><td style="text-align:center;color:#aaa;font-size:16px">→</td><td style="font-weight:700;color:#c00;font-size:12px;letter-spacing:.05em">'+(tv?'<span style="display:inline-block;background:#ea580c;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact">TRÈS VIEILLE</span> ':'')+'DÉMONTAGE</td>'+ouCell(v)+comCell(v)+'<td style="font-size:11px;color:#aaa">□ ___________</td></tr>';});
+  demSeuls.forEach(v=>{const tv=gr(v)>=1.3;const prio=!!v.prioDem;const bg=prio?PRIO_BG:(tv?'#ea580c14':'');rows+='<tr'+(bg?' class="tinted" style="--rbg:'+bg+'"':'')+'><td style="text-align:center;font-weight:700;font-family:monospace">'+(prio?'<span style="color:#db2777">★</span> ':'')+'C'+v.c+'</td><td>'+dot(v.col)+v.col+'</td><td style="font-family:monospace;color:#c00;font-weight:600">'+(v.cot||'—')+'</td><td style="text-align:center;color:#aaa;font-size:16px">→</td><td style="font-weight:700;color:#c00;font-size:12px;letter-spacing:.05em">'+(tv?'<span style="display:inline-block;background:#ea580c;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact">TRÈS VIEILLE</span> ':'')+'DÉMONTAGE'+(DEMD(v)?' le '+DEMD(v).split('-').reverse().slice(0,2).join('/'):'')+'</td>'+ouCell(v)+comCell(v)+'<td style="font-size:11px;color:#aaa">□ ___________</td></tr>';});
   // Puis les ouvertures
-  aOuvrir.forEach(v=>{const actuelle=demontageDe(v);const u=urgenceVoie(v);const prio=!!(actuelle&&actuelle.prioDem);const bg=prio?PRIO_BG:(u.niv>0?u.c+'14':'');const demLabel=actuelle?((actuelle.c!==v.c||actuelle.col!==v.col)?('C'+actuelle.c+' '+actuelle.col+' '+actuelle.cot):actuelle.cot):'—';rows+='<tr'+(bg?' class="tinted" style="--rbg:'+bg+'"':'')+'><td style="text-align:center;font-weight:700;font-family:monospace">'+(prio?'<span style="color:#db2777">★</span> ':'')+'C'+v.c+'</td><td>'+dot(v.col)+v.col+'</td><td style="font-family:monospace;color:#c00;font-weight:600">'+demLabel+'</td><td style="text-align:center;color:#aaa;font-size:16px">→</td><td style="font-family:monospace;color:#060;font-weight:700;font-size:14px">'+urgTag(u)+(v.cot||'<span style="color:#a60;font-size:11px">À définir</span>')+'</td>'+ouCell(v)+comCell(v)+(v.dateCible?'<td style="font-size:12px;font-family:monospace">'+v.dateCible.split('-').reverse().join('/')+'</td>':'<td style="font-size:11px;color:#aaa">□ ___________</td>')+'</tr>';});
+  aOuvrir.forEach(v=>{const actuelle=demontageDe(v);const u=urgenceVoie(v);const prio=!!(actuelle&&actuelle.prioDem);const bg=prio?PRIO_BG:(u.niv>0?u.c+'14':'');const demLabel=actuelle?((actuelle.c!==v.c||actuelle.col!==v.col)?('C'+actuelle.c+' '+actuelle.col+' '+actuelle.cot):actuelle.cot):'—';rows+='<tr'+(bg?' class="tinted" style="--rbg:'+bg+'"':'')+'><td style="text-align:center;font-weight:700;font-family:monospace">'+(prio?'<span style="color:#db2777">★</span> ':'')+'C'+v.c+'</td><td>'+dot(v.col)+v.col+'</td><td style="font-family:monospace;color:#c00;font-weight:600">'+demLabel+(actuelle&&DEMD(actuelle)?'<div style="font:11px Arial,sans-serif;color:#444">le '+DEMD(actuelle).split('-').reverse().slice(0,2).join('/')+'</div>':'')+'</td><td style="text-align:center;color:#aaa;font-size:16px">→</td><td style="font-family:monospace;color:#060;font-weight:700;font-size:14px">'+urgTag(u)+(v.cot||'<span style="color:#a60;font-size:11px">À définir</span>')+'</td>'+ouCell(v)+comCell(v)+(v.dateCible?'<td style="font-size:12px;font-family:monospace">'+v.dateCible.split('-').reverse().join('/')+'</td>':'<td style="font-size:11px;color:#aaa">□ ___________</td>')+'</tr>';});
   let frame=document.getElementById('print-frame');if(frame)frame.remove();
   frame=document.createElement('iframe');frame.id='print-frame';frame.style.cssText='position:fixed;top:0;left:0;width:100%;height:100%;border:none;z-index:9999;background:white';
   document.body.appendChild(frame);
