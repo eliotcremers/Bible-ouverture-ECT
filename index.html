@@ -465,6 +465,11 @@ body:has(#view-accueil.on) #read-banner{display:none!important}#read-banner{text
 .pp-l{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--t2);margin-top:10px}.pp-l span{display:inline-flex;align-items:center;gap:7px}.pp-l i{width:18px;height:14px;border-radius:7px;background:#1f6fd0}.pp-l .a{box-shadow:0 0 0 1.5px #fff,0 0 0 3px #14252b}.pp-l .b{background:none;border:2px dashed #1f6fd0}.pp-l .c{opacity:.45}.pp-l .d{background:#b3261e;border-radius:4px}
 .pp-d{border-top:1px solid var(--b1);margin-top:12px;padding-top:10px}.pp-r{display:flex;align-items:center;gap:9px;margin-top:6px;font-size:14px}.pp-d .gen-v{margin-top:10px}
 @media(max-width:900px){.pp{display:block}.pp-m{position:static;max-height:none;overflow:visible;padding:0}.pp-g .gen-c1 u{display:inline}.pp-m .gen-c1 u{display:none}.pp-m .pp-d{display:block}.pp-m .pp-r{margin-top:6px}.pp-w .prise{height:28px;font-size:14px}.mur.pp-w{gap:14px 4px}.pp-w .corde{padding:5px .5px 0}.pp-o{position:sticky;top:-10px;z-index:2;margin:0 0 10px;box-shadow:0 0 0 8px var(--s1)}}
+.eq-n{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;white-space:nowrap}.eq-n i{width:10px!important;height:10px!important;border:0!important;border-radius:50%;display:inline-block!important}.eq-n.rien{color:var(--dem)}.sm-l>.eq-n{margin-left:auto}.sm-l>.eq-n+.eq-n{margin-left:0}
+.sm-j.eq h4{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.eq-q{display:inline-flex;gap:12px;margin-left:auto;color:var(--t1)}
+.eq-b{margin-top:8px;font-size:14px}.eq-b b{font-weight:600}.eq-b i{display:block;height:7px;border-radius:4px;background:var(--b1);margin-top:5px;overflow:hidden}.eq-b u{display:block;height:100%;background:#1d6a40}
+.eq-f{margin-top:10px}.eq-f summary{cursor:pointer;min-height:32px;font-weight:600;color:#1d6a40}.eq-s{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;background:#fdf0d2;border-radius:12px;padding:10px 14px;margin:10px 0 12px}.eq-s .btn{margin:0}
+.deux{display:block;font-size:13px;color:#0b5563;font-weight:600}
 </style>
 </head>
 <body>
@@ -1017,7 +1022,7 @@ const hideLoad=()=>{const el=document.getElementById('plan-load');if(el)el.style
 // ═══════════════════════════════════════════════════════════════════
 // STORAGE
 // ═══════════════════════════════════════════════════════════════════
-const saveV=async()=>{if(isChef())V.forEach(v=>{if((v.demDate||v.demQui)&&v.s!=='A démonter'){delete v.demDate;delete v.demQui;}if(v.rep&&v.s!=='A ouvrir'&&v.s!=='A démonter'||v.sansAuto&&v.s!=='A ouvrir'&&v.s!=='A démonter'){delete v.rep;delete v.repLe;delete v.sansAuto;}if(v.sansAuto&&(v.dateCible||v.demDate))delete v.sansAuto;});appliquerDroits();if(!isLogged())return;return window.storage.set(SK,'');};
+const saveV=async()=>{if(isChef())V.forEach(v=>{if((v.demDate||v.demQui)&&v.s!=='A démonter'){delete v.demDate;delete v.demQui;}if(v.rep&&v.s!=='A ouvrir'&&v.s!=='A démonter'||v.sansAuto&&v.s!=='A ouvrir'&&v.s!=='A démonter'){delete v.rep;delete v.repLe;delete v.sansAuto;}if(v.sansAuto&&(v.s==='A ouvrir'?v.dateCible:v.demDate))delete v.sansAuto;});appliquerDroits();if(!isLogged())return;return window.storage.set(SK,'');};
 const saveOus=async()=>{try{await window.storage.set(OK,JSON.stringify(OUS));}catch{}};
 const saveCorbeille=async()=>{try{await window.storage.set(CK,JSON.stringify(CORBEILLE));}catch{}};
 const saveIdeal=async()=>{try{await window.storage.set(IK,JSON.stringify(IDEAL_G));}catch{}};
@@ -1193,7 +1198,7 @@ function rVider(){
   const l=V.filter(v=>vid.c.has(v.c)&&(v.s==='Actuelle'||v.s==='A démonter')).sort((a,b)=>a.c-b.c||COT.indexOf(a.cot)-COT.indexOf(b.cot)),ok=l.filter(v=>!vid.non.has(v.id));
   const ov=fenetre('<div class="auth-title">Vider des cordes</div><div class="sec" style="margin-bottom:8px">Choisis les cordes, puis décoche les voies que tu gardes.</div><div class="gr-c petit">'+SECS.flatMap(s=>s.c).map(c=>'<button aria-pressed="'+vid.c.has(c)+'" data-vc="'+c+'">'+c+'</button>').join('')+'</div>'
     +l.map(v=>'<label class="ou-row at"><input type="checkbox" data-vv="'+v.id+'"'+(vid.non.has(v.id)?'':' checked')+'><span>'+libPuce(v)+' '+nomCol(v.col).toLowerCase()+'<br><span style="color:var(--t2)">'+(vid.non.has(v.id)?'reste au mur':'à démonter')+', '+v.age+' jours ('+Math.round(gr(v)*100)+' %)'+(enAtt(v)?'<br>une ouverture en '+vfEsc(enAtt(v).cot||'?')+' attend déjà à sa place'+(enAtt(v).attenteNote?' ('+vfEsc(enAtt(v).attenteNote)+')':''):'')+'</span></span></label>').join('')
-    +(l.length?'<label for="vi-d" style="margin-top:12px">Démontage prévu le (facultatif)</label>'+pillsJours('vi-d',estVen,4,vid.date)+'<input type="date" id="vi-d" value="'+vid.date+'" style="font-size:16px;margin-bottom:12px">'+(vid.date?'<div class="tit" style="margin-bottom:6px">Par qui (facultatif)</div>'+pillsQui(vid.qui)+'<div style="height:12px"></div>':'')+'<label class="gen-o"><input type="checkbox" id="vi-re"'+(vid.re?' checked':'')+'><span><b>Rééquiper tout de suite</b><small>Je propose une nouvelle voie pour chaque voie démontée. Les autres cordes ne bougent pas.</small></span></label>'+'<button class="btn btnp gros" id="vi-ok"'+(ok.length?'':' disabled')+'>'+(vid.re?'Démonter et proposer':'Mettre à démonter')+' ('+ok.length+' voie'+(ok.length>1?'s':'')+')</button>'+(vid.re&&ANTHROPIC_KEY?'<div class="gen-s">Immédiat et gratuit, sans IA.</div><button class="btn gros" id="vi-ok-ia"'+(ok.length?'':' disabled')+'>Démonter et proposer avec l\'IA</button><div class="gen-s">1 à 3 minutes, utilise ta clé API.</div>':''):'')
+    +(l.length?'<label for="vi-d" style="margin-top:12px">Démontage prévu le (facultatif)</label>'+pillsJours('vi-d',estVen,4,vid.date)+'<input type="date" id="vi-d" value="'+vid.date+'" style="font-size:16px;margin-bottom:12px">'+(vid.date?'<div class="tit" style="margin-bottom:6px">Par qui (facultatif)</div>'+pillsQui(vid.qui)+'<div class="gen-s" style="text-align:left;margin-bottom:0">À plusieurs, chacun reçoit ses cordes.</div>'+'<div style="height:12px"></div>':'')+'<label class="gen-o"><input type="checkbox" id="vi-re"'+(vid.re?' checked':'')+'><span><b>Rééquiper tout de suite</b><small>Je propose une nouvelle voie pour chaque voie démontée. Les autres cordes ne bougent pas.</small></span></label>'+'<button class="btn btnp gros" id="vi-ok"'+(ok.length?'':' disabled')+'>'+(vid.re?'Démonter et proposer':'Mettre à démonter')+' ('+ok.length+' voie'+(ok.length>1?'s':'')+')</button>'+(vid.re&&ANTHROPIC_KEY?'<div class="gen-s">Immédiat et gratuit, sans IA.</div><button class="btn gros" id="vi-ok-ia"'+(ok.length?'':' disabled')+'>Démonter et proposer avec l\'IA</button><div class="gen-s">1 à 3 minutes, utilise ta clé API.</div>':''):'')
     +'<button class="btn gros" onclick="fermerFenetre()">Annuler</button>',true);
   const refaire=f=>{const m=ov.querySelector('.mod'),y=m.scrollTop,y2=ov.scrollTop;f();rVider();const o=document.getElementById('mod-overlay');o.scrollTop=y2;o.querySelector('.mod').scrollTop=y;};
   ov.querySelectorAll('[data-vc]').forEach(b=>b.onclick=()=>refaire(()=>{const c=+b.dataset.vc;if(!vid.c.delete(c))vid.c.add(c);}));
@@ -1462,6 +1467,7 @@ function probleme(v){
   if(d&&!estDispo(v.ou,d))return v.ou+' pas dispo';
   if(v.cot&&limiteLe(v.ou,d||TODAY)&&!saitOuvrir(v.ou,v,d||TODAY))return 'hors limitation de '+v.ou;
   if(d&&!v.choix&&!tient(v.ou,d,prevues(v.ou,d).filter(x=>x.cot)))return 'journée trop chargée pour '+v.ou;
+  if(d&&d>=TODAY&&!v.choix){const r=placerCordes(tachesCordes(d)),x=r.ok?null:r.bad.find(p=>p.some(t=>t.id===v.id));if(x)return direGene([x]);}
   return '';
 }
 
@@ -1522,13 +1528,16 @@ function rProgramme(){
   let alerte='';if(n&&!inv&&choisies.length){const demi=prg.mo!=='1'||nb>=4,p=ficheLe(n,d).parJour,max=p>0?p:VOIES_JOUR_DEFAUT,lim=demi?Math.ceil(max/2):max,ch=choisies.filter(v=>v.cot).reduce((t,v)=>t+poidsVoie(n,v.cot),0);
     if(choisies.length>lim||ch>(demi?2:3))alerte='C\'est beaucoup pour '+n+(prg.mo!=='1'?' en une demi-journée':nb>=4?' avec '+nb+' démontages':' en une journée')+'.';}
   const dur=choisies.filter(v=>!sait(v));if(dur.length)alerte+=(alerte?' ':'')+(dur.length>1?dur.map(v=>v.cot).join(', ')+' sont':dur[0].cot+' est')+' hors de son niveau.';
+  const gen=(()=>{if(!n)return '';const ids=new Set([...prg.o,...prg.de]),av=[n,...prg.avec],mm=k=>(k==='o'?prg.mo:prg.md)||1,t=[...tachesCordes(d,new Set([...ids,...prg.o0,...prg.de0])),...ouv.filter(v=>prg.o.has(v.id)).map(v=>({id:v.id,q:[n],k:'o',c:v.c,m:mm('o')})),...dem.filter(v=>prg.de.has(v.id)).map(v=>({id:v.id,q:av,k:'d',c:v.c,m:av.length>1?1:mm('d')}))],r=placerCordes(t);return r.ok?'':direGene(r.bad);})();
+  if(gen)alerte+=(alerte?' ':'')+'Ça se gêne : '+gen+'.';
   const ov=fenetre('<div class="auth-title">Qui fait quoi</div><div class="fg"><div><label for="pg-n">Qui</label><select id="pg-n"><option value="">Choisir…</option>'+[...OUS.map(o=>o.name),'Invité'].map(x=>'<option'+(x===n?' selected':'')+'>'+e(x)+'</option>').join('')+'</select></div><div><label for="pg-d">Quel jour</label><input type="date" id="pg-d" min="'+TODAY+'" value="'+d+'"></div></div>'
     +'<div class="pg-j"><button class="btn" data-pj="-1" aria-label="Mardi ou vendredi précédent"'+(d<=TODAY?' disabled':'')+'>◀</button><b>'+new Date(d+'T12:00').toLocaleDateString('fr-BE',{weekday:'long',day:'numeric',month:'long'})+'</b><button class="btn" data-pj="1" aria-label="Mardi ou vendredi suivant">▶</button></div>'
     +(ferme?'<div class="gen-mot">La salle est fermée ce jour-là.</div>':!estMV(d)?'<div class="sec" style="margin-top:6px">Exception : ni un mardi, ni un vendredi.</div>':'')
     +(!n?'<div class="sec" style="margin:10px 0">Choisis quelqu\'un pour décider de sa journée.</div>':
       '<div class="tit" style="margin-top:14px">Ouvrir</div>'+(inv?'':mom('mo',prg.mo))+(inv||prg.mo?(lo.length?bloc(lo,'po',prg.o,infoO,ro,2):'<div class="sec">Aucune ouverture dans les rotations.</div>'):'')
-      +(alerte?'<div class="gen-mot" style="margin-top:8px">'+e(alerte)+'</div>':'')
-      +(inv?'':'<div class="tit" style="margin-top:18px">Démonter</div>'+mom('md',prg.md)+(prg.md?(ld.length?(ld.filter(v=>rd(v)<3).length>1?'<button class="btn" id="pg-tout" style="margin:8px 0 2px">'+(ld.filter(v=>rd(v)<3).every(v=>prg.de.has(v.id))?'Tout décocher':'Tout cocher')+'</button>':'')+bloc(ld,'pd',prg.de,infoD,rd,3):'<div class="sec">Rien à démonter.</div>')+(nb?'<div class="tit" style="margin-top:14px">Démonte avec</div><div class="pills">'+OUS.filter(o=>o.name!==n).sort((a,b)=>(prg.avec.has(b.name)-prg.avec.has(a.name))||(!!vientDem(b.name,d)-!!vientDem(a.name,d))||(b.name===currentUser.name)-(a.name===currentUser.name)).map(o=>'<button class="pill'+(prg.avec.has(o.name)?' on':'')+'" data-pa="'+e(o.name)+'">'+e(o.name)+'</button>').join('')+'</div>':''):'')))
+      
+      +(inv?'':'<div class="tit" style="margin-top:18px">Démonter</div>'+mom('md',prg.md)+(prg.md?(ld.length?(ld.filter(v=>rd(v)<3).length>1?'<button class="btn" id="pg-tout" style="margin:8px 0 2px">'+(ld.filter(v=>rd(v)<3).every(v=>prg.de.has(v.id))?'Tout décocher':'Tout cocher')+'</button>':'')+bloc(ld,'pd',prg.de,infoD,rd,3):'<div class="sec">Rien à démonter.</div>')+(nb?'<div class="tit" style="margin-top:14px">Partager avec</div><div class="sec" style="margin-bottom:6px">Chacun reçoit ses cordes, jamais la même.</div><div class="pills">'+OUS.filter(o=>o.name!==n).sort((a,b)=>(prg.avec.has(b.name)-prg.avec.has(a.name))||(!!vientDem(b.name,d)-!!vientDem(a.name,d))||(b.name===currentUser.name)-(a.name===currentUser.name)).map(o=>'<button class="pill'+(prg.avec.has(o.name)?' on':'')+'" data-pa="'+e(o.name)+'">'+e(o.name)+'</button>').join('')+'</div>':''):'')))
+    +(n&&alerte?'<div class="gen-mot" style="margin-top:12px">'+e(alerte)+'</div>':'')
     +'<div class="gen-b"><button class="btn btnp gros" id="pg-ok"'+(n&&!ferme&&prgChange()?'':' disabled')+'>Enregistrer</button><button class="btn gros" onclick="fermerFenetre()">Fermer</button></div>',true);
   const re=f=>{const m=ov.querySelector('.mod'),y=m.scrollTop,y2=ov.scrollTop;f();rProgramme();const o=document.getElementById('mod-overlay');o.scrollTop=y2;o.querySelector('.mod').scrollTop=y;},$=i=>document.getElementById(i),tous=(s,f)=>ov.querySelectorAll(s).forEach(f);
   const quitter=f=>{if(prgChange()&&!confirm('Tes choix pour '+prg.n+' ne sont pas enregistrés. Continuer quand même ?')){rProgramme();return;}f();chargerPrg();rProgramme();};
@@ -1557,7 +1566,8 @@ async function enregistrerPrg(){
 }
 // Date + équipe d'un démontage. Ceux qui n'étaient pas notés présents le deviennent.
 function prevoirDem(ids,d,qui,moment){
-  ids.forEach(id=>{const v=V.find(x=>x.id===id);if(!v||v.s!=='A démonter')return;v.demDate=d;delete v.demPlan;if(qui.length)v.demQui=qui.slice();else delete v.demQui;});
+  const ens=new Set(ids),part=partager(ids.map(i=>V.find(x=>x.id===i)).filter(v=>v&&v.s==='A démonter'),qui,d,tachesCordes(d,ens));
+  ids.forEach(id=>{const v=V.find(x=>x.id===id);if(!v||v.s!=='A démonter')return;v.demDate=d;delete v.demPlan;const q=part.get(id)||[];if(q.length)v.demQui=q.slice();else delete v.demQui;});
   if(ids.length&&!estFerme(d))qui.forEach(n=>{if(!vientDem(n,d))mettreDispo(n,[d],moment||'1',1);});
 }
 // Ce qui est prévu pour quelqu'un un jour donné, en une phrase
@@ -1613,7 +1623,7 @@ function descendreVoie(ids,liste){
   const prevus=[...new Set(l.flatMap(demQui))],j=l.map(DEMD).find(x=>x&&x<=TODAY)||TODAY,la=OUS.filter(o=>prevus.includes(o.name)||vientDem(o.name,j)),n=[...la,...OUS.filter(o=>!la.includes(o))].map(o=>o.name),choix=new Set(prevus);
   fenetre('<div class="auth-title">'+(l.length>1?'Qui les a descendues ?':'Qui l\'a descendue ?')+'</div>'+(l.length>1?'<div class="sec" style="margin-bottom:8px">'+l.length+' voies, '+cordesU(l)+'</div>':'<div class="ou-row">'+libPuce(l[0])+'</div>')+'<label for="dq-d">Quel jour</label><input type="date" id="dq-d" max="'+TODAY+'" value="'+j+'" style="margin:4px 0 12px"><div class="pills">'+n.map(x=>'<button class="pill'+(choix.has(x)?' on':'')+'" data-pq="'+vfEsc(x)+'">'+vfEsc(x)+'</button>').join('')+'</div><div class="aide">Une ou plusieurs personnes. Personne de coché = « sans nom ».</div><button class="btn btnp gros" style="margin-top:12px" id="dq-ok">'+(l.length>1?'Tout marquer descendu':'Marquer descendue')+'</button><button class="btn gros" id="dq-non">Annuler</button>');
   brancherQui(choix);document.getElementById('dq-non').onclick=()=>{fermerFenetre();if(liste)ouvrirDemontages();};
-  document.getElementById('dq-ok').onclick=()=>{const x=document.getElementById('dq-d').value,d=x&&x<=TODAY?x:TODAY;fermerFenetre();marquerDemontee(ids,[...choix].join(' + '),d,liste);};
+  document.getElementById('dq-ok').onclick=()=>{const x=document.getElementById('dq-d').value,d=x&&x<=TODAY?x:TODAY;fermerFenetre();marquerDemontee(ids,l.length>1&&prevus.length>1&&memeSet(choix,new Set(prevus))?v=>demQui(v).join(' + '):[...choix].join(' + '),d,liste);};
 }
 
 let dispoDem=0;
@@ -1849,36 +1859,65 @@ const PROCHE=2;
 const voisin=(v,l)=>{const c=[...new Set(l.map(x=>x.c))].filter(c=>Math.abs(c-v.c)<=PROCHE).sort((a,b)=>Math.abs(a-v.c)-Math.abs(b-v.c))[0];return c===undefined?'':'<br><span class="vois">'+(c===v.c?'même corde':(Math.abs(c-v.c)>1?'tout près de':'juste à côté de')+' la corde '+c)+'</span>';};
 const lundiDe=d=>plusJours(d,-((jourSem(d)+6)%7));
 let semN=0,semQui='';
+const quand=v=>v.s==='A ouvrir'?v.dateCible||'':DEMD(v)||'';                 // une voie au démontage peut garder une vieille date d'ouverture
+const tachesDu=d=>V.filter(v=>(v.s==='A ouvrir'&&!v.enAttente||v.s==='A démonter')&&quand(v)===d);
+function carteEquipe(d){
+  const e=vfEsc,T=tachesDu(d),O=T.filter(v=>v.s==='A ouvrir').sort((a,b)=>(a.ou||'').localeCompare(b.ou||'')||a.c-b.c),D=T.filter(v=>v.s==='A démonter').sort((a,b)=>a.c-b.c);
+  const fo=V.filter(v=>v.s!=='A ouvrir'&&v.date===d),fd=V.filter(v=>v.s==='Démontée'&&v.dateDem===d),fait=fo.length+fd.length,ev=CAL.filter(x=>x.du<=d&&d<=x.au);
+  const non=Object.keys(MISSIONS).filter(k=>MISSIONS[k].d===d).reduce((t,k)=>t+(MISSIONS[k].l||[]).filter(x=>!x.f).length,0),pres=d>=TODAY?OUS.map(o=>o.name).filter(n=>estDispo(n,d)||vientDem(n,d)):[],occ=new Set([...O.map(v=>v.ou),...D.flatMap(demQui)]),libres=pres.filter(n=>!occ.has(n));
+  if(!T.length&&!fait&&!non&&!pres.length&&!ev.length)return '';
+  const pt=n=>'<span class="eq-n"><i style="background:'+((OUS.find(o=>o.name===n)||{}).color||EV.invite.c)+'"></i>'+e(n)+'</span>',perso='<span class="eq-n rien">personne</span>';
+  const lig=(v,qui)=>{const o=v.s==='A ouvrir',al=o?[probleme(v),alertePrises(v,d)].filter(Boolean).join(', '):'';
+    return '<button class="sm-l" onclick="'+(o?'showApplyPopup':'descendreVoie')+'(\''+v.id+'\')" aria-label="Marquer fait : corde '+v.c+'"><i></i>'+prise({col:v.col,cot:v.cot,s:''},'s')+'<span><b>Corde '+v.c+'</b> '+nomCol(v.col).toLowerCase()+(o?cordesTxt(pc.cordes.get(v.id)):'')+(al?'<small class="al">'+e(al)+'</small>':'')+'</span>'+(qui||'')+'</button>';};
+  const pc=placerCordes(tachesCordes(d)),gene=d>=TODAY&&!pc.ok?direGene(pc.bad):'';
+  const eq=new Map();D.forEach(v=>{const k=etNoms(demQui(v));eq.set(k,(eq.get(k)||[]).concat(v));});
+  const bO=O.length?'<h4>Ouvrir ('+O.length+')</h4>'+O.map(v=>lig(v,v.ou?pt(v.ou):perso)).join(''):'',bD=[...eq].map(([k,l])=>'<h4>Démonter ('+l.length+')'+proches(l)+'<span class="eq-q">'+(k?demQui(l[0]).map(pt).join(''):perso)+'</span></h4>'+l.map(v=>lig(v)).join('')).join('');
+  return '<article class="sm-j eq'+(d===TODAY?' auj1':d<TODAY&&T.length?' tard1':'')+'"><h3>'+(d===TODAY?'Aujourd\'hui, ':'')+new Date(d+'T12:00').toLocaleDateString('fr-BE',{weekday:'long',day:'numeric',month:'long'})+'</h3>'
+    +(T.length||fait?'<div class="eq-b"><b>'+(T.length?fait+' sur '+(fait+T.length)+' fait'+(fait>1?'s':''):'Tout est fait ('+fait+')')+'</b><i><u style="width:'+Math.round(100*fait/(fait+T.length))+'%"></u></i></div>':'')
+    +(gene?'<div class="gen-mot">Ça se gêne : '+e(gene)+'.</div>':'')+ev.map(x=>evTag(x,d)).join('')+(jourSem(d)===5?bD+bO:bO+bD)
+    +(fait?'<details class="eq-f"'+(T.length?'':' open')+'><summary>Fait ('+fait+')</summary>'+fo.map(v=>'<div class="sm-l fini"><i>✓</i>'+prise({col:v.col,cot:v.cot,s:''},'s')+'<span><b>Corde '+v.c+'</b> ouverte</span>'+(v.ou?pt(v.ou):'')+'</div>').join('')+fd.map(v=>'<div class="sm-l fini"><i>✓</i>'+prise({col:v.col,cot:v.cot,s:''},'s')+'<span><b>Corde '+v.c+'</b> démontée</span>'+parQui(v).map(pt).join('')+'</div>').join('')+'</details>':'')
+    +(non?'<p class="sec">'+non+' pas fait'+(non>1?'es':'e')+', voir les fiches.</p>':'')
+    +(libres.length?'<p class="sec">Présent'+(libres.length>1?'s':'')+' sans travail : '+e(etNoms(libres))+'</p>':'')
+    +(d>=TODAY&&!estFerme(d)?'<button class="btn gros" onclick="ouvrirProgramme(\'\',\''+d+'\')">Décider qui fait quoi</button>':'')+'</article>';
+}
+// Ce qui n'a pas encore de date : à répartir
+function sansDateHTML(){
+  const o=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&!v.dateCible),d=V.filter(v=>v.s==='A démonter'&&!DEMD(v));if(!o.length&&!d.length)return '';
+  return '<div class="eq-s"><span><b>Pas encore de date :</b> '+[o.length?o.length+' voie'+(o.length>1?'s':'')+' à ouvrir':'',d.length?d.length+' à démonter':''].filter(Boolean).join(', ')+'</span><button class="btn btnp" onclick="ouvrirAttribution()">Répartir le travail</button></div>';
+}
 const aFaire=(n,d)=>[...prevues(n,d),...demsDe(n,d)];
 function semaineHTML(){
   const chef=isChef(),e=vfEsc,moi=currentUser.name;
   // Le dimanche, on regarde déjà la semaine qui vient
   const du=plusJours(jourSem(TODAY)===0?plusJours(TODAY,1):lundiDe(TODAY),7*semN),jours=[...Array(7)].map((_,i)=>plusJours(du,i));if(!semN&&jourSem(TODAY)===0)jours.unshift(TODAY);
-  const occupe=x=>jours.some(d=>aFaire(x,d).length)||joursSansFiche(x).length,gens=chef?[...OUS.map(o=>o.name),'Invité'].filter(x=>x===moi||occupe(x)).sort((a,b)=>(b===moi)-(a===moi)):[moi];
-  const n=chef?(gens.includes(semQui)?semQui:occupe(moi)?moi:gens.find(x=>x!==moi)||moi):moi,toi=n===moi;
+  const occupe=x=>jours.some(d=>aFaire(x,d).length)||joursSansFiche(x).length,gens=chef?['*',...[...OUS.map(o=>o.name),'Invité'].filter(x=>x===moi||occupe(x)).sort((a,b)=>(b===moi)-(a===moi))]:[moi];
+  const n=chef?(gens.includes(semQui)?semQui:'*'):moi,toi=n===moi,eq=n==='*';
+  const cT=new Map(),cordesDu=d=>{if(!cT.has(d))cT.set(d,placerCordes(tachesCordes(d)).cordes);return cT.get(d);};
   const lig=(v,d)=>{const o=v.s==='A ouvrir',av=o?[]:demQui(v).filter(q=>q!==n),s=o?null:V.find(x=>x.s==='A ouvrir'&&x.dateCible&&ancienne(x)===v),al=o?alertePrises(v,d):'';
-    return '<button class="sm-l" onclick="ouvrirMission(\''+e(n)+'\',\''+d+'\',\''+v.id+'\')"><i></i>'+prise({col:v.col,cot:v.cot,s:''},'s')+'<span><b>Corde '+v.c+'</b> '+nomCol(v.col).toLowerCase()+[al,av.length?'avec '+e(etNoms(av)):'',s?'rouverte le '+frJour(s.dateCible):'',v.repLe&&v.repLe>=plusJours(TODAY,-3)?'nouveau, changé '+(v.repLe===TODAY?'aujourd\'hui':'le '+frJour(v.repLe)):''].filter(Boolean).map(t=>'<small'+(t===al?' class="al"':'')+'>'+t+'</small>').join('')+'</span></button>';};
+    return '<button class="sm-l" onclick="ouvrirMission(\''+e(n)+'\',\''+d+'\',\''+v.id+'\')"><i></i>'+prise({col:v.col,cot:v.cot,s:''},'s')+'<span><b>Corde '+v.c+'</b> '+nomCol(v.col).toLowerCase()+(o?cordesTxt(cordesDu(d).get(v.id)):'')+[al,av.length?'avec '+e(etNoms(av)):'',s?'rouverte le '+frJour(s.dateCible):'',v.repLe&&v.repLe>=plusJours(TODAY,-3)?'nouveau, changé '+(v.repLe===TODAY?'aujourd\'hui':'le '+frJour(v.repLe)):''].filter(Boolean).map(t=>'<small'+(t===al?' class="al"':'')+'>'+t+'</small>').join('')+'</span></button>';};
   const fini=(v,t)=>'<div class="sm-l fini"><i>✓</i>'+prise({col:v.col,cot:v.cot,s:''},'s')+'<span><b>Corde '+v.c+'</b> '+t+'</span></div>';
   const carte=d=>{const O=prevues(n,d).sort((a,b)=>a.c-b.c),D=demsDe(n,d).sort((a,b)=>a.c-b.c),fo=V.filter(v=>v.s!=='A ouvrir'&&v.date===d&&v.ou===n),fd=V.filter(v=>v.s==='Démontée'&&v.dateDem===d&&parQui(v).includes(n)),m=MISSIONS[d+'|'+n],non=m?(m.l||[]).filter(x=>!x.f).length:0,reste=O.length+D.length;
     const vient=n!=='Invité'&&d>=TODAY&&(estDispo(n,d)||vientDem(n,d));if(!reste&&!fo.length&&!fd.length&&!m&&!vient)return '';
     return '<article class="sm-j'+(d===TODAY?' auj1':d<TODAY&&reste?' tard1':'')+'"><h3>'+(d===TODAY?'Aujourd\'hui, ':'')+new Date(d+'T12:00').toLocaleDateString('fr-BE',{weekday:'long',day:'numeric',month:'long'})+'</h3>'
       +(O.length?'<h4>Ouvrir</h4>'+O.map(v=>lig(v,d)).join(''):'')+(D.length?'<h4>Démonter'+proches(D)+'</h4>'+D.map(v=>lig(v,d)).join(''):'')
+      +(d>=TODAY&&reste?(l=>l.length?'<p class="sec">'+l.join('. ')+'.</p>':'')([...new Set(tachesCordes(d).flatMap(t=>t.q))].filter(x=>x!==n).map(x=>{const a=prevues(x,d),b=demsDe(x,d);return e(x)+' '+[a.length?'ouvre '+cordesU(a):'',b.length?'démonte '+cordesU(b):''].filter(Boolean).join(' et ');})):'')
       +(fo.length||fd.length?'<h4>Fait</h4>'+fo.map(v=>fini(v,'ouverte')).join('')+fd.map(v=>fini(v,'démontée')).join(''):'')
       +(non?'<p class="sec">'+non+' pas fait'+(non>1?'es':'e')+', à replanifier.</p>':'')
       +(!reste&&!fo.length&&!fd.length&&!m?'<p class="sec">'+(toi?'Tu es noté':'Noté')+' présent, rien de décidé pour l\'instant.</p>':'')
       +(reste?'<button class="btn '+(d>TODAY?'':'btnp ')+'gros" onclick="ouvrirMission(\''+e(n)+'\',\''+d+'\')">'+(d>TODAY?(reste>1?(toi?'J\'ai déjà fait une partie':'Déjà fait en partie'):toi?'C\'est déjà fait':'Déjà fait'):d===TODAY?'Journée finie, remplir la fiche':'Remplir la fiche')+'</button>':'')
       +(chef&&d>=TODAY?'<button class="btn gros" onclick="ouvrirProgramme(\''+e(n)+'\',\''+d+'\')">Changer sa journée</button>'.replace('sa journée',toi?'ma journée':'sa journée'):'')+'</article>';};
-  const vieux=semN?[]:joursSansFiche(n,plusJours(jours[0],-1)),c=[...vieux,...jours].map(carte).join('');
+  const vieux=semN?[]:eq?[...new Set(V.filter(v=>(v.s==='A ouvrir'&&!v.enAttente||v.s==='A démonter')&&quand(v)&&quand(v)<jours[0]).map(quand))].sort():joursSansFiche(n,plusJours(jours[0],-1)),c=[...vieux,...jours].map(eq?carteEquipe:carte).join('');
   // Du travail plus loin ? On l'annonce, pour qu'il puisse s'organiser
-  const plus=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.ou===n&&v.dateCible>plusJours(du,6)||demQui(v).includes(n)&&DEMD(v)>plusJours(du,6)),pd=plus.map(v=>v.dateCible||DEMD(v)).sort()[0],pw=pd&&lundiDe(pd),pn=plus.filter(v=>lundiDe(v.dateCible||DEMD(v))===pw).length;
+  const plus=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&(eq||v.ou===n)&&v.dateCible>plusJours(du,6)||v.s==='A démonter'&&(eq||demQui(v).includes(n))&&DEMD(v)>plusJours(du,6)),pd=plus.map(quand).sort()[0],pw=pd&&lundiDe(pd),pn=plus.filter(v=>lundiDe(quand(v))===pw).length;
   const apres=pd?'<button class="btn gros" style="margin-top:12px" onclick="semN+='+Math.round((new Date(pw)-new Date(lundiDe(du)))/6048e5)+';rAccueil()">Semaine du '+new Date(pw+'T12:00').toLocaleDateString('fr-BE',{day:'numeric',month:'long'})+' : '+pn+' voie'+(pn>1?'s':'')+' à faire</button>':'';
-  const titre=semN||jourSem(TODAY)===0?'Semaine du '+new Date(du+'T12:00').toLocaleDateString('fr-BE',{day:'numeric',month:'long'}):toi?'Ta semaine':'Cette semaine';
+  const titre=semN||jourSem(TODAY)===0?'Semaine du '+new Date(du+'T12:00').toLocaleDateString('fr-BE',{day:'numeric',month:'long'}):toi?'Ta semaine':eq?'À faire cette semaine':'Cette semaine';
   return '<section class="sem"><div class="sm-h"><h2>'+titre+'</h2><button class="btn" aria-label="Semaine précédente" onclick="semN--;rAccueil()"'+(semN?'':' disabled')+'>◀</button><button class="btn" aria-label="Semaine suivante" onclick="semN++;rAccueil()"'+(semN>7?' disabled':'')+'>▶</button></div>'
-    +(gens.length>1?'<div class="pills">'+gens.map(x=>'<button class="pill'+(x===n?' on':'')+'" data-sq="'+e(x)+'" onclick="semQui=this.dataset.sq;rAccueil()">'+(x===moi?'Moi':e(x))+'</button>').join('')+'</div>':'')
+    +(gens.length>1?'<div class="pills">'+gens.map(x=>'<button class="pill'+(x===n?' on':'')+'" data-sq="'+e(x)+'" onclick="semQui=this.dataset.sq;rAccueil()">'+(x==='*'?'Toute l\'équipe':x===moi?'Moi':e(x))+'</button>').join('')+'</div>':'')+(eq?sansDateHTML():'')
     +(c?'<div class="sm-g">'+c+'</div>':'<p class="sec">'+(toi?'Rien de prévu pour toi cette semaine-là.':'Rien de prévu cette semaine-là.')+'</p>')+apres+'</section>';
 }
 // « cordes voisines : 17, 18 et 19 » : les groupes de cordes voisines d'une même visite
 function grappes(l){const c=[...new Set(l.map(v=>v.c))].sort((a,b)=>a-b),g=[];c.forEach(x=>{const k=g[g.length-1];if(k&&x-k[k.length-1]<=PROCHE)k.push(x);else g.push([x]);});return g.filter(k=>k.length>1);}
+const cordesTxt=r=>r?'<small class="deux">sur les cordes '+Math.min(...r)+' et '+Math.max(...r)+'</small>':'';
 const proches=l=>{const g=grappes(l);return g.length?' <span class="vois">cordes voisines : '+g.map(k=>etNoms(k)).join(', puis ')+'</span>':'';};
 let mis=null;
 function ouvrirMission(n,d,id){
@@ -1888,14 +1927,14 @@ function ouvrirMission(n,d,id){
 function rMission(){
   const {n,d}=mis,e=vfEsc,chef=isChef(),moi=n===currentUser.name,inv=n==='Invité';
   const O=prevues(n,d),D=demsDe(n,d),ids=[...O,...D].map(v=>v.id),deja=MISSIONS[d+'|'+n],direct=v=>chef||v.ou===n;
-  const tot=d===TODAY?V.filter(v=>v.dateCible>d&&v.s==='A ouvrir'&&!v.enAttente&&v.ou===n||DEMD(v)>d&&demQui(v).includes(n)).sort((a,b)=>(a.dateCible||DEMD(a)).localeCompare(b.dateCible||DEMD(b))||a.c-b.c):[],tid=new Set(tot.map(v=>v.id));
+  const tot=d===TODAY?V.filter(v=>v.dateCible>d&&v.s==='A ouvrir'&&!v.enAttente&&v.ou===n||DEMD(v)>d&&demQui(v).includes(n)).sort((a,b)=>quand(a).localeCompare(quand(b))||a.c-b.c):[],tid=new Set(tot.map(v=>v.id));
   const autO=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&!ids.includes(v.id)&&!tid.has(v.id)).sort((a,b)=>(b.ou===n)-(a.ou===n)||a.c-b.c),autD=V.filter(v=>v.s==='A démonter'&&!ids.includes(v.id)&&!tid.has(v.id)).sort((a,b)=>a.c-b.c);
   const det=v=>'<div class="ms-d"><div><label for="mc-'+v.id+'">Cotation finale</label><select id="mc-'+v.id+'" data-mc="'+v.id+'">'+(v.cot?'':'<option value="">?</option>')+COT.map(c=>'<option'+((mis.cot[v.id]||v.cot)===c?' selected':'')+'>'+c+'</option>').join('')+'</select></div><div><label for="mn-'+v.id+'">Nom (facultatif)</label><input type="text" id="mn-'+v.id+'" data-mn="'+v.id+'" maxlength="60" value="'+e(mis.nom[v.id]!==undefined?mis.nom[v.id]:v.n||'')+'"></div></div>';
   const lig=(v,k)=>{const x=mis.e[v.id],av=k==='d'?demQui(v).filter(q=>q!==n):[];
     return '<div class="ms-l'+(x===undefined?'':x?' ok':' non')+'"><div class="ms-t"><span>'+libPuce(v)+' '+nomCol(v.col).toLowerCase()+(av.length?'<br><span style="color:var(--t2)">avec '+e(etNoms(av))+'</span>':'')+'</span><span class="ms-c"><button data-mf="'+v.id+'" aria-pressed="'+(x===1)+'">Fait</button><button data-mp="'+v.id+'" aria-pressed="'+(x===0)+'">Pas fait</button></span></div>'
       +(x===1&&k==='o'?det(v):'')+(x===0?'<div class="pills" style="margin:8px 0 0">'+RAISONS[k].map(r=>'<button class="pill'+(mis.r[v.id]===r?' on':'')+'" data-mr="'+v.id+'">'+r+'</button>').join('')+'</div>':'')+'</div>';};
   const faits=[...D,...tot,...autD].filter(v=>v.s==='A démonter'&&mis.e[v.id]===1);
-  const aussi=(l,k,t)=>l.length?'<details data-mx="'+k+'"'+(mis.plus[k]?' open':'')+'><summary>'+t+'</summary>'+l.map(v=>{const x=mis.e[v.id]===1;return '<div class="ms-l'+(x?' ok':'')+'"><label class="ms-t" style="cursor:pointer"><span>'+libPuce(v)+' '+nomCol(v.col).toLowerCase()+(k==='o'&&!direct(v)?'<br><span style="color:var(--t2)">'+(v.ou?'prévue pour '+e(v.ou):'à personne')+', le chef confirmera</span>':'')+(k==='v'?'<br><span style="color:var(--t2)">'+(v.s==='A ouvrir'?'à ouvrir ':'à démonter ')+frJour(v.dateCible||DEMD(v))+(v.s==='A ouvrir'&&alertePrises(v,TODAY)?', '+alertePrises(v,TODAY):'')+'</span>':'')+(v.s==='A démonter'&&mis.e[v.id]!==1&&faits.length?voisin(v,faits):'')+'</span><input type="checkbox" data-ma="'+v.id+'"'+(x?' checked':'')+'></label>'+(x&&v.s==='A ouvrir'?det(v):'')+'</div>';}).join('')+'</details>':'';
+  const aussi=(l,k,t)=>l.length?'<details data-mx="'+k+'"'+(mis.plus[k]?' open':'')+'><summary>'+t+'</summary>'+l.map(v=>{const x=mis.e[v.id]===1;return '<div class="ms-l'+(x?' ok':'')+'"><label class="ms-t" style="cursor:pointer"><span>'+libPuce(v)+' '+nomCol(v.col).toLowerCase()+(k==='o'&&!direct(v)?'<br><span style="color:var(--t2)">'+(v.ou?'prévue pour '+e(v.ou):'à personne')+', le chef confirmera</span>':'')+(k==='v'?'<br><span style="color:var(--t2)">'+(v.s==='A ouvrir'?'à ouvrir ':'à démonter ')+frJour(quand(v))+(v.s==='A ouvrir'&&alertePrises(v,TODAY)?', '+alertePrises(v,TODAY):'')+'</span>':'')+(v.s==='A démonter'&&mis.e[v.id]!==1&&faits.length?voisin(v,faits):'')+'</span><input type="checkbox" data-ma="'+v.id+'"'+(x?' checked':'')+'></label>'+(x&&v.s==='A ouvrir'?det(v):'')+'</div>';}).join('')+'</details>':'';
   const reste=ids.filter(i=>mis.e[i]===undefined).length,rep=Object.keys(mis.e).length,pret=!reste&&(rep||mis.txt.trim());
   const ov=fenetre('<div class="auth-title">Fiche de mission</div>'
     +'<div class="fg">'+(chef?'<div><label for="ms-n">Qui</label><select id="ms-n">'+[...OUS.map(o=>o.name),'Invité'].map(x=>'<option'+(x===n?' selected':'')+'>'+e(x)+'</option>').join('')+'</select></div>':'')+'<div><label for="ms-j">Quel jour</label><input type="date" id="ms-j" max="'+TODAY+'" value="'+d+'"></div></div>'
@@ -1982,6 +2021,40 @@ function alertePrises(v,d){
   if(a&&!DEMD(a))return 'ancienne pas encore prévue au démontage';
   const p=prisesPretes(v);return p&&p>d?'prises lavées le '+frJour(plusJours(p,-1)):'';
 }
+// Un ouvreur travaille sur deux cordes : celle de la voie et une voisine (14 et 15 pour ouvrir sur la 14 ou la 15).
+// Deux paires de voisines ne marchent pas ensemble : 10 et 11, 13 et 14 (dit par Eliot). À choisir, on reste sur le même pan de mur.
+const PAIRES_NON=[[10,11],[13,14]],paireOK=(a,b)=>!PAIRES_NON.some(p=>p.includes(a)&&p.includes(b));
+const panDe=c=>SECS.findIndex(s=>s.c.includes(c));
+const pairesDe=c=>[c+1,c-1].filter(x=>x>=1&&x<=33&&paireOK(c,x)).sort((a,b)=>(panDe(b)===panDe(c))-(panDe(a)===panDe(c)));
+// Deux tâches se gênent si elles sont faites par des gens différents au même moment de la journée
+const seGenent=(a,b)=>!a.q.some(x=>b.q.includes(x))&&!(a.m==='m'&&b.m==='a'||a.m==='a'&&b.m==='m');
+// Place tout le monde : t = {id,q:[noms],k:'o'|'d',c,m}. Renvoie les cordes de chacun, ou les paires de tâches impossibles.
+function placerCordes(t){
+  const D=t.filter(x=>x.k==='d'),O=t.filter(x=>x.k==='o'),pose=D.map(x=>({x,r:[x.c]})),gene=(x,r,l)=>l.some(p=>p.r.some(c=>r.includes(c))&&seGenent(x,p.x));
+  const bad=[];D.forEach((a,i)=>D.slice(i+1).forEach(b=>{if(a.c===b.c&&seGenent(a,b))bad.push([a,b]);}));
+  const essai=(l,p)=>{if(!l.length)return p;const [x,...s]=l;for(const n of pairesDe(x.c)){const r=[x.c,n];if(!gene(x,r,p)){const z=essai(s,p.concat({x,r}));if(z)return z;}}return null;};
+  const z=bad.length?null:essai(O,pose);if(z)return{ok:true,cordes:new Map(z.filter(p=>p.x.k==='o').map(p=>[p.x.id,p.r])),bad:[]};
+  O.forEach((a,i)=>{D.forEach(b=>{if(!essai([a],[{x:b,r:[b.c]}]))bad.push([a,b]);});O.slice(i+1).forEach(b=>{if(!essai([a,b],[]))bad.push([a,b]);});});
+  return{ok:false,cordes:new Map(),bad:bad.length?bad:[O.slice(0,3)]};
+}
+const tO=(v,n,d)=>({id:v.id,q:[n],k:'o',c:v.c,m:n==='Invité'?1:momentDe(n,d)||1}),tD=(v,q,d)=>({id:v.id,q,k:'d',c:v.c,m:q.length===1?vientDem(q[0],d)||1:1});
+// Tout ce qui est prévu un jour donné (sauf certaines voies)
+const tachesCordes=(d,sauf)=>V.filter(v=>!(sauf&&sauf.has(v.id))).flatMap(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d&&v.ou?[tO(v,v.ou,d)]:v.s==='A démonter'&&DEMD(v)===d&&demQui(v).length?[tD(v,demQui(v),d)]:[]);
+const direGene=l=>{const s=new Set();return l.map(([a,b])=>{if(!b)return '';const m=etNoms([...new Set([...a.q,...b.q])])+' '+(a.c===b.c?'sur la corde '+a.c:'trop proches, cordes '+Math.min(a.c,b.c)+' et '+Math.max(a.c,b.c));if(s.has(m))return '';s.add(m);return m;}).filter(Boolean).join(' ; ')||'pas assez de cordes libres pour tous les ouvreurs';};
+function conflitsJour(d){const r=placerCordes(tachesCordes(d));return r.ok?'':direGene(r.bad);}
+// Partage des démontages entre plusieurs personnes : chacun ses cordes, côte à côte, en nombre équilibré
+function partager(vs,gens,d,autres){
+  const cs=[...new Set(vs.map(v=>v.c))].sort((a,b)=>a-b),nb=c=>vs.filter(v=>v.c===c).length,res=new Map();autres=autres||[];
+  if(gens.length<2||cs.length<2){vs.forEach(v=>res.set(v.id,gens.slice()));return res;}
+  const g=gens.slice(0,4),dej=new Map(g.map(n=>[n,autres.filter(t=>t.k==='d'&&t.q.includes(n)).length])),perms=l=>l.length<2?[l]:l.flatMap((x,i)=>perms([...l.slice(0,i),...l.slice(i+1)]).map(p=>[x,...p]));
+  let m=null;const tester=(coupes,k)=>{const lots=[];let a=0;[...coupes,cs.length].forEach(b=>{lots.push(cs.slice(a,b));a=b;});
+    perms(g).map(p=>p.slice(0,k)).filter((p,i,l)=>l.findIndex(q=>q.join()===p.join())===i).forEach(p=>{const t=lots.flatMap((l,i)=>l.map(c=>({id:c,q:[p[i]],k:'d',c,m:vientDem(p[i],d)||1}))),pl=placerCordes([...autres,...t]);
+      const ch=g.map(n=>dej.get(n)+(p.includes(n)?lots[p.indexOf(n)].reduce((s,c)=>s+nb(c),0):0)),cout=ch.reduce((s,x)=>s+x*x,0)*3+lots.reduce((s,l)=>s+Math.min(12,l[l.length-1]-l[0]),0)*.5+(pl.ok?0:60*pl.bad.length);
+      if(!m||cout<m.cout-1e-9)m={cout,lots,p};});};
+  const k=Math.min(g.length,cs.length),rec=(d0,reste,c)=>{if(!reste){tester(c,k);return;}for(let i=d0;i<=cs.length-reste;i++)rec(i+1,reste-1,[...c,i]);};
+  if(cs.length<=14)rec(1,k-1,[]);else tester([...Array(k-1)].map((_,i)=>Math.round((i+1)*cs.length/k)),k);
+  m.lots.forEach((l,i)=>vs.filter(v=>l.includes(v.c)).forEach(v=>res.set(v.id,[m.p[i]])));return res;
+}
 const NB_DEM=4;                                            // une personne descend environ 4 voies en une demi-journée
 const NOMPL={Blue:'bleues',Red:'rouges',White:'blanches',Green:'vertes',Yellow:'jaunes',Black:'noires',Orange:'orange',Pink:'roses',Purple:'mauves'};
 function repartir(du,au,mode,laver){
@@ -2010,7 +2083,7 @@ function repartir(du,au,mode,laver){
     // Corde libre : on attend les premières prises de cette couleur ; s'il n'y en a pas, elles viennent du stock
     const seul=memes(coul(o)).find(v=>!suite.has(v.id)&&!garde(v)&&!ou.has(v.id));if(seul)provisoire(seul);
     const l=memes(coul(o)).map(v=>garde(v)?DEMD(v):ou.has(v.id)?ou.get(v.id).d:'').filter(Boolean).sort()[0];debut.set(o.id,l&&pret(l)>du?pret(l):du);});
-  debut.ordre=new Map(L.map((o,i)=>[o.id,i]));
+  debut.garde=garde;debut.ordre=new Map(L.map((o,i)=>[o.id,i]));
   // 3. Qui ouvre quoi, une fois les prises prêtes
   const res=calculerAttribution(du,au,mode,debut),jour=new Map(res.filter(r=>r.ou).map(r=>[r.v.id,r.d]));
   // Ouvertures : à charge égale, échanger deux voies pour que les cordes d'une même journée se touchent
@@ -2021,9 +2094,10 @@ function repartir(du,au,mode,laver){
   const pe=pl.slice(0,24),vois=new Map(pe.map(r=>[r,ancienne(r.v)?pe.filter(q=>q!==r&&ancienne(q.v)&&Math.abs(q.v.c-r.v.c)<=PROCHE):[]])),sm=(a,b)=>Math.min(4,Math.abs(new Date(a)-new Date(b))/6048e5);
   const valeur=()=>[...new Set(pe.map(r=>r.ou+'|'+r.d))].reduce((t,k)=>{const [n,q]=k.split('|');return t+cd(jr(n,q));},0)+pe.reduce((t,r)=>t+(vois.get(r).length?1.5*vois.get(r).reduce((s,q)=>s+sm(r.d,q.d),0)/vois.get(r).length:0),0);
   const fixe=r=>{const a=ancienne(r.v);return r.v.rush||a&&a.prioDem;},echange=(a,b)=>{const x=[a.ou,a.d,a.m];a.ou=b.ou;a.d=b.d;a.m=b.m;[b.ou,b.d,b.m]=x;};
+  const ouvDu=d=>[...pl.filter(r=>r.d===d).map(r=>tO(r.v,r.ou,d)),...enCours.filter(o=>!idP.has(o.id)&&o.dateCible===d&&o.ou).map(o=>tO(o,o.ou,d))],demDu=d=>dems.filter(v=>garde(v)&&DEMD(v)===d&&demQui(v).length).map(v=>tD(v,demQui(v),d)),cordesJour=d=>placerCordes([...ouvDu(d),...demDu(d)]).ok;
   for(let k=0;k<30;k++){let m=null;const v0=valeur();for(let i=0;i<pe.length;i++)for(let j=i+1;j<pe.length;j++){const a=pe[i],b=pe[j];if(a.ou===b.ou&&a.d===b.d||fixe(a)||fixe(b)||Math.abs(new Date(a.d)-new Date(b.d))>14*864e5)continue;
       if(!peut(a.v,b.ou,b.d,b)||!peut(b.v,a.ou,a.d,a))continue;
-      echange(a,b);const g=v0-valeur();echange(a,b);if(g>=1&&(!m||g>m.g))m={a,b,g};}
+      echange(a,b);const g=cordesJour(a.d)&&cordesJour(b.d)?v0-valeur():-1;echange(a,b);if(g>=1&&(!m||g>m.g))m={a,b,g};}
     if(!m)break;echange(m.a,m.b);}
   pl.forEach(r=>jour.set(r.v.id,r.d));
   enCours.forEach(o=>{if(!idP.has(o.id)&&o.dateCible>=TODAY)jour.set(o.id,o.dateCible);});
@@ -2041,7 +2115,8 @@ function repartir(du,au,mode,laver){
   const limite=new Map(lim.map(({v,d,p})=>[v.id,ou.has(v.id)&&pret(ou.get(v.id).d)<=d?d:p])),figes=new Set([...ou.keys()].filter(id=>!limite.has(id)&&suite.has(id)&&!idP.has(suite.get(id).id)));
   const sur=x=>[...dems.filter(v=>garde(v)&&DEMD(v)===x.d||ou.get(v.id)===x),...x.qui.flatMap(n=>enCours.filter(o=>jour.get(o.id)===x.d&&((pl.find(r=>r.v===o)||{}).ou||o.ou)===n))].map(v=>v.c);
   const attente=(v,x)=>{const s=(a,b)=>(new Date(b)-new Date(a))/6048e5,l=limite.get(v.id);return (estVen(x.d)?0:12)+(l?3*s(x.d,l):(v.prioDem?8:1)*s(du,x.d));},va=(v,x)=>{const l=limite.get(v.id);return !l||pret(x.d)<=l;};
-  const total=()=>visites.reduce((t,x)=>{const c=sur(x);return t+(c.length?trajet(c):0);},0)+[...ou].reduce((t,[id,x])=>t+attente(dems.find(v=>v.id===id),x),0);
+  const pris=new Map(),occ=x=>{if(!pris.has(x.d))pris.set(x.d,ouvDu(x.d));return pris.get(x.d);},gene=x=>{const o=occ(x);if(!o.length)return 0;const t=dems.filter(v=>ou.get(v.id)===x).map(v=>({id:v.id,q:x.qui,k:'d',c:v.c,m:x.qui.length===1?vientDem(x.qui[0],x.d)||1:1}));if(!t.length||placerCordes([...o,...t]).ok)return 0;return 20*Math.max(1,t.filter(y=>!placerCordes([...o,y]).ok).length);};
+  const total=()=>visites.reduce((t,x)=>{const c=sur(x);return t+(c.length?trajet(c)+gene(x):0);},0)+[...ou].reduce((t,[id,x])=>t+attente(dems.find(v=>v.id===id),x),0);
   const bougent=dems.filter(v=>ou.has(v.id)&&!figes.has(v.id)).slice(0,24),proch=visites.slice(0,12);
   const paquets=grappes(bougent).map(g=>bougent.filter(v=>g.includes(v.c)));
   for(let k=0;k<40;k++){const t0=total();let m=null;const voir=f=>{const t=total();if(t<t0-.5&&(!m||t<m.t))m={t,f};};
@@ -2051,7 +2126,9 @@ function repartir(du,au,mode,laver){
     paquets.forEach(p=>proch.forEach(x=>{const l=p.filter(v=>ou.get(v.id)!==x&&va(v,x));if(l.length<2||x.cap<l.length)return;
       const av=l.map(v=>ou.get(v.id));l.forEach(v=>ou.set(v.id,x));voir(()=>{l.forEach(v=>{oter(v);poser(v,x);});});l.forEach((v,i)=>ou.set(v.id,av[i]));}));
     if(!m)break;m.f();}
-  const D=dems.filter(v=>ou.has(v.id)).map(v=>({v,d:ou.get(v.id).d,qui:ou.get(v.id).qui,pour:suite.has(v.id)&&jour.has(suite.get(v.id).id)?suite.get(v.id):null,le:suite.has(v.id)?jour.get(suite.get(v.id).id)||'':'',sert:enCours.some(o=>coul(o)===coul(v)&&jour.has(o.id))})).sort((a,b)=>a.d.localeCompare(b.d)||a.v.c-b.v.c);
+  const equipe=new Map();visites.forEach(x=>{const l=dems.filter(v=>ou.get(v.id)===x);if(!l.length)return;const p=partager(l,x.qui,x.d,[...occ(x),...demDu(x.d)]);p.forEach((q,id)=>equipe.set(id,q));
+    const r=placerCordes([...occ(x),...demDu(x.d),...l.map(v=>tD(v,p.get(v.id),x.d))]);if(!r.ok)alertes.push(frJour(x.d)+' : '+direGene(r.bad)+'.');});
+  const D=dems.filter(v=>ou.has(v.id)).map(v=>({v,d:ou.get(v.id).d,qui:equipe.get(v.id),pour:suite.has(v.id)&&jour.has(suite.get(v.id).id)?suite.get(v.id):null,le:suite.has(v.id)?jour.get(suite.get(v.id).id)||'':'',sert:enCours.some(o=>coul(o)===coul(v)&&jour.has(o.id))})).sort((a,b)=>a.d.localeCompare(b.d)||a.qui.join().localeCompare(b.qui.join())||a.v.c-b.v.c);
   const reste=dems.filter(v=>!garde(v)&&!ou.has(v.id)).map(v=>({v,raison:!visites.length?'personne n\'est noté pour démonter sur la période':suite.has(v.id)?'on attend une date pour son remplacement':'plus de place dans les journées de démontage'}));
   // 6. Couleurs : semaine par semaine, assez de jeux de prises ?
   const lun=d=>plusJours(d,-((jourSem(d)+6)%7));
@@ -2073,10 +2150,14 @@ function calculerAttribution(du,au,mode,des){
   for(let d=du;d<=au;d=plusJours(d,1))OUS.forEach(o=>{
     if(jourOuvre(d)&&estDispo(o.name,d))slots.push({o:o.name,d,fixe:enCours.filter(v=>v.cot&&v.ou===o.name&&v.dateCible===d&&!bouge.has(v.id)),pris:[]});
   });
+  // Déjà en place ces jours-là : invité, et démontages qui ne bougent pas
+  const poses=new Map(),posesDe=d=>{if(!poses.has(d))poses.set(d,[...V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d&&v.ou&&!bouge.has(v.id)&&(v.ou==='Invité'||!v.cot)).map(v=>tO(v,v.ou,d)),...V.filter(v=>v.s==='A démonter'&&DEMD(v)===d&&demQui(v).length&&(!des||!des.garde||des.garde(v))).map(v=>tD(v,demQui(v),d))]);return poses.get(d);};
+  const cordesOK=(s,l)=>placerCordes([...posesDe(s.d),...slots.filter(x=>x.d===s.d).flatMap(x=>(x===s?l:[...x.fixe,...x.pris]).map(v=>tO(v,x.o,x.d)))]).ok;
+  const va=(s,l)=>tient(s.o,s.d,l)&&cordesOK(s,l);
   const impose=v=>!libre(v)&&v.ou?v.ou:null; // ouvreur choisi par le chef : on ne cherche que le jour
   const ok=new Map(aPlacer.map(({v})=>[v.id,slots.filter(s=>impose(v)
     ?impose(v)===s.o&&(!limiteLe(s.o,s.d)||saitOuvrir(s.o,v,s.d))
-    :saitOuvrir(s.o,v,s.d)).filter(s=>(!des||s.d>=(des.get(v.id)||du))&&tient(s.o,s.d,[...s.fixe,v]))]));
+    :saitOuvrir(s.o,v,s.d)).filter(s=>(!des||s.d>=(des.get(v.id)||du))&&va(s,[...s.fixe,v]))]));
   let graine=7;const hasard=()=>(graine=(graine*16807)%2147483647)/2147483647;
   let best=null;const debut=Date.now();
   for(let essai=0;essai<(aPlacer.length?120:0)&&Date.now()-debut<1500;essai++){
@@ -2086,12 +2167,12 @@ function calculerAttribution(du,au,mode,des){
     let budget=0;
     const placer=(v,vus)=>{
       const c=ok.get(v.id).filter(s=>!vus.has(s)).sort((a,b)=>(b.o===v.ou)-(a.o===v.ou)||(des?a.d.localeCompare(b.d):0)||(charge[a.o]||0)-(charge[b.o]||0)||a.d.localeCompare(b.d));
-      for(const s of c)if(tient(s.o,s.d,[...s.fixe,...s.pris,v])){mettre(v,s);return true;}
+      for(const s of c)if(va(s,[...s.fixe,...s.pris,v])){mettre(v,s);return true;}
       for(const s of c){if(++budget>1500)return false;vus.add(s);
         for(const w of [...s.pris]){
-          if(!tient(s.o,s.d,[...s.fixe,...s.pris.filter(x=>x!==w),v]))continue;
+          if(!va(s,[...s.fixe,...s.pris.filter(x=>x!==w),v]))continue;
           oter(w,s);mettre(v,s);if(placer(w,vus))return true;oter(v,s);mettre(w,s);}
-        if(s.pris.length>1&&tient(s.o,s.d,[...s.fixe,v])){ // une grosse voie peut en déplacer plusieurs
+        if(s.pris.length>1&&va(s,[...s.fixe,v])){ // une grosse voie peut en déplacer plusieurs
           const deux=[...s.pris],etat=new Map(ou);deux.forEach(w=>oter(w,s));mettre(v,s);
           if(deux.every(w=>placer(w,new Set(vus))))return true;
           slots.forEach(x=>{x.pris=[];});ou.clear();Object.keys(charge).forEach(k=>{charge[k]=0;});
@@ -2203,14 +2284,15 @@ function rAttribution(){
   const sansCot=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&!v.cot).length,nPb=V.filter(v=>probleme(v)).length,rem=OUS.filter(o=>profil(o.name).remarque&&ok.some(r=>r.ou===o.name));
   const lun=d=>plusJours(d,-((jourSem(d)+6)%7)),sems=[...new Set([...ok.map(r=>lun(r.d)),...D.map(x=>lun(x.d))])].sort();
   const bloc=(d,qui,quoi,l)=>'<div class="rp-j"><b>'+frJour(d)+'</b> '+e(etNoms(qui))+' '+quoi+'</div>'+l;
-  const ligO=(r,i)=>'<label class="ou-row at"><input type="checkbox" data-i="'+i+'" checked><span>'+libPuce(r.v)+' '+nomCol(r.v.col).toLowerCase()+(r.avant?'<br><span style="color:var(--dem)">avant : '+e(r.avant.pb)+'</span>':'')+'</span></label>';
+  const placees=new Map();[...new Set(ok.map(r=>r.d))].forEach(d=>{const o=new Set([...ok,...D].map(x=>x.v.id)),r=placerCordes([...tachesCordes(d,o),...ok.filter(x=>x.d===d).map(x=>tO(x.v,x.ou,d)),...D.filter(x=>x.d===d).map(x=>tD(x.v,x.qui,d))]);r.cordes.forEach((c,id)=>placees.set(id,c));});
+  const ligO=(r,i)=>'<label class="ou-row at"><input type="checkbox" data-i="'+i+'" checked><span>'+libPuce(r.v)+' '+nomCol(r.v.col).toLowerCase()+cordesTxt(placees.get(r.v.id))+(r.avant?'<br><span style="color:var(--dem)">avant : '+e(r.avant.pb)+'</span>':'')+'</span></label>';
   const ligD=(x,i)=>'<label class="ou-row at"><input type="checkbox" data-k="'+i+'" checked><span>'+libPuce(x.v)+' '+nomCol(x.v.col).toLowerCase()+'<br><span style="color:var(--t2)">'+(x.pour?(attr.laver&&x.le>plusJours(pretApres(x.d),6)&&couleursDe(x.v)[0]?'libère des prises '+NOMPL[couleursDe(x.v)[0]]+' pour avant, ':'')+'réouverture en '+(x.pour.cot||'?')+(x.pour.col!==x.v.col?' '+nomCol(x.pour.col).toLowerCase():'')+' le '+frJour(x.le):x.sert&&couleursDe(x.v)[0]?'libère des prises '+NOMPL[couleursDe(x.v)[0]]:'sans réouverture prévue')+'</span>'+'</span></label>';
   const semaine=w=>{const jours=[...new Set([...ok.map(r=>r.d),...D.map(x=>x.d)].filter(d=>lun(d)===w))].sort(),dw=D.filter(x=>lun(x.d)===w),st=R.stock.filter(x=>x.w===w);
     const cols={};dw.forEach(x=>couleursDe(x.v).slice(0,1).forEach(k=>{cols[k]=(cols[k]||0)+1;}));
     return '<div class="rp-s"><div class="tit">Semaine du '+new Date(w+'T12:00').toLocaleDateString('fr-BE',{day:'numeric',month:'long'})+'</div>'
       +st.map(x=>'<div class="gen-mot">Prises '+NOMPL[x.k]+' : '+x.n+' ouverture'+(x.n>1?'s':'')+' jusque-là, '+(x.j?x.j+' jeu'+(x.j>1?'x':'')+' récupéré'+(x.j>1?'s':'')+' au démontage':'rien de récupéré au démontage')+'. Vérifie que tu as '+(x.m>1?x.m+' jeux':'1 jeu')+' en stock.</div>').join('')
       +jours.map(d=>{const oo=[...new Set(ok.filter(r=>r.d===d).map(r=>r.ou))],dd=D.map((x,i)=>[x,i]).filter(([x])=>x.d===d);
-        return oo.map(n=>bloc(d,[n],'ouvre'+proches(ok.filter(r=>r.d===d&&r.ou===n).map(r=>r.v)),ok.map((r,i)=>[r,i]).filter(([r])=>r.d===d&&r.ou===n).map(([r,i])=>ligO(r,i)).join(''))).join('')+(dd.length?bloc(d,dd[0][0].qui,(dd[0][0].qui.length>1?'démontent':'démonte')+proches(dd.map(([x])=>x.v)),dd.map(([x,i])=>ligD(x,i)).join('')):'');}).join('')
+        return oo.map(n=>bloc(d,[n],'ouvre'+proches(ok.filter(r=>r.d===d&&r.ou===n).map(r=>r.v)),ok.map((r,i)=>[r,i]).filter(([r])=>r.d===d&&r.ou===n).map(([r,i])=>ligO(r,i)).join(''))).join('')+[...new Set(dd.map(([x])=>x.qui.join('|')))].map(k=>{const l=dd.filter(([x])=>x.qui.join('|')===k);return bloc(d,l[0][0].qui,(l[0][0].qui.length>1?'démontent':'démonte')+proches(l.map(([x])=>x.v)),l.map(([x,i])=>ligD(x,i)).join(''));}).join('');}).join('')
       +(dw.length&&attr.laver?'<div class="rp-l"><b>Dimanche '+new Date(lavage(dw[0].d)+'T12:00').getDate()+'</b> lavage : '+Object.keys(cols).map(k=>'<i style="background:'+CC[k]+'"></i>'+cols[k]).join(' ')+'<span>prêtes pour mardi</span></div>':'')+'</div>';};
   const ov=fenetre('<div class="auth-title">Répartir le travail</div><button class="btn gros" style="margin:0 0 12px" onclick="ouvrirProgramme()">Décider moi-même, personne par personne</button><div class="fg"><div><label>Du</label><input type="date" id="at-du" min="'+TODAY+'" value="'+attr.du+'"></div><div><label>Au</label><input type="date" id="at-au" min="'+TODAY+'" value="'+attr.au+'"></div></div>'
     +'<label>Travail concerné</label><select id="at-mode" style="margin-bottom:10px">'+[['neuf','Seulement ce qui n\'est pas encore attribué'],['pb','Pas encore attribué + ce qui pose problème ('+nPb+')'],['tout','Tout refaire, même mes choix']].map(([k,l])=>'<option value="'+k+'"'+(attr.mode===k?' selected':'')+'>'+l+'</option>').join('')+'</select>'
