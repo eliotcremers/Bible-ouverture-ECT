@@ -447,6 +447,12 @@ body:has(#view-accueil.on) #read-banner{display:none!important}#read-banner{text
 .sm-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;align-items:start}.sm-j{background:var(--s1);border:1px solid var(--b1);border-radius:14px;padding:14px 16px}.sm-j h3{font:600 21px/1.15 var(--mono);margin:0}.sm-j h3::first-letter{text-transform:uppercase}.sm-j h4{font-size:14px;font-weight:600;margin:12px 0 2px;color:var(--t2)}.sm-j p{margin:8px 0 0}
 .sm-j.auj1{border:2px solid #e2a900;background:#fffaeb}.sm-j.tard1{border:2px solid var(--dem)}
 .sm-l{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:7px 0;border:0;border-bottom:1px solid var(--b1);background:none;color:var(--t1);font:inherit;text-align:left}button.sm-l{cursor:pointer;touch-action:manipulation}.sm-l i{width:24px;height:24px;border:2px solid var(--b2);border-radius:50%;flex-shrink:0;font-style:normal;display:grid;place-items:center;font-size:14px}.sm-l small{display:block;font-size:13px;color:var(--t2)}.sm-l small.al{color:#8a5200}.sm-l.fini{color:var(--t2)}.sm-l.fini i{background:#1d6a40;border-color:#1d6a40;color:#fff}.sm-j .btn.gros{margin-top:12px}.sm-j .btn.gros+.btn.gros{margin-top:8px}
+.gen-c{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:104px}.gen-c label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.gen-c select{font:600 19px var(--mono);min-height:44px;width:100%}.gen-c .btn{margin:0}
+@media(max-width:760px){.gen-c{grid-column:3;grid-row:1;flex-direction:row;min-width:0}.gen-c select{width:84px;font-size:18px}.gen-c .btn{padding:0 10px}}
+.cal-h small{display:block;font-size:11px;font-weight:500;line-height:1.1}.cal-h.hm,.cal-h.hv{font-weight:700;border-radius:6px 6px 0 0;color:#fff;font-size:15px}.cal-h.hm{background:#1c5fa8}.cal-h.hv{background:#a3271f}
+.cal-j.jm,.cal-j.jv{border-top-width:5px}.cal-j.jm{border-top-color:#1c5fa8}.cal-j.jv{border-top-color:#a3271f}.cal-j.jm:not(.dispo,.demi-m,.demi-a,.ferme){background:#e6f0fa}.cal-j.jv:not(.dispo,.demi-m,.demi-a,.ferme){background:#fbeceb}.cal-j.passe.jm,.cal-j.passe.jv{border-top-color:var(--b2)}
+.leg.jours{display:flex;flex-wrap:wrap;gap:4px 16px}.leg.jours span::before{content:'';display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--s1);border:1px solid var(--b2)}.leg.jours .lm::before{background:#1c5fa8;border-color:#1c5fa8}.leg.jours .lv1::before{background:#a3271f;border-color:#a3271f}
+@media(max-width:760px){.cal-h small{font-size:10px;letter-spacing:-.02em}}
 </style>
 </head>
 <body>
@@ -1175,7 +1181,7 @@ function rVider(){
   const l=V.filter(v=>vid.c.has(v.c)&&(v.s==='Actuelle'||v.s==='A démonter')).sort((a,b)=>a.c-b.c||COT.indexOf(a.cot)-COT.indexOf(b.cot)),ok=l.filter(v=>!vid.non.has(v.id));
   const ov=fenetre('<div class="auth-title">Vider des cordes</div><div class="sec" style="margin-bottom:8px">Choisis les cordes, puis décoche les voies que tu gardes.</div><div class="gr-c petit">'+SECS.flatMap(s=>s.c).map(c=>'<button aria-pressed="'+vid.c.has(c)+'" data-vc="'+c+'">'+c+'</button>').join('')+'</div>'
     +l.map(v=>'<label class="ou-row at"><input type="checkbox" data-vv="'+v.id+'"'+(vid.non.has(v.id)?'':' checked')+'><span>'+libPuce(v)+' '+nomCol(v.col).toLowerCase()+'<br><span style="color:var(--t2)">'+(vid.non.has(v.id)?'reste au mur':'à démonter')+', '+v.age+' jours ('+Math.round(gr(v)*100)+' %)'+(enAtt(v)?'<br>une ouverture en '+vfEsc(enAtt(v).cot||'?')+' attend déjà à sa place'+(enAtt(v).attenteNote?' ('+vfEsc(enAtt(v).attenteNote)+')':''):'')+'</span></span></label>').join('')
-    +(l.length?'<label for="vi-d" style="margin-top:12px">Démontage prévu le (facultatif)</label><input type="date" id="vi-d" value="'+vid.date+'" style="font-size:16px;margin-bottom:12px">'+(vid.date?'<div class="tit" style="margin-bottom:6px">Par qui (facultatif)</div>'+pillsQui(vid.qui)+'<div style="height:12px"></div>':'')+'<label class="gen-o"><input type="checkbox" id="vi-re"'+(vid.re?' checked':'')+'><span><b>Rééquiper tout de suite</b><small>Je propose une nouvelle voie pour chaque voie démontée. Les autres cordes ne bougent pas.</small></span></label>'+(vid.re&&ANTHROPIC_KEY?'<label class="gen-o"><input type="checkbox" id="vi-ia"'+(vid.ia?' checked':'')+'><span><b>Avec la réflexion de l\'IA</b><small>1 à 3 minutes. Sans elle, c\'est immédiat.</small></span></label>':'')+'<button class="btn btnp gros" id="vi-ok"'+(ok.length?'':' disabled')+'>'+(vid.re?'Démonter et proposer':'Mettre à démonter')+' ('+ok.length+' voie'+(ok.length>1?'s':'')+')</button>':'')
+    +(l.length?'<label for="vi-d" style="margin-top:12px">Démontage prévu le (facultatif)</label>'+pillsJours('vi-d',estVen,4,vid.date)+'<input type="date" id="vi-d" value="'+vid.date+'" style="font-size:16px;margin-bottom:12px">'+(vid.date?'<div class="tit" style="margin-bottom:6px">Par qui (facultatif)</div>'+pillsQui(vid.qui)+'<div style="height:12px"></div>':'')+'<label class="gen-o"><input type="checkbox" id="vi-re"'+(vid.re?' checked':'')+'><span><b>Rééquiper tout de suite</b><small>Je propose une nouvelle voie pour chaque voie démontée. Les autres cordes ne bougent pas.</small></span></label>'+(vid.re&&ANTHROPIC_KEY?'<label class="gen-o"><input type="checkbox" id="vi-ia"'+(vid.ia?' checked':'')+'><span><b>Avec la réflexion de l\'IA</b><small>1 à 3 minutes. Sans elle, c\'est immédiat.</small></span></label>':'')+'<button class="btn btnp gros" id="vi-ok"'+(ok.length?'':' disabled')+'>'+(vid.re?'Démonter et proposer':'Mettre à démonter')+' ('+ok.length+' voie'+(ok.length>1?'s':'')+')</button>':'')
     +'<button class="btn gros" onclick="fermerFenetre()">Annuler</button>',true);
   const refaire=f=>{const m=ov.querySelector('.mod'),y=m.scrollTop,y2=ov.scrollTop;f();rVider();const o=document.getElementById('mod-overlay');o.scrollTop=y2;o.querySelector('.mod').scrollTop=y;};
   ov.querySelectorAll('[data-vc]').forEach(b=>b.onclick=()=>refaire(()=>{const c=+b.dataset.vc;if(!vid.c.delete(c))vid.c.add(c);}));
@@ -1422,6 +1428,11 @@ function poidsVoie(name,cot){
   return i<=COT.indexOf(p.facile||FACILE_DEFAUT)?1:i<=COT.indexOf(p.moyenne)?2:3;
 }
 const MOMENTS={1:{l:'Toute la journée',c:'journée'},m:{l:'Matin / début d\'aprem',c:'matin'},a:{l:'Après-midi',c:'aprem'}};
+// Jours de travail de la salle. Tout autre jour est une exception, décidée par le chef.
+const estMV=d=>jourSem(d)===2||jourSem(d)===5,estVen=d=>jourSem(d)===5;
+const jourOuvre=d=>attr.mv===false||estMV(d);
+const prochains=(n,f,d)=>{const l=[];for(let x=d||TODAY;l.length<n;x=plusJours(x,1))if(f(x))l.push(x);return l;};
+const pillsJours=(id,f,n,val)=>'<div class="pills">'+prochains(n,f).map(d=>'<button type="button" class="pill'+(val===d?' on':'')+'" onclick="const i=document.getElementById(\''+id+'\');i.value=\''+d+'\';this.parentNode.querySelectorAll(\'.pill\').forEach(b=>b.classList.toggle(\'on\',b===this));i.dispatchEvent(new Event(\'change\'))">'+frJour(d)+'</button>').join('')+'</div>';
 const estFerme=d=>CAL.some(e=>e.type==='ferme'&&e.du<=d&&d<=e.au);
 const momentDe=(n,d)=>estFerme(d)?null:presence(n,d);
 const estDispo=(n,d)=>!!momentDe(n,d);
@@ -1472,7 +1483,7 @@ const demsDe=(n,d)=>V.filter(v=>v.s==='A démonter'&&v.demDate===d&&demQui(v).in
 const gensDuJour=d=>[...OUS.map(o=>o.name).filter(n=>estDispo(n,d)||vientDem(n,d)||prevues(n,d).length||demsDe(n,d).length),...(prevues('Invité',d).length||CAL.some(e=>e.inv&&e.du<=d&&d<=e.au)?['Invité']:[])];
 let prg=null;
 function ouvrirProgramme(n,d){
-  if(!guard({chef:true}))return;prg={n:n||'',d:d&&d>=TODAY?d:TODAY};chargerPrg();rProgramme();
+  if(!guard({chef:true}))return;prg={n:n||'',d:d&&d>=TODAY?d:prochains(1,estMV)[0]};chargerPrg();rProgramme();
 }
 function chargerPrg(){
   const {n,d}=prg,de=n?demsDe(n,d):[];
@@ -1499,8 +1510,8 @@ function rProgramme(){
     if(choisies.length>lim||ch>(demi?2:3))alerte='C\'est beaucoup pour '+n+(prg.mo!=='1'?' en une demi-journée':nb>=4?' avec '+nb+' démontages':' en une journée')+'.';}
   const dur=choisies.filter(v=>!sait(v));if(dur.length)alerte+=(alerte?' ':'')+(dur.length>1?dur.map(v=>v.cot).join(', ')+' sont':dur[0].cot+' est')+' hors de son niveau.';
   const ov=fenetre('<div class="auth-title">Qui fait quoi</div><div class="fg"><div><label for="pg-n">Qui</label><select id="pg-n"><option value="">Choisir…</option>'+[...OUS.map(o=>o.name),'Invité'].map(x=>'<option'+(x===n?' selected':'')+'>'+e(x)+'</option>').join('')+'</select></div><div><label for="pg-d">Quel jour</label><input type="date" id="pg-d" min="'+TODAY+'" value="'+d+'"></div></div>'
-    +'<div class="pg-j"><button class="btn" data-pj="-1" aria-label="Jour précédent"'+(d<=TODAY?' disabled':'')+'>◀</button><b>'+new Date(d+'T12:00').toLocaleDateString('fr-BE',{weekday:'long',day:'numeric',month:'long'})+'</b><button class="btn" data-pj="1" aria-label="Jour suivant">▶</button></div>'
-    +(ferme?'<div class="gen-mot">La salle est fermée ce jour-là.</div>':'')
+    +'<div class="pg-j"><button class="btn" data-pj="-1" aria-label="Mardi ou vendredi précédent"'+(d<=TODAY?' disabled':'')+'>◀</button><b>'+new Date(d+'T12:00').toLocaleDateString('fr-BE',{weekday:'long',day:'numeric',month:'long'})+'</b><button class="btn" data-pj="1" aria-label="Mardi ou vendredi suivant">▶</button></div>'
+    +(ferme?'<div class="gen-mot">La salle est fermée ce jour-là.</div>':!estMV(d)?'<div class="sec" style="margin-top:6px">Exception : ni un mardi, ni un vendredi.</div>':'')
     +(!n?'<div class="sec" style="margin:10px 0">Choisis quelqu\'un pour décider de sa journée.</div>':
       '<div class="tit" style="margin-top:14px">Ouvrir</div>'+(inv?'':mom('mo',prg.mo))+(inv||prg.mo?(lo.length?bloc(lo,'po',prg.o,infoO,ro,2):'<div class="sec">Aucune ouverture dans les rotations.</div>'):'')
       +(alerte?'<div class="gen-mot" style="margin-top:8px">'+e(alerte)+'</div>':'')
@@ -1509,7 +1520,7 @@ function rProgramme(){
   const re=f=>{const m=ov.querySelector('.mod'),y=m.scrollTop,y2=ov.scrollTop;f();rProgramme();const o=document.getElementById('mod-overlay');o.scrollTop=y2;o.querySelector('.mod').scrollTop=y;},$=i=>document.getElementById(i),tous=(s,f)=>ov.querySelectorAll(s).forEach(f);
   const quitter=f=>{if(prgChange()&&!confirm('Tes choix pour '+prg.n+' ne sont pas enregistrés. Continuer quand même ?')){rProgramme();return;}f();chargerPrg();rProgramme();};
   $('pg-n').onchange=ev=>{const x=ev.target.value;quitter(()=>{prg.n=x;});};$('pg-d').onchange=ev=>{const x=ev.target.value;if(x)quitter(()=>{prg.d=x<TODAY?TODAY:x;});};
-  tous('[data-pj]',b=>b.onclick=()=>quitter(()=>{prg.d=plusJours(prg.d,+b.dataset.pj);if(prg.d<TODAY)prg.d=TODAY;}));
+  tous('[data-pj]',b=>b.onclick=()=>quitter(()=>{const p=+b.dataset.pj;let x=plusJours(prg.d,p);while(!estMV(x)&&x>TODAY)x=plusJours(x,p);prg.d=x<TODAY?TODAY:x;}));
   tous('[data-mo]',b=>b.onclick=()=>re(()=>{prg.mo=b.dataset.mo;if(!prg.mo)prg.o.clear();}));tous('[data-md]',b=>b.onclick=()=>re(()=>{prg.md=b.dataset.md;if(!prg.md)prg.de.clear();}));
   tous('[data-po]',b=>b.onchange=()=>re(()=>{b.checked?prg.o.add(b.dataset.po):prg.o.delete(b.dataset.po);}));
   tous('[data-pd]',b=>b.onchange=()=>re(()=>{const v=V.find(x=>x.id===b.dataset.pd);if(b.checked){prg.de.add(b.dataset.pd);if(v&&DEMD(v)===d)demQui(v).forEach(x=>{if(x!==n)prg.avec.add(x);});}else prg.de.delete(b.dataset.pd);}));
@@ -1553,7 +1564,7 @@ const brancherQui=s=>document.querySelectorAll('[data-pq]').forEach(b=>b.onclick
 function ouvrirDateDem(id,retour){
   if(!guard({chef:true}))return;const v=V.find(x=>x.id===id);if(!v||v.s!=='A démonter')return;
   const autres=V.filter(x=>x.id!==id&&x.c===v.c&&x.s==='A démonter'),qui=new Set(demQui(v));
-  fenetre('<div class="auth-title">Démontage prévu le</div><div class="ou-row">'+libPuce(v)+'</div><input type="date" id="dd-d" aria-label="Date du démontage" value="'+(v.demDate||'')+'" style="margin:10px 0;font-size:16px">'
+  fenetre('<div class="auth-title">Démontage prévu le</div><div class="ou-row">'+libPuce(v)+'</div>'+pillsJours('dd-d',estVen,4,v.demDate)+'<input type="date" id="dd-d" aria-label="Date du démontage" value="'+(v.demDate||'')+'" style="margin:10px 0;font-size:16px">'
     +(autres.length?'<label class="gen-o"><input type="checkbox" id="dd-t"><span><b>Même date pour toute la corde '+v.c+'</b><small>'+autres.length+' autre'+(autres.length>1?'s':'')+' voie'+(autres.length>1?'s':'')+' à démonter</small></span></label>':'')
     +'<div class="tit" style="margin:10px 0 6px">Par qui (facultatif)</div>'+pillsQui(qui)+'<button class="btn btnp gros" id="dd-ok" style="margin-top:14px">Enregistrer</button>'+(v.demDate?'<button class="btn gros" id="dd-non">Retirer la date</button>':'')+'<button class="btn gros" id="dd-x">Annuler</button>');
   brancherQui(qui);const fin=()=>{fermerFenetre();if(retour)ouvrirDemontages();};
@@ -1685,10 +1696,10 @@ const evT=e=>EV[e.inv?'invite':e.type]||EV.event;
 const evTag=(e,d)=>'<div><span class="tag" style="background:'+evT(e).c+';color:#fff">'+(e.inv?'Ouvreur invité'+(e.titre!==EV.invite.l?' : '+vfEsc(e.titre):''):vfEsc(e.titre))+(d&&d<e.au?', jusqu\'au '+frJour(e.au):'')+'</span></div>';
 function grille(el,infos,onJour,redessiner){
   if(!el)return;const [a,m]=calMois.split('-').map(Number),prem=new Date(a,m-1,1),nb=new Date(a,m,0).getDate(),dec=(prem.getDay()+6)%7;
-  let h='<div class="cal-nav"><button class="btn" data-m="-1" aria-label="Mois précédent">◀</button><b>'+prem.toLocaleDateString('fr-BE',{month:'long',year:'numeric'})+'</b><button class="btn" data-m="1" aria-label="Mois suivant">▶</button></div><div class="cal">'+['L','M','M','J','V','S','D'].map(x=>'<div class="cal-h">'+x+'</div>').join('')+'<div></div>'.repeat(dec);
+  let h='<div class="cal-nav"><button class="btn" data-m="-1" aria-label="Mois précédent">◀</button><b>'+prem.toLocaleDateString('fr-BE',{month:'long',year:'numeric'})+'</b><button class="btn" data-m="1" aria-label="Mois suivant">▶</button></div><div class="cal">'+['L','M','M','J','V','S','D'].map((x,i)=>'<div class="cal-h'+(i===1?' hm">Mar<small>ouvrir</small>':i===4?' hv">Ven<small>démonter</small>':'">'+x)+'</div>').join('')+'<div></div>'.repeat(dec);
   for(let j=1;j<=nb;j++){
     const d=calMois+'-'+String(j).padStart(2,'0'),i=infos(d),ev=CAL.filter(e=>e.du<=d&&d<=e.au);
-    h+='<button class="cal-j '+(estFerme(d)?'ferme ':i.cls||'')+(d<TODAY?' passe':'')+(d===TODAY?' auj':'')+(d===calJour&&i.sel?' sel':'')+'" data-d="'+d+'"'+(onJour?'':' disabled')+'><span>'+j+'</span>'+ev.map(e=>'<i style="background:'+evT(e).c+'">'+vfEsc(e.titre)+'</i>').join('')+(i.html||(i.txt&&!estFerme(d)?'<small>'+i.txt+'</small>':''))+'</button>';
+    h+='<button class="cal-j '+(estFerme(d)?'ferme ':i.cls||'')+(jourSem(d)===2?' jm':estVen(d)?' jv':'')+(d<TODAY?' passe':'')+(d===TODAY?' auj':'')+(d===calJour&&i.sel?' sel':'')+'" data-d="'+d+'"'+(onJour?'':' disabled')+'><span>'+j+'</span>'+ev.map(e=>'<i style="background:'+evT(e).c+'">'+vfEsc(e.titre)+'</i>').join('')+(i.html||(i.txt&&!estFerme(d)?'<small>'+i.txt+'</small>':''))+'</button>';
   }
   el.innerHTML=h+'</div>';
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const x=new Date(a,m-1+ +b.dataset.m,1);calMois=dateLocale(x).slice(0,7);redessiner();});
@@ -1706,7 +1717,7 @@ function rCal(){
     else{l=[...noms.filter(x=>!momentDe(x,d)&&!vientDem(x,d)).map(x=>u(x,0,!f[x].ouv.length)),...OUS.filter(o=>estDispo(o.name,d)).map(o=>u(o.name,momentDe(o.name,d))),...OUS.filter(o=>vientDem(o.name,d)).map(o=>u(o.name,vientDem(o.name,d),1))];n=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d).length;const q=V.filter(v=>DEMD(v)===d).length;t=(n?'<small>'+n+' voie'+(n>1?'s':'')+'</small>':'')+(q?'<small>'+q+' dém.</small>':'');}
     return{sel:true,html:'<em>'+l.slice(0,6).join('')+(l.length>6?'+'+(l.length-6):'')+'</em>'+t};
   },d=>{calJour=d;rCal();},rCal);
-  el.insertAdjacentHTML('beforeend','<div class="gens leg"><u style="background:var(--t2)">Plein</u> ouvre <u class="vd" style="border-color:var(--t2)">Contour</u> démonte. Jours passés : ce qui a été fait.</div>');
+  el.insertAdjacentHTML('beforeend','<div class="gens leg"><u style="background:var(--t2)">Plein</u> ouvre <u class="vd" style="border-color:var(--t2)">Contour</u> démonte. Jours passés : ce qui a été fait.</div><div class="leg jours"><span class="lm">Mardi : on ouvre</span><span class="lv1">Vendredi : on démonte d\'abord, puis on ouvre</span><span>Autre jour : exception</span></div>');
   const d=calJour,ev=CAL.filter(e=>e.du<=d&&d<=e.au),qui=OUS.filter(o=>estDispo(o.name,d)),vs=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente&&v.dateCible===d);
   const moi=currentUser&&currentUser.name,vds=d>=TODAY?OUS.filter(o=>vientDem(o.name,d)):[];
   document.getElementById('cal-jour').innerHTML='<div class="fc"><div style="font-size:15px;font-weight:600;margin-bottom:8px">'+new Date(d+'T12:00').toLocaleDateString('fr-BE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div>'
@@ -1966,9 +1977,9 @@ function repartir(du,au,mode,laver){
   const suite=new Map();enCours.forEach(o=>{const a=ancienne(o);if(a)suite.set(a.id,o);});     // démontage → ouverture qui le remplace
   // Un démontage déjà daté ne bouge pas, sauf « tout refaire », date dépassée, ou plus personne ce jour-là
   const garde=v=>DEMD(v)&&mode!=='tout'&&(mode==='neuf'||(DEMD(v)>=TODAY&&(!demQui(v).length||demQui(v).some(n=>vientDem(n,DEMD(v))))));
-  const visites=[];for(let d=du;d<=au;d=plusJours(d,1)){const q=OUS.map(o=>o.name).filter(n=>vientDem(n,d));if(q.length)visites.push({d,qui:q,cap:q.reduce((t,n)=>t+(vientDem(n,d)===1?2:1)*NB_DEM,0)-dems.filter(v=>garde(v)&&DEMD(v)===d).length});}
+  const visites=[];for(let d=du;d<=au;d=plusJours(d,1)){const q=OUS.map(o=>o.name).filter(n=>vientDem(n,d)&&(estVen(d)||attr.mv===false||(profil(n).disposDem||{})[d]));if(q.length)visites.push({d,qui:q,cap:q.reduce((t,n)=>t+(vientDem(n,d)===1?2:1)*NB_DEM,0)-dems.filter(v=>garde(v)&&DEMD(v)===d).length});}
   const ou=new Map();                                                                       // id du démontage → visite
-  const tot=()=>visites.find(x=>x.cap>0),tard=lim=>visites.slice().reverse().find(x=>x.cap>0&&pret(x.d)<=lim),poser=(v,x)=>{ou.set(v.id,x);x.cap--;},oter=v=>{const x=ou.get(v.id);if(x){x.cap++;ou.delete(v.id);}};
+  const vd=l=>l.find(x=>estVen(x.d))||l[0],tot=()=>vd(visites.filter(x=>x.cap>0)),tard=lim=>vd(visites.filter(x=>x.cap>0&&pret(x.d)<=lim).reverse()),poser=(v,x)=>{ou.set(v.id,x);x.cap--;},oter=v=>{const x=ou.get(v.id);if(x){x.cap++;ou.delete(v.id);}};
   const alertes=[];
   // 1. Ouvertures déjà fixées : leur ancienne voie doit partir à temps
   enCours.filter(o=>!idP.has(o.id)&&o.dateCible&&o.dateCible>=TODAY).sort((a,b)=>a.dateCible.localeCompare(b.dateCible)).forEach(o=>{const a=ancienne(o);if(!a||garde(a))return;
@@ -2016,7 +2027,7 @@ function repartir(du,au,mode,laver){
   // 5 bis. Cordes voisines la même fois (17, 18, 19 ensemble), quitte à descendre une voie une ou deux semaines plus tôt, jamais après sa date limite
   const limite=new Map(lim.map(({v,d,p})=>[v.id,ou.has(v.id)&&pret(ou.get(v.id).d)<=d?d:p])),figes=new Set([...ou.keys()].filter(id=>!limite.has(id)&&suite.has(id)&&!idP.has(suite.get(id).id)));
   const sur=x=>[...dems.filter(v=>garde(v)&&DEMD(v)===x.d||ou.get(v.id)===x),...x.qui.flatMap(n=>enCours.filter(o=>jour.get(o.id)===x.d&&((pl.find(r=>r.v===o)||{}).ou||o.ou)===n))].map(v=>v.c);
-  const attente=(v,x)=>{const s=(a,b)=>(new Date(b)-new Date(a))/6048e5,l=limite.get(v.id);return l?3*s(x.d,l):(v.prioDem?8:1)*s(du,x.d);},va=(v,x)=>{const l=limite.get(v.id);return !l||pret(x.d)<=l;};
+  const attente=(v,x)=>{const s=(a,b)=>(new Date(b)-new Date(a))/6048e5,l=limite.get(v.id);return (estVen(x.d)?0:12)+(l?3*s(x.d,l):(v.prioDem?8:1)*s(du,x.d));},va=(v,x)=>{const l=limite.get(v.id);return !l||pret(x.d)<=l;};
   const total=()=>visites.reduce((t,x)=>{const c=sur(x);return t+(c.length?trajet(c):0);},0)+[...ou].reduce((t,[id,x])=>t+attente(dems.find(v=>v.id===id),x),0);
   const bougent=dems.filter(v=>ou.has(v.id)&&!figes.has(v.id)).slice(0,24),proch=visites.slice(0,12);
   const paquets=grappes(bougent).map(g=>bougent.filter(v=>g.includes(v.c)));
@@ -2047,7 +2058,7 @@ function calculerAttribution(du,au,mode,des){
   if(des&&des.ordre){aPlacer.sort((a,b)=>des.ordre.get(a.v.id)-des.ordre.get(b.v.id));aPlacer.forEach((x,i)=>{x.u=20*(1-i/aPlacer.length);});}
   const bouge=new Set(aPlacer.map(x=>x.v.id)),slots=[];
   for(let d=du;d<=au;d=plusJours(d,1))OUS.forEach(o=>{
-    if(estDispo(o.name,d))slots.push({o:o.name,d,fixe:enCours.filter(v=>v.cot&&v.ou===o.name&&v.dateCible===d&&!bouge.has(v.id)),pris:[]});
+    if(jourOuvre(d)&&estDispo(o.name,d))slots.push({o:o.name,d,fixe:enCours.filter(v=>v.cot&&v.ou===o.name&&v.dateCible===d&&!bouge.has(v.id)),pris:[]});
   });
   const impose=v=>!libre(v)&&v.ou?v.ou:null; // ouvreur choisi par le chef : on ne cherche que le jour
   const ok=new Map(aPlacer.map(({v})=>[v.id,slots.filter(s=>impose(v)
@@ -2082,11 +2093,11 @@ function calculerAttribution(du,au,mode,des){
   }
   return aPlacer.map(({v})=>{
     const s=best.ou.get(v.id),avant=pb.get(v.id)?{ou:v.ou,pb:pb.get(v.id)}:null;if(s)return{v,ou:s.o,d:s.d,m:momentDe(s.o,s.d),avant};
-    let r;const jours=[];for(let d=du;d<=au;d=plusJours(d,1))jours.push(d);
-    const niv=OUS.filter(o=>impose(v)?o.name===impose(v):jours.some(d=>saitOuvrir(o.name,v,d))).map(o=>o.name),disp=niv.filter(n=>jours.some(d=>estDispo(n,d)));
+    let r;const jours=[],autres=[];for(let d=du;d<=au;d=plusJours(d,1))(jourOuvre(d)?jours:autres).push(d);
+    const niv=OUS.filter(o=>impose(v)?o.name===impose(v):[...jours,...autres].some(d=>saitOuvrir(o.name,v,d))).map(o=>o.name),hors=niv=>niv.filter(n=>autres.some(d=>estDispo(n,d))),disp=niv.filter(n=>jours.some(d=>estDispo(n,d)));
     const noms=l=>l.length>5?l.slice(0,5).join(', ')+' et '+(l.length-5)+' autres':l.join(', ');
     if(!niv.length)r='Personne n\'a le niveau ou le type de mur ('+v.cot+', '+(TYPES_MUR[(REGLES[v.c]||{}).type]||'C'+v.c)+')';
-    else if(!disp.length)r='Pas de dispo sur la période : '+noms(niv);
+    else if(!disp.length)r=hors(niv).length?'Dispo seulement un autre jour que mardi ou vendredi : '+noms(hors(niv)):'Pas de dispo sur la période : '+noms(niv);
     else if(des&&des.get(v.id)===JAMAIS)r='L\'ancienne voie doit d\'abord partir : plus de place pour démonter sur la période';
     else if(des&&des.get(v.id)>du&&!ok.get(v.id).length)r='Prises prêtes le '+frJour(des.get(v.id))+' : plus de place après sur la période';
     else if(!ok.get(v.id).length)r='Ne tient dans aucune journée de '+noms(disp)+' (demi-journée, limitation ou jour déjà rempli)';
@@ -2094,10 +2105,10 @@ function calculerAttribution(du,au,mode,des){
     return{v,raison:r,avant};
   });
 }
-let attr={du:'',au:'',mode:'pb'};
+let attr={du:'',au:'',mode:'pb',mv:true};
 function ouvrirAttribution(){
   if(!guard({chef:true}))return;
-  attr={du:plusJours(TODAY,1),au:plusJours(TODAY,28),mode:'pb'};rAttribution();
+  attr={du:plusJours(TODAY,1),au:plusJours(TODAY,28),mode:'pb',mv:true};rAttribution();
 }
 function rAttribution(){
   if(attr.laver===undefined)attr.laver=true;
@@ -2113,10 +2124,10 @@ function rAttribution(){
       +st.map(x=>'<div class="gen-mot">Prises '+NOMPL[x.k]+' : '+x.n+' ouverture'+(x.n>1?'s':'')+' jusque-là, '+(x.j?x.j+' jeu'+(x.j>1?'x':'')+' récupéré'+(x.j>1?'s':'')+' au démontage':'rien de récupéré au démontage')+'. Vérifie que tu as '+(x.m>1?x.m+' jeux':'1 jeu')+' en stock.</div>').join('')
       +jours.map(d=>{const oo=[...new Set(ok.filter(r=>r.d===d).map(r=>r.ou))],dd=D.map((x,i)=>[x,i]).filter(([x])=>x.d===d);
         return oo.map(n=>bloc(d,[n],'ouvre'+proches(ok.filter(r=>r.d===d&&r.ou===n).map(r=>r.v)),ok.map((r,i)=>[r,i]).filter(([r])=>r.d===d&&r.ou===n).map(([r,i])=>ligO(r,i)).join(''))).join('')+(dd.length?bloc(d,dd[0][0].qui,(dd[0][0].qui.length>1?'démontent':'démonte')+proches(dd.map(([x])=>x.v)),dd.map(([x,i])=>ligD(x,i)).join('')):'');}).join('')
-      +(dw.length&&attr.laver?'<div class="rp-l"><b>Dimanche '+new Date(lavage(dw[0].d)+'T12:00').getDate()+'</b> lavage : '+Object.keys(cols).map(k=>'<i style="background:'+CC[k]+'"></i>'+cols[k]).join(' ')+'<span>prêtes dès lundi</span></div>':'')+'</div>';};
+      +(dw.length&&attr.laver?'<div class="rp-l"><b>Dimanche '+new Date(lavage(dw[0].d)+'T12:00').getDate()+'</b> lavage : '+Object.keys(cols).map(k=>'<i style="background:'+CC[k]+'"></i>'+cols[k]).join(' ')+'<span>prêtes pour mardi</span></div>':'')+'</div>';};
   const ov=fenetre('<div class="auth-title">Répartir le travail</div><button class="btn gros" style="margin:0 0 12px" onclick="ouvrirProgramme()">Décider moi-même, personne par personne</button><div class="fg"><div><label>Du</label><input type="date" id="at-du" min="'+TODAY+'" value="'+attr.du+'"></div><div><label>Au</label><input type="date" id="at-au" min="'+TODAY+'" value="'+attr.au+'"></div></div>'
     +'<label>Travail concerné</label><select id="at-mode" style="margin-bottom:10px">'+[['neuf','Seulement ce qui n\'est pas encore attribué'],['pb','Pas encore attribué + ce qui pose problème ('+nPb+')'],['tout','Tout refaire, même mes choix']].map(([k,l])=>'<option value="'+k+'"'+(attr.mode===k?' selected':'')+'>'+l+'</option>').join('')+'</select>'
-    +'<label class="gen-o"><input type="checkbox" id="at-lav"'+(attr.laver?' checked':'')+'><span><b>Attendre que les prises soient lavées</b><small>Démontage la semaine d\'avant, lavage le dimanche, ouverture dès le lundi.</small></span></label>'
+    +'<label class="gen-o"><input type="checkbox" id="at-lav"'+(attr.laver?' checked':'')+'><span><b>Attendre que les prises soient lavées</b><small>Démontage le vendredi, lavage le dimanche, ouverture dès le mardi.</small></span></label><label class="gen-o"><input type="checkbox" id="at-mv"'+(attr.mv?' checked':'')+'><span><b>Mardi et vendredi seulement</b><small>Décoche pour utiliser aussi les autres jours où quelqu\'un est noté.</small></span></label>'
     +R.alertes.map(a=>'<div class="gen-mot">'+e(a)+'</div>').join('')
     +(sems.map(semaine).join('')||'<div style="color:var(--t2);margin:12px 0">'+(R.ouv.length||R.reste.length?'Rien ne peut être réparti sur cette période.':'Tout est déjà réparti.')+'</div>')
     +(non.length?'<div class="tit" style="margin-top:14px">Ouvertures sans solution ('+non.length+')</div>'+non.map(r=>'<div class="ou-row at"><span>'+libPuce(r.v)+'</span><span style="margin-left:auto;text-align:right;color:var(--dem);max-width:55%">'+e(r.raison)+'</span></div>').join(''):'')
@@ -2127,7 +2138,7 @@ function rAttribution(){
   const g=i=>document.getElementById(i);
   g('at-du').onchange=x=>{if(!x.target.value)return;attr.du=x.target.value<TODAY?TODAY:x.target.value;if(attr.au<attr.du)attr.au=attr.du;rAttribution();};
   g('at-au').onchange=x=>{if(!x.target.value)return;const m=plusJours(attr.du,366);attr.au=x.target.value<attr.du?attr.du:(x.target.value>m?m:x.target.value);rAttribution();};
-  g('at-mode').onchange=x=>{attr.mode=x.target.value;rAttribution();};g('at-lav').onchange=x=>{attr.laver=x.target.checked;rAttribution();};
+  g('at-mode').onchange=x=>{attr.mode=x.target.value;rAttribution();};g('at-lav').onchange=x=>{attr.laver=x.target.checked;rAttribution();};g('at-mv').onchange=x=>{attr.mv=x.target.checked;rAttribution();};
   if(g('at-ok'))g('at-ok').onclick=async()=>{
     const l=[...ov.querySelectorAll('[data-i]:checked')].map(c=>ok[+c.dataset.i]),q=[...ov.querySelectorAll('[data-k]:checked')].map(c=>D[+c.dataset.k]);
     l.forEach(r=>{const v=V.find(x=>x.id===r.v.id);if(v&&v.s==='A ouvrir'){v.ou=r.ou;v.dateCible=r.d;delete v.choix;}});
@@ -3528,6 +3539,18 @@ async function genPlanFull(o){
   }catch(e){hideLoad();toast('Erreur : '+e.message,5000);console.error(e);}
   finally{btn.disabled=false;btn.textContent='Proposer des rotations';}
 }
+// Toutes les cotations au choix, les meilleures pour la salle d'abord. Rien n'est interdit : ce qui casse une règle est dit.
+function optionsCot(S,plan,p){
+  const l=plan.filter(x=>x.ok||x===p),k=l.indexOf(p),[a,b]=plage(p.c),bon=autresCotations(S,l,k),ok=bon.filter(x=>!x.casse.length),top=ok.slice(0,4),o=(i,t)=>'<option value="'+i+'"'+(i===p.i?' selected':'')+'>'+COT[i]+(t||'')+'</option>',tri=(x,y)=>x.i-y.i;
+  const g=(t,x)=>x.length?'<optgroup label="'+t+'">'+x.join('')+'</optgroup>':'';
+  return g('Conseillées',top.sort(tri).map(x=>o(x.i)))+g('Possibles',ok.slice(4).sort(tri).map(x=>o(x.i)))+g('Cassent une règle',bon.filter(x=>x.casse.length).sort(tri).map(x=>o(x.i)))+g('Hors des cotations de la corde',COT.map((_,i)=>i).filter(i=>i<a||i>b).map(i=>o(i)));
+}
+// Les lignes choisies par le chef ne bougent pas, les autres se recalculent autour.
+function adapterReste(S,plan){
+  const l=plan.filter(p=>p.ok),avant=new Map(l.map(p=>[p,p.i]));
+  for(let t=0;t<6;t++){let bouge=false;l.forEach((p,k)=>{if(p.moi)return;const x=autresCotations(S,l,k),c=x.find(y=>y.i===p.i),m=x[0];if(m&&m.i!==p.i&&(!c||m.cout<c.cout-1e-6)){p.i=m.i;bouge=true;}});if(!bouge)break;}
+  l.forEach((p,k)=>{if(avant.get(p)!==p.i)p.raison=raisonMoteur(S,l,k);});return l.filter(p=>avant.get(p)!==p.i).length;
+}
 function colorer(){PROP.plan.forEach(p=>delete p.col);PROP.plan.forEach(p=>{p.col=couleurDe(PROP.S,PROP.plan,p);});}
 function montrerProposition(){
   const {S,plan,textes,mot,mur,choix}=PROP,gardees=plan.filter(p=>p.ok),d=mesurer(S,gardees,1),esc=vfEsc,av=parGamme(mur.cnt),ap=parGamme(d.cnt),id=parGamme(S.ideal);
@@ -3538,7 +3561,8 @@ function montrerProposition(){
     +(mot?'<div class="gen-mot">'+esc(mot)+'</div>':'')
     +(textes?'<p class="gen-t">'+esc(textes.bilan)+'</p>'+(choix?'<p class="gen-t">'+esc(textes.choix)+'</p>':''):'')
     +(plan.length<voulu?'<div class="gen-mot">Je propose '+plan.length+' voie'+(plan.length>1?'s':'')+' au lieu de '+voulu+' : pour le reste, les voies sont trop récentes, leur cotation manque déjà, ou une ouverture casserait une règle.</div>':'')
-    +'<div class="gen-l">'+plan.map((p,k)=>'<div class="gen-v'+(p.ok?'':' non')+'"><input type="checkbox" data-gk="'+k+'"'+(p.ok?' checked':'')+' aria-label="Garder la corde '+p.c+'"><div class="gen-p">'+(p.vieille?prise({col:p.vieille.col,cot:p.vieille.cot,s:'A démonter'},'s'):'<span class="gen-0">libre</span>')+'<em>→</em>'+prise({col:p.col,cot:COT[p.i],s:''},'')+'</div><div><b>Corde '+p.c+'</b> '+nomCol(p.col).toLowerCase()+(p.vieille?'<small>remplace un '+esc(p.vieille.cot)+' de '+p.vieille.age+' jours ('+Math.round(gr(p.vieille)*100)+' %)'+(p.col!==p.vieille.col?', autre couleur car la '+nomCol(p.vieille.col).toLowerCase()+' est à côté':'')+'</small>':'<small>sans démontage</small>')+'<span>'+esc(p.raison.charAt(0).toUpperCase()+p.raison.slice(1))+'</span>'+(p.ok?fautes(p.c):'')+'</div><button class="btn" data-ga="'+k+'">Autre</button></div>').join('')+'</div>'
+    +'<div class="gen-l">'+plan.map((p,k)=>'<div class="gen-v'+(p.ok?'':' non')+'"><input type="checkbox" data-gk="'+k+'"'+(p.ok?' checked':'')+' aria-label="Garder la corde '+p.c+'"><div class="gen-p">'+(p.vieille?prise({col:p.vieille.col,cot:p.vieille.cot,s:'A démonter'},'s'):'<span class="gen-0">libre</span>')+'<em>→</em>'+prise({col:p.col,cot:COT[p.i],s:''},'')+'</div><div><b>Corde '+p.c+'</b> '+nomCol(p.col).toLowerCase()+(p.vieille?'<small>remplace un '+esc(p.vieille.cot)+' de '+p.vieille.age+' jours ('+Math.round(gr(p.vieille)*100)+' %)'+(p.col!==p.vieille.col?', autre couleur car la '+nomCol(p.vieille.col).toLowerCase()+' est à côté':'')+'</small>':'<small>sans démontage</small>')+'<span>'+esc(p.raison.charAt(0).toUpperCase()+p.raison.slice(1))+'</span>'+(p.ok?fautes(p.c):'')+'</div><div class="gen-c"><label for="gc-'+k+'">Cotation</label><select id="gc-'+k+'" data-gc="'+k+'">'+optionsCot(S,plan,p)+'</select><button class="btn" data-ga="'+k+'">Autre idée</button></div></div>').join('')+'</div>'
+    +(plan.some(p=>p.moi)&&gardees.some(p=>!p.moi)?'<button class="btn gros" id="gen-ad">Adapter les autres cotations à mes choix</button>':'')
     +(S.fixes.length&&!S.cordes?'<details class="gen-d"><summary>'+S.fixes.length+' ouverture'+(S.fixes.length>1?'s':'')+' déjà décidée'+(S.fixes.length>1?'s':'')+', gardée'+(S.fixes.length>1?'s':'')+'</summary>'+S.fixes.map(v=>'<div class="ou-row">'+libPuce(v)+'</div>').join('')+'</details>':'')
     +'<table class="trav gen-g"><tr><td></td><th scope="col">Aujourd\'hui</th><th scope="col">Après</th><th scope="col">Idéal</th></tr>'+GAMMES.map((g,q)=>'<tr><th scope="row">'+g.l+'<small>'+g.r[0]+' à '+g.r[g.r.length-1]+'</small></th><td>'+av[q]+'</td><td class="'+(Math.abs(ap[q]-id[q])<=1?'o':'')+'">'+ap[q]+'</td><td>'+id[q]+'</td></tr>').join('')+'</table>'
     +(manq.length||trop.length?'<div class="gen-r">'+(manq.length?'<b>Il manquera encore</b><div class="manq">'+manq.map(x=>'<span>'+x[0]+'<small>−'+x[1]+'</small></span>').join('')+'</div>':'')+(trop.length?'<b>Encore en trop</b><div class="manq">'+trop.map(x=>'<span>'+x[0]+'<small class="pl">+'+x[1]+'</small></span>').join('')+'</div>':'')+'</div>':'')
@@ -3549,7 +3573,9 @@ function montrerProposition(){
   ov.querySelectorAll('[data-gk]').forEach(b=>b.onchange=()=>garder(()=>{plan[+b.dataset.gk].ok=b.checked;}));
   ov.querySelectorAll('[data-ga]').forEach(b=>b.onclick=()=>garder(()=>{const p=plan[+b.dataset.ga];p.ok=true;const l=plan.filter(x=>x.ok),k=l.indexOf(p);p.vus=(p.vus||[]).concat(p.i);
     const x=autresCotations(S,l,k).filter(y=>y.i!==p.i);let n=x.find(y=>!p.vus.includes(y.i));if(!n){p.vus=[p.i];n=x[0];}
-    if(!n){toast('Cette corde n\'accepte pas d\'autre cotation');return;}if(n.casse.length)toast('Cette cotation casse une règle : à toi de voir');p.i=n.i;l[k]=p;p.raison=raisonMoteur(S,l,k);}));
+    if(!n){toast('Cette corde n\'accepte pas d\'autre cotation');return;}if(n.casse.length)toast('Cette cotation casse une règle : à toi de voir');p.i=n.i;delete p.moi;l[k]=p;p.raison=raisonMoteur(S,l,k);}));
+  ov.querySelectorAll('[data-gc]').forEach(b=>b.onchange=()=>garder(()=>{const p=plan[+b.dataset.gc];p.ok=true;p.i=+b.value;p.moi=1;p.raison='cotation choisie par toi';}));
+  const ad=document.getElementById('gen-ad');if(ad)ad.onclick=()=>garder(()=>{const n=adapterReste(S,plan);toast(n?n+' cotation'+(n>1?'s':'')+' adaptée'+(n>1?'s':'')+' à tes choix':'Les autres conviennent déjà',3500);});
   document.getElementById('gen-ok').onclick=appliquerProposition;
 }
 async function appliquerProposition(){
@@ -3566,7 +3592,7 @@ async function appliquerProposition(){
     else{v=lib.find(x=>x.c===p.c);
       if(v){utiles.add(v.id);v.col=p.col;delete v.demId;}else{v={id:uid(),c:p.c,col:p.col,cot:'',s:'A ouvrir',n:'',ou:'',age:0,dur:108,date:''};V.push(v);}
       if(p.vieille){const d=vivant(p.vieille.id);d.s='A démonter';d.demPlan=true;if(d.col!==v.col)v.demId=d.id;}}
-    v.cot=cot;v.cotIA=cot;v.raisonCot=p.raison;delete v.cotManuelle;
+    v.cot=cot;v.cotIA=cot;v.raisonCot=p.raison;if(p.moi)v.cotManuelle=true;else delete v.cotManuelle;
     if(p.ouv){const d=demontageDe(v);if(d&&d.s==='Actuelle'&&gr(d)>=.95){d.s='A démonter';d.demPlan=true;}}});
   const morts=new Set(lib.filter(v=>!utiles.has(v.id)).map(v=>v.id));V=V.filter(v=>!morts.has(v.id));
   V.filter(estPrevue).forEach(v=>{const d=demontageDe(v);if(d&&d.s==='Actuelle'&&gr(d)>=.95){d.s='A démonter';d.demPlan=true;}});
