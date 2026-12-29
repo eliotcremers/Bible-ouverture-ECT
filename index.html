@@ -1005,7 +1005,7 @@ const hideLoad=()=>{const el=document.getElementById('plan-load');if(el)el.style
 // ═══════════════════════════════════════════════════════════════════
 // STORAGE
 // ═══════════════════════════════════════════════════════════════════
-const saveV=async()=>{if(isChef())V.forEach(v=>{if((v.demDate||v.demQui)&&v.s!=='A démonter'){delete v.demDate;delete v.demQui;}});appliquerDroits();if(!isLogged())return;return window.storage.set(SK,'');};
+const saveV=async()=>{if(isChef())V.forEach(v=>{if((v.demDate||v.demQui)&&v.s!=='A démonter'){delete v.demDate;delete v.demQui;}if(v.rep&&v.s!=='A ouvrir'&&v.s!=='A démonter'||v.sansAuto&&v.s!=='A ouvrir'&&v.s!=='A démonter'){delete v.rep;delete v.repLe;delete v.sansAuto;}if(v.sansAuto&&(v.dateCible||v.demDate))delete v.sansAuto;});appliquerDroits();if(!isLogged())return;return window.storage.set(SK,'');};
 const saveOus=async()=>{try{await window.storage.set(OK,JSON.stringify(OUS));}catch{}};
 const saveCorbeille=async()=>{try{await window.storage.set(CK,JSON.stringify(CORBEILLE));}catch{}};
 const saveIdeal=async()=>{try{await window.storage.set(IK,JSON.stringify(IDEAL_G));}catch{}};
@@ -1228,6 +1228,7 @@ function rAccueil(){
   const R=[],aj=(n,t,f,fort)=>{if(n)R.push('<button class="regler'+(fort?' fort':'')+'" onclick="'+f+'"><b>'+n+'</b><span>'+t+'</span></button>');},s=(n,a,b)=>n>1?b:a;
   if(chef){
     let n=Object.values(NOTES).filter(x=>!x.vu).length;aj(n,s(n,'note à lire','notes à lire'),"gv('notes')",1);
+    n=chgAVoir().reduce((t,c)=>t+c.l.length,0);aj(n,s(n,'changement automatique dans le programme','changements automatiques dans le programme'),'ouvrirChangements()',1);
     n=fichesALire().length;aj(n,s(n,'fiche de mission à lire','fiches de mission à lire'),'ouvrirFiches()',1);
     n=fichesManquantes().filter(x=>x.n!==moi).length;aj(n,s(n,'journée passée sans fiche de mission','journées passées sans fiche de mission'),'ouvrirFiches()');
     n=ouv.filter(v=>probleme(v)).length;aj(n,s(n,'ouverture pose problème','ouvertures posent problème')+'<span class="det"> (dispo, niveau ou journée trop pleine)</span>','ouvrirAttribution()',1);
@@ -1352,9 +1353,9 @@ function maFiche(){
 // Chaque profil et chaque note a sa propre ligne en base : deux ouvreurs
 // peuvent mettre à jour leurs dispos en même temps sans se gêner.
 // ═══════════════════════════════════════════════════════════════════
-const PROFIL='ect_profil_v1:',NOTE='ect_note_v1:',MISSION='ect_mission_v1:',KCAL='ect_calendrier_v1';
+const PROFIL='ect_profil_v1:',NOTE='ect_note_v1:',MISSION='ect_mission_v1:',REGL='ect_reglage_v1:',KCAL='ect_calendrier_v1';
 const VOIES_JOUR_DEFAUT=2;
-let PROFILS={},NOTES={},MISSIONS={},CAL=[];
+let PROFILS={},NOTES={},MISSIONS={},REGLAGES={},CAL=[];
 // Réglages de départ donnés par Eliot. Dès qu'une fiche est modifiée, ils y sont copiés et c'est la fiche qui compte.
 const DEPART={
   SimonVW:{hab:{2:1},habDem:{5:'a'},parJour:2,facile:'5b',moyenne:'6c'},
@@ -1379,11 +1380,11 @@ const TYPES_MUR={dalle:'Dalle',vertical:'Vertical',diedre:'Dièdre',devers:'Dév
 const frJour=d=>new Date(d+'T12:00').toLocaleDateString('fr-BE',{weekday:'short',day:'numeric',month:'short'});
 const plusJours=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return dateLocale(x);};
 async function chargerRangees(){
-  const [p,n,m]=await Promise.all([supaListe(PROFIL),supaListe(NOTE),supaListe(MISSION)]);
+  const [p,n,m,rg]=await Promise.all([supaListe(PROFIL),supaListe(NOTE),supaListe(MISSION),supaListe(REGL)]);
   const lire=(l,pre)=>{const o={};l.forEach(r=>{try{const v=JSON.parse(r.value);if(!v.suppr)o[r.key.slice(pre.length)]=v;}catch(e){}});return o;};
-  const np=lire(p,PROFIL),nn=lire(n,NOTE),nm=lire(m,MISSION);
+  const np=lire(p,PROFIL),nn=lire(n,NOTE),nm=lire(m,MISSION),nr=lire(rg,REGL);
   if([...aRefaire.keys()].some(k=>k.includes(':')))return false; // écritures locales en attente : ne pas les masquer
-  const ch=JSON.stringify([np,nn,nm])!==JSON.stringify([PROFILS,NOTES,MISSIONS]);PROFILS=np;NOTES=nn;MISSIONS=nm;return ch;
+  const ch=JSON.stringify([np,nn,nm,nr])!==JSON.stringify([PROFILS,NOTES,MISSIONS,REGLAGES]);PROFILS=np;NOTES=nn;MISSIONS=nm;REGLAGES=nr;return ch;
 }
 // Modifie une ligne : relit la base, applique fn, écrit seulement si rien n'a bougé entre-temps.
 let _seq=0;
@@ -1533,10 +1534,10 @@ const prgChange=()=>{if(!prg||!prg.n)return false;const g=prg,x=Object.assign({}
 async function enregistrerPrg(){
   const {n,d}=prg,g=prg,inv=n==='Invité';
   if(!inv){if(g.mo!==String(momentDe(n,d)||''))mettreDispo(n,[d],g.mo||null);if(g.md!==String(vientDem(n,d)||''))mettreDispo(n,[d],g.md||null,1);}
-  prevues(n,d).forEach(v=>{if(!g.o.has(v.id)){v.ou='';delete v.dateCible;delete v.choix;}});
+  prevues(n,d).forEach(v=>{if(!g.o.has(v.id)){v.ou='';delete v.dateCible;delete v.choix;v.sansAuto=1;}});
   g.o.forEach(id=>{const v=V.find(x=>x.id===id);if(v&&v.s==='A ouvrir'){if(v.ou!==n||v.dateCible!==d||!g.o0.has(id))v.choix=1;v.ou=n;v.dateCible=d;}});
   if(!inv){
-    demsDe(n,d).forEach(v=>{if(!g.de.has(v.id)){v.demQui=demQui(v).filter(x=>x!==n);if(!v.demQui.length){delete v.demQui;delete v.demDate;}}});
+    demsDe(n,d).forEach(v=>{if(!g.de.has(v.id)){v.demQui=demQui(v).filter(x=>x!==n);if(!v.demQui.length){delete v.demQui;delete v.demDate;v.sansAuto=1;}}});
     prevoirDem([...g.de],d,g.de.size?[n,...g.avec]:[],g.md);
   }
   const p=saveV();refreshCurrentView();chargerPrg();rProgramme();await p;
@@ -1569,7 +1570,7 @@ function ouvrirDateDem(id,retour){
     +'<div class="tit" style="margin:10px 0 6px">Par qui (facultatif)</div>'+pillsQui(qui)+'<button class="btn btnp gros" id="dd-ok" style="margin-top:14px">Enregistrer</button>'+(v.demDate?'<button class="btn gros" id="dd-non">Retirer la date</button>':'')+'<button class="btn gros" id="dd-x">Annuler</button>');
   brancherQui(qui);const fin=()=>{fermerFenetre();if(retour)ouvrirDemontages();};
   const poser=async d=>{const t=document.getElementById('dd-t'),ids=[id].concat(t&&t.checked?autres.map(x=>x.id):[]);
-    if(d)prevoirDem(ids,d,[...qui]);else ids.forEach(i=>{const x=V.find(y=>y.id===i);if(x){delete x.demDate;delete x.demQui;}}); // une date, c'est ta décision : une nouvelle proposition la respecte
+    if(d)prevoirDem(ids,d,[...qui]);else ids.forEach(i=>{const x=V.find(y=>y.id===i);if(x){delete x.demDate;delete x.demQui;x.sansAuto=1;}}); // une date, c'est ta décision : une nouvelle proposition la respecte
     const p=saveV();refreshCurrentView();fin();await p;toast(d?'Démontage prévu le '+frJour(d)+(qui.size?' par '+etNoms([...qui]):'')+(ids.length>1?' ('+ids.length+' voies)':'')+' ✓':'Date retirée');};
   document.getElementById('dd-x').onclick=fin;const non=document.getElementById('dd-non');if(non)non.onclick=()=>poser('');
   document.getElementById('dd-ok').onclick=()=>{const d=document.getElementById('dd-d').value;if(!d){toast('Choisis une date');return;}poser(d);};
@@ -1844,7 +1845,7 @@ function semaineHTML(){
   const occupe=x=>jours.some(d=>aFaire(x,d).length)||joursSansFiche(x).length,gens=chef?[...OUS.map(o=>o.name),'Invité'].filter(x=>x===moi||occupe(x)).sort((a,b)=>(b===moi)-(a===moi)):[moi];
   const n=chef?(gens.includes(semQui)?semQui:occupe(moi)?moi:gens.find(x=>x!==moi)||moi):moi,toi=n===moi;
   const lig=(v,d)=>{const o=v.s==='A ouvrir',av=o?[]:demQui(v).filter(q=>q!==n),s=o?null:V.find(x=>x.s==='A ouvrir'&&x.dateCible&&ancienne(x)===v),al=o?alertePrises(v,d):'';
-    return '<button class="sm-l" onclick="ouvrirMission(\''+e(n)+'\',\''+d+'\',\''+v.id+'\')"><i></i>'+prise({col:v.col,cot:v.cot,s:''},'s')+'<span><b>Corde '+v.c+'</b> '+nomCol(v.col).toLowerCase()+[al,av.length?'avec '+e(etNoms(av)):'',s?'rouverte le '+frJour(s.dateCible):''].filter(Boolean).map(t=>'<small'+(t===al?' class="al"':'')+'>'+t+'</small>').join('')+'</span></button>';};
+    return '<button class="sm-l" onclick="ouvrirMission(\''+e(n)+'\',\''+d+'\',\''+v.id+'\')"><i></i>'+prise({col:v.col,cot:v.cot,s:''},'s')+'<span><b>Corde '+v.c+'</b> '+nomCol(v.col).toLowerCase()+[al,av.length?'avec '+e(etNoms(av)):'',s?'rouverte le '+frJour(s.dateCible):'',v.repLe&&v.repLe>=plusJours(TODAY,-3)?'nouveau, changé '+(v.repLe===TODAY?'aujourd\'hui':'le '+frJour(v.repLe)):''].filter(Boolean).map(t=>'<small'+(t===al?' class="al"':'')+'>'+t+'</small>').join('')+'</span></button>';};
   const fini=(v,t)=>'<div class="sm-l fini"><i>✓</i>'+prise({col:v.col,cot:v.cot,s:''},'s')+'<span><b>Corde '+v.c+'</b> '+t+'</span></div>';
   const carte=d=>{const O=prevues(n,d).sort((a,b)=>a.c-b.c),D=demsDe(n,d).sort((a,b)=>a.c-b.c),fo=V.filter(v=>v.s!=='A ouvrir'&&v.date===d&&v.ou===n),fd=V.filter(v=>v.s==='Démontée'&&v.dateDem===d&&parQui(v).includes(n)),m=MISSIONS[d+'|'+n],non=m?(m.l||[]).filter(x=>!x.f).length:0,reste=O.length+D.length;
     const vient=n!=='Invité'&&d>=TODAY&&(estDispo(n,d)||vientDem(n,d));if(!reste&&!fo.length&&!fd.length&&!m&&!vient)return '';
@@ -1972,11 +1973,11 @@ function alertePrises(v,d){
 const NB_DEM=4;                                            // une personne descend environ 4 voies en une demi-journée
 const NOMPL={Blue:'bleues',Red:'rouges',White:'blanches',Green:'vertes',Yellow:'jaunes',Black:'noires',Orange:'orange',Pink:'roses',Purple:'mauves'};
 function repartir(du,au,mode,laver){
-  const pret=laver?pretApres:d=>d,enCours=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente),dems=V.filter(v=>v.s==='A démonter');
-  const libre=v=>mode==='tout'||(mode==='pb'&&!!probleme(v)),aPlacer=enCours.filter(v=>v.cot&&v.ou!=='Invité'&&(libre(v)||!v.ou||!v.dateCible)),idP=new Set(aPlacer.map(v=>v.id));
+  const pret=laver?pretApres:d=>d,enCours=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente),dems=V.filter(v=>v.s==='A démonter'&&!(mode==='auto'&&v.sansAuto&&!DEMD(v)));
+  const libre=v=>mode==='tout'||(mode==='pb'&&!!probleme(v))||(mode==='auto'&&autoO(v)),aPlacer=enCours.filter(v=>v.cot&&v.ou!=='Invité'&&!(mode==='auto'&&v.sansAuto)&&(libre(v)||!v.ou||!v.dateCible)),idP=new Set(aPlacer.map(v=>v.id));
   const suite=new Map();enCours.forEach(o=>{const a=ancienne(o);if(a)suite.set(a.id,o);});     // démontage → ouverture qui le remplace
   // Un démontage déjà daté ne bouge pas, sauf « tout refaire », date dépassée, ou plus personne ce jour-là
-  const garde=v=>DEMD(v)&&mode!=='tout'&&(mode==='neuf'||(DEMD(v)>=TODAY&&(!demQui(v).length||demQui(v).some(n=>vientDem(n,DEMD(v))))));
+  const garde=v=>mode==='auto'?DEMD(v)&&(v.sansAuto||!autoD(v)):DEMD(v)&&mode!=='tout'&&(mode==='neuf'||(DEMD(v)>=TODAY&&(!demQui(v).length||demQui(v).some(n=>vientDem(n,DEMD(v))))));
   const visites=[];for(let d=du;d<=au;d=plusJours(d,1)){const q=OUS.map(o=>o.name).filter(n=>vientDem(n,d)&&(estVen(d)||attr.mv===false||(profil(n).disposDem||{})[d]));if(q.length)visites.push({d,qui:q,cap:q.reduce((t,n)=>t+(vientDem(n,d)===1?2:1)*NB_DEM,0)-dems.filter(v=>garde(v)&&DEMD(v)===d).length});}
   const ou=new Map();                                                                       // id du démontage → visite
   const vd=l=>l.find(x=>estVen(x.d))||l[0],tot=()=>vd(visites.filter(x=>x.cap>0)),tard=lim=>vd(visites.filter(x=>x.cap>0&&pret(x.d)<=lim).reverse()),poser=(v,x)=>{ou.set(v.id,x);x.cap--;},oter=v=>{const x=ou.get(v.id);if(x){x.cap++;ou.delete(v.id);}};
@@ -1990,7 +1991,7 @@ function repartir(du,au,mode,laver){
   const coul=v=>couleursDe(v)[0]||'',us=o=>{const a=ancienne(o);return a?gr(a):0;},presse=o=>{const a=ancienne(o);return o.rush?4:a&&a.prioDem?3:!a?2:gr(a)>=1.5?2:gr(a)>=1.3?1:0;};
   const lots={};aPlacer.forEach(o=>{const l=lots[coul(o)]=lots[coul(o)]||{p:0,n:0};l.p=Math.max(l.p,presse(o));l.n++;});
   const L=aPlacer.slice().sort((a,b)=>{const x=lots[coul(a)],y=lots[coul(b)];return (y.p>=3||x.p>=3?y.p-x.p:0)||y.n-x.n||y.p-x.p||coul(a).localeCompare(coul(b))||presse(b)-presse(a)||us(b)-us(a)||a.c-b.c;});
-  const debut=new Map(),prov=[],provisoire=v=>{if(garde(v))return DEMD(v);if(ou.has(v.id))return ou.get(v.id).d;const x=tot();if(!x)return '';poser(v,x);prov.push(v);return x.d;};
+  const debut=new Map(),prov=[],provisoire=v=>{if(!dems.includes(v))return '';if(garde(v))return DEMD(v);if(ou.has(v.id))return ou.get(v.id).d;const x=tot();if(!x)return '';poser(v,x);prov.push(v);return x.d;};
   L.forEach(o=>{const a=ancienne(o);if(!a)return;const x=provisoire(a);debut.set(o.id,x?pret(x):JAMAIS);});
   const memes=k=>dems.filter(v=>coul(v)===k);
   L.forEach(o=>{if(ancienne(o))return;const x=prisesDescendues(o);if(x){debut.set(o.id,pret(x)>du?pret(x):du);return;}
@@ -2052,8 +2053,8 @@ function repartir(du,au,mode,laver){
 function calculerAttribution(du,au,mode,des){
   const enCours=V.filter(v=>v.s==='A ouvrir'&&!v.enAttente),usure=v=>{const d=demontageDe(v);return d?gr(d):0;};
   const pb=new Map(enCours.map(v=>[v.id,probleme(v)]));
-  const libre=v=>mode==='tout'||(mode==='pb'&&!!pb.get(v.id));           // l'ouvreur actuel peut changer
-  const aPlacer=enCours.filter(v=>v.cot&&v.ou!=='Invité'&&(libre(v)||!v.ou||!v.dateCible))
+  const libre=v=>mode==='tout'||(mode==='pb'&&!!pb.get(v.id))||(mode==='auto'&&autoO(v));           // l'ouvreur actuel peut changer
+  const aPlacer=enCours.filter(v=>v.cot&&v.ou!=='Invité'&&!(mode==='auto'&&v.sansAuto)&&(libre(v)||!v.ou||!v.dateCible))
     .map(v=>({v,u:urgenceVoie(v).niv})).sort((a,b)=>b.u-a.u||usure(b.v)-usure(a.v)||a.v.c-b.v.c);
   if(des&&des.ordre){aPlacer.sort((a,b)=>des.ordre.get(a.v.id)-des.ordre.get(b.v.id));aPlacer.forEach((x,i)=>{x.u=20*(1-i/aPlacer.length);});}
   const bouge=new Set(aPlacer.map(x=>x.v.id)),slots=[];
@@ -2105,10 +2106,84 @@ function calculerAttribution(du,au,mode,des){
     return{v,raison:r,avant};
   });
 }
-let attr={du:'',au:'',mode:'pb',mv:true};
+// ── Mise à jour automatique ──
+// Ce que la répartition a placé porte sa « signature » (qui|quand). Dès que le chef change la personne ou la date, la
+// signature ne correspond plus : c'est devenu son choix, l'automatique n'y touche plus.
+const GEL=7; // les 7 prochains jours ne bougent pas : chacun a déjà regardé sa semaine
+const sigO=v=>v.ou+'|'+(v.dateCible||''),sigD=v=>demQui(v).join(' + ')+'|'+(v.demDate||'');
+const autoOn=()=>!!(REGLAGES.auto&&REGLAGES.auto.on);
+function autoO(v){ // ouverture que l'automatique peut déplacer
+  if(v.choix||v.sansAuto||!v.rep||v.ou==='Invité')return false;
+  if(!v.dateCible)return String(v.rep).startsWith(v.ou+'|');                  // « pas faite » : à replacer, par n'importe qui
+  return v.rep===sigO(v)&&v.dateCible>TODAY&&(v.dateCible>plusJours(TODAY,GEL)||!!probleme(v));
+}
+const absentD=v=>!demQui(v).some(n=>vientDem(n,v.demDate));
+const autoD=v=>!!v.rep&&v.rep===sigD(v)&&DEMD(v)>TODAY&&(DEMD(v)>plusJours(TODAY,GEL)||absentD(v));
+let _sigVue='',_sigFaite='',_parts=null;
+function partiesAuto(){
+  const g={};OUS.forEach(o=>{const p=profil(o.name);g[o.name]=JSON.stringify([p.dispos,p.disposDem,p.hab,p.habDem,p.limites,p.min,p.max,p.types,p.parJour,p.facile,p.moyenne]);});
+  return{gens:g,cal:JSON.stringify(CAL.filter(e=>e.type==='ferme').map(e=>[e.du,e.au])),voies:JSON.stringify(V.filter(v=>v.s==='A ouvrir'||v.s==='A démonter').map(v=>[v.id,v.s,v.cot,v.c,v.col,v.ou,v.dateCible,v.demDate,v.demQui,v.enAttente,v.prioDem,v.rush]).sort())};
+}
+function causeAuto(a,b){
+  if(!a)return '';const q=OUS.map(o=>o.name).filter(n=>a.gens[n]!==b.gens[n]),l=[];
+  if(q.length)l.push('dispos de '+etNoms(q)+' modifiées');if(a.cal!==b.cal)l.push('jours fermés modifiés');if(!l.length&&a.voies!==b.voies)l.push('rotations modifiées');return l.join(', ');
+}
+// Valeur d'un programme : tout placer d'abord, le plus tôt possible ensuite
+const valeurProg=(ouv,dem)=>ouv.reduce((t,x)=>t+(x.d?100-(new Date(x.d)-new Date(TODAY))/6048e5:0),0)+dem.filter(x=>x.d).length*30;
+// Renvoie les changements utiles, ou [] si le programme actuel est aussi bon
+function calculAuto(){
+  const r=REGLAGES.auto||{},sv=attr,du=plusJours(TODAY,1),au=plusJours(TODAY,28);let R;
+  attr={...attr,mv:r.mv!==false};try{R=repartir(du,au,'auto',r.laver!==false);}finally{attr=sv;}
+  const D=V.filter(v=>v.s==='A démonter'&&(autoD(v)||!DEMD(v))),nd=new Map(R.dem.map(x=>[x.v.id,x]));
+  const avant=valeurProg(R.ouv.map(x=>({d:x.v.ou&&x.v.dateCible&&!probleme(x.v)?x.v.dateCible:''})),D.map(v=>({d:DEMD(v)&&!absentD(v)?DEMD(v):''}))),apres=valeurProg(R.ouv.map(x=>({d:x.ou?x.d:''})),D.map(v=>({d:(nd.get(v.id)||{}).d||''})));
+  if(apres<avant+1)return [];
+  const l=[];R.ouv.forEach(x=>{const v=x.v;if(x.ou&&(v.ou!==x.ou||v.dateCible!==x.d))l.push({k:'o',id:v.id,c:v.c,col:v.col,cot:v.cot,av:[v.ou||'',v.dateCible||''],ap:[x.ou,x.d]});});
+  D.forEach(v=>{const x=nd.get(v.id),q=x?x.qui.join(' + '):'',d=x?x.d:'';if(q!==demQui(v).join(' + ')||d!==DEMD(v))l.push({k:'d',id:v.id,c:v.c,col:v.col,cot:v.cot,av:[demQui(v).join(' + '),DEMD(v)||''],ap:[q,d]});});
+  return l;
+}
+function poserAuto(v,k,[q,d],auto){
+  if(k==='o'){v.ou=q;if(d)v.dateCible=d;else delete v.dateCible;delete v.choix;}
+  else if(d){v.demDate=d;delete v.demPlan;if(q)v.demQui=q.split(' + ');else delete v.demQui;}else{delete v.demDate;delete v.demQui;}
+  if(auto&&d){v.rep=k==='o'?sigO(v):sigD(v);v.repLe=TODAY;}else{delete v.rep;delete v.repLe;}
+}
+const majAuto=fn=>{REGLAGES.auto=JSON.parse(JSON.stringify(REGLAGES.auto||{}));fn(REGLAGES.auto);return majRangee(REGL+'auto',fn);};
+async function passerAuto(){
+  const p=partiesAuto(),cause=causeAuto(_parts,p);_parts=p;_sigFaite=JSON.stringify(p);
+  let l;try{l=calculAuto();}catch(e){console.error('Mise à jour automatique',e);return;}
+  if(!l.length)return;
+  l.forEach(x=>{const v=V.find(y=>y.id===x.id);if(v)poserAuto(v,x.k,x.ap,1);});
+  const ent={le:new Date().toISOString(),cause,l};_parts=partiesAuto();_sigFaite=_sigVue=JSON.stringify(_parts);
+  const s=saveV(),m=majAuto(o=>{o.chg=[ent,...(o.chg||[]).filter(e=>JSON.stringify(e.l)!==JSON.stringify(l))].slice(0,10);});refreshCurrentView();await s;await m;
+  toast('Programme mis à jour : '+l.length+' changement'+(l.length>1?'s':'')+(cause?' ('+cause+')':''),5000);
+}
+// On attend que rien ne soit ouvert à l'écran et que plus rien ne bouge depuis quelques secondes
+setInterval(()=>{
+  if(!chargementOK||!isChef()||!autoOn()||aRefaire.size||_writePending>0||document.visibilityState!=='visible')return;
+  if(saisieEnCours()||peId||document.querySelector('#mod-overlay,#auth-overlay,#apply-modal'))return;
+  const p=partiesAuto(),x=JSON.stringify(p);if(x===_sigFaite){_sigVue=x;return;}
+  if(x!==_sigVue){_sigVue=x;return;}passerAuto();
+},2500);
+const chgAVoir=()=>((REGLAGES.auto||{}).chg||[]).filter(e=>!e.vu);
+function ouvrirChangements(){
+  if(!guard({chef:true}))return;const l=(REGLAGES.auto||{}).chg||[],e=vfEsc,dire=([q,d],k)=>d?(q?e(etNoms(q.split(' + '))):'personne')+', '+frJour(d):q&&k==='o'?e(q)+', sans date':'pas prévue';
+  fenetre('<div class="auth-title">Changements automatiques</div><div class="sec" style="margin-bottom:8px">Quand les dispos changent, j\'adapte ce que j\'avais placé moi-même. Tes choix et les '+GEL+' prochains jours ne bougent pas, sauf si quelqu\'un n\'est plus là.</div>'
+    +(l.map((c,i)=>'<div class="note'+(c.vu?' vu':'')+'"><b>'+frHeure(c.le)+'</b>'+(c.cause?' <span style="color:var(--t2)">'+e(c.cause)+'</span>':'')+c.l.map(x=>'<div class="ou-row at"><span>'+libPuce(x)+' '+(x.k==='o'?'à ouvrir':'à démonter')+'<br>'+(x.av[1]?'<s style="color:var(--t2)">'+dire(x.av,x.k)+'</s> → ':'')+'<b>'+dire(x.ap,x.k)+'</b></span></div>').join('')
+      +'<div class="note-pied">'+(c.annule?'<span>Annulé</span>':'<button class="btn" data-an="'+i+'">Annuler ces changements</button>')+'</div></div>').join('')||'<div class="info">Aucun changement pour l\'instant.</div>')
+    +'<div class="gen-b"><button class="btn btnp gros" id="ch-ok">Vu</button></div>',true);
+  document.getElementById('ch-ok').onclick=()=>{fermerFenetre();if(chgAVoir().length)majAuto(o=>(o.chg||[]).forEach(c=>{c.vu=1;}));refreshCurrentView();};
+  document.querySelectorAll('[data-an]').forEach(b=>b.onclick=()=>annulerChg(l[+b.dataset.an].le));
+}
+async function annulerChg(le){
+  const c=((REGLAGES.auto||{}).chg||[]).find(x=>x.le===le);if(!c||!guard({chef:true}))return;let n=0;
+  // Seulement ce qui n'a pas bougé depuis ; ce que tu remets comme avant devient ton choix
+  c.l.forEach(x=>{const v=V.find(y=>y.id===x.id);if(!v||(x.k==='o'?v.s!=='A ouvrir'||sigO(v)!==x.ap.join('|'):v.s!=='A démonter'||sigD(v)!==x.ap.join('|')))return;
+    poserAuto(v,x.k,x.av);if(x.k==='o'){if(x.av[1])v.choix=1;else v.sansAuto=1;}else if(!x.av[1])v.sansAuto=1;n++;});
+  const s=saveV(),m=majAuto(o=>(o.chg||[]).forEach(y=>{if(y.le===le){y.annule=1;y.vu=1;}}));refreshCurrentView();ouvrirChangements();await s;await m;toast(n+' changement'+(n>1?'s':'')+' annulé'+(n>1?'s':'')+(n<c.l.length?', le reste avait déjà bougé':''),4000);
+}
+let attr={du:'' ,au:'',mode:'pb',mv:true};
 function ouvrirAttribution(){
   if(!guard({chef:true}))return;
-  attr={du:plusJours(TODAY,1),au:plusJours(TODAY,28),mode:'pb',mv:true};rAttribution();
+  attr={du:plusJours(TODAY,1),au:plusJours(TODAY,28),mode:'pb',mv:!(REGLAGES.auto&&REGLAGES.auto.mv===false),laver:!(REGLAGES.auto&&REGLAGES.auto.laver===false)};rAttribution();
 }
 function rAttribution(){
   if(attr.laver===undefined)attr.laver=true;
@@ -2127,7 +2202,7 @@ function rAttribution(){
       +(dw.length&&attr.laver?'<div class="rp-l"><b>Dimanche '+new Date(lavage(dw[0].d)+'T12:00').getDate()+'</b> lavage : '+Object.keys(cols).map(k=>'<i style="background:'+CC[k]+'"></i>'+cols[k]).join(' ')+'<span>prêtes pour mardi</span></div>':'')+'</div>';};
   const ov=fenetre('<div class="auth-title">Répartir le travail</div><button class="btn gros" style="margin:0 0 12px" onclick="ouvrirProgramme()">Décider moi-même, personne par personne</button><div class="fg"><div><label>Du</label><input type="date" id="at-du" min="'+TODAY+'" value="'+attr.du+'"></div><div><label>Au</label><input type="date" id="at-au" min="'+TODAY+'" value="'+attr.au+'"></div></div>'
     +'<label>Travail concerné</label><select id="at-mode" style="margin-bottom:10px">'+[['neuf','Seulement ce qui n\'est pas encore attribué'],['pb','Pas encore attribué + ce qui pose problème ('+nPb+')'],['tout','Tout refaire, même mes choix']].map(([k,l])=>'<option value="'+k+'"'+(attr.mode===k?' selected':'')+'>'+l+'</option>').join('')+'</select>'
-    +'<label class="gen-o"><input type="checkbox" id="at-lav"'+(attr.laver?' checked':'')+'><span><b>Attendre que les prises soient lavées</b><small>Démontage le vendredi, lavage le dimanche, ouverture dès le mardi.</small></span></label><label class="gen-o"><input type="checkbox" id="at-mv"'+(attr.mv?' checked':'')+'><span><b>Mardi et vendredi seulement</b><small>Décoche pour utiliser aussi les autres jours où quelqu\'un est noté.</small></span></label>'
+    +'<label class="gen-o"><input type="checkbox" id="at-lav"'+(attr.laver?' checked':'')+'><span><b>Attendre que les prises soient lavées</b><small>Démontage le vendredi, lavage le dimanche, ouverture dès le mardi.</small></span></label><label class="gen-o"><input type="checkbox" id="at-mv"'+(attr.mv?' checked':'')+'><span><b>Mardi et vendredi seulement</b><small>Décoche pour utiliser aussi les autres jours où quelqu\'un est noté.</small></span></label><label class="gen-o"><input type="checkbox" id="at-auto"'+(!REGLAGES.auto||REGLAGES.auto.on===undefined||autoOn()?' checked':'')+'><span><b>Garder à jour automatiquement</b><small>'+(autoOn()?'Actif : ':'')+'Quand les dispos ou les jours fermés changent, j\'adapte ce que j\'ai placé moi-même. Tes choix ne bougent pas.</small></span></label>'
     +R.alertes.map(a=>'<div class="gen-mot">'+e(a)+'</div>').join('')
     +(sems.map(semaine).join('')||'<div style="color:var(--t2);margin:12px 0">'+(R.ouv.length||R.reste.length?'Rien ne peut être réparti sur cette période.':'Tout est déjà réparti.')+'</div>')
     +(non.length?'<div class="tit" style="margin-top:14px">Ouvertures sans solution ('+non.length+')</div>'+non.map(r=>'<div class="ou-row at"><span>'+libPuce(r.v)+'</span><span style="margin-left:auto;text-align:right;color:var(--dem);max-width:55%">'+e(r.raison)+'</span></div>').join(''):'')
@@ -2138,11 +2213,14 @@ function rAttribution(){
   const g=i=>document.getElementById(i);
   g('at-du').onchange=x=>{if(!x.target.value)return;attr.du=x.target.value<TODAY?TODAY:x.target.value;if(attr.au<attr.du)attr.au=attr.du;rAttribution();};
   g('at-au').onchange=x=>{if(!x.target.value)return;const m=plusJours(attr.du,366);attr.au=x.target.value<attr.du?attr.du:(x.target.value>m?m:x.target.value);rAttribution();};
-  g('at-mode').onchange=x=>{attr.mode=x.target.value;rAttribution();};g('at-lav').onchange=x=>{attr.laver=x.target.checked;rAttribution();};g('at-mv').onchange=x=>{attr.mv=x.target.checked;rAttribution();};
+  g('at-mode').onchange=x=>{attr.mode=x.target.value;rAttribution();};g('at-lav').onchange=x=>{attr.laver=x.target.checked;rAttribution();};g('at-auto').onchange=x=>{const on=x.target.checked;if(REGLAGES.auto&&REGLAGES.auto.on!==undefined||!g('at-ok')){majAuto(o=>{o.on=on?1:0;if(o.laver===undefined){o.laver=attr.laver;o.mv=attr.mv;}});toast(on?'Mise à jour automatique activée':'Mise à jour automatique arrêtée');}};g('at-mv').onchange=x=>{attr.mv=x.target.checked;rAttribution();};
   if(g('at-ok'))g('at-ok').onclick=async()=>{
     const l=[...ov.querySelectorAll('[data-i]:checked')].map(c=>ok[+c.dataset.i]),q=[...ov.querySelectorAll('[data-k]:checked')].map(c=>D[+c.dataset.k]);
-    l.forEach(r=>{const v=V.find(x=>x.id===r.v.id);if(v&&v.s==='A ouvrir'){v.ou=r.ou;v.dateCible=r.d;delete v.choix;}});
-    q.forEach(x=>prevoirDem([x.v.id],x.d,x.qui));
+    l.forEach(r=>{const v=V.find(x=>x.id===r.v.id);if(v&&v.s==='A ouvrir'){v.ou=r.ou;v.dateCible=r.d;delete v.choix;delete v.sansAuto;v.rep=sigO(v);delete v.repLe;}});
+    q.forEach(x=>{prevoirDem([x.v.id],x.d,x.qui);const v=V.find(y=>y.id===x.v.id);if(v){v.rep=sigD(v);delete v.repLe;delete v.sansAuto;}});
+    // ce que tu as décoché reste sans attribution : l'automatique ne le replacera pas
+    [...ov.querySelectorAll('[data-i]:not(:checked)')].map(c=>ok[+c.dataset.i]).concat([...ov.querySelectorAll('[data-k]:not(:checked)')].map(c=>D[+c.dataset.k])).forEach(r=>{const v=V.find(x=>x.id===r.v.id);if(v)v.sansAuto=1;});
+    const on=g('at-auto').checked;majAuto(o=>{o.on=on?1:0;o.laver=attr.laver;o.mv=attr.mv;});_parts=partiesAuto();_sigFaite=JSON.stringify(_parts);
     fermerFenetre();const p=saveV();refreshCurrentView();await p;toast([l.length?l.length+' ouverture'+(l.length>1?'s':''):'',q.length?q.length+' démontage'+(q.length>1?'s':''):''].filter(Boolean).join(' et ')+' répartis ✓');
   };
 }
@@ -2783,7 +2861,7 @@ function showVoiePanel(voieId){
     const cotSel=box.querySelector('#vp-cot');if(cotSel)cotSel.onchange=async()=>{v.cot=cotSel.value;if(v.cot)v.cotManuelle=true;await save(v.cot?('Cotation → '+v.cot):'Cotation retirée');};
     const cordeSel=box.querySelector('#vp-corde');if(cordeSel)cordeSel.onchange=async()=>{const nc=parseInt(cordeSel.value);if(nc&&nc!==v.c){ancrerDemontage(v);const o=v.c;v.c=nc;await save('C'+o+' → C'+nc);}};
     const ouSel=box.querySelector('#vp-ou');if(ouSel)ouSel.onchange=async()=>{if(ouSel.value)v.ou=ouSel.value;else delete v.ou;await save(v.ou?('Ouvreur → '+v.ou):'Ouvreur retiré');};
-    const dateInp=box.querySelector('#vp-date');if(dateInp)dateInp.onchange=async()=>{const nv=dateInp.value;if(nv)v.dateCible=nv;else delete v.dateCible;await save(nv?('À ouvrir le '+nv.split('-').reverse().join('/')):'Date retirée');};
+    const dateInp=box.querySelector('#vp-date');if(dateInp)dateInp.onchange=async()=>{const nv=dateInp.value;if(nv)v.dateCible=nv;else{delete v.dateCible;if(isChef())v.sansAuto=1;}await save(nv?('À ouvrir le '+nv.split('-').reverse().join('/')):'Date retirée');};
     const comInp=box.querySelector('#vp-com');if(comInp)comInp.onchange=async()=>{const nv=comInp.value.trim();if(nv)v.com=nv;else delete v.com;await save();};
     const prioBtn=box.querySelector('#vp-prio');if(prioBtn)prioBtn.onclick=async()=>{if(v.prioDem)delete v.prioDem;else v.prioDem=true;await save(v.prioDem?'Priorité démontage 🎯':'Priorité retirée');};
     const desc=box.querySelector('#vp-descendue');if(desc)desc.onclick=()=>{close();descendreVoie(v.id);};
