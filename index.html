@@ -430,6 +430,7 @@ body:has(#view-accueil.on) #read-banner{display:none!important}#read-banner{text
 .gen-b{display:flex;gap:8px;flex-direction:row-reverse;position:sticky;bottom:-18px;background:var(--s1);padding:10px 0 4px;border-top:1px solid var(--b1)}
 .gen-b .btn{margin:0;flex:1}.gen-b .btnp{flex:1.5}
 @media(max-width:760px){.gen-n{grid-template-columns:auto 22px auto}.gen-n p{grid-column:1/-1}.gen-v{grid-template-columns:22px minmax(0,1fr) auto;row-gap:8px}.gen-v>.gen-p{grid-column:2}.gen-v>div:nth-child(3){grid-column:2/4;grid-row:2}.gen-v>button{grid-column:3;grid-row:1}}
+.gr-c.petit{grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:5px}.gr-c.petit button{min-height:42px;font-size:17px}.gr-c button[aria-pressed=true]{background:var(--t1);color:#fff;border-color:var(--t1)}
 </style>
 </head>
 <body>
@@ -1149,11 +1150,32 @@ function voirMur(k){
   document.querySelectorAll('[data-voir]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.voir===murVu));
 }
 function rSalle(){const e=document.getElementById('view-salle'),m=e.querySelector('.mur'),x=m?m.scrollLeft:0;e.innerHTML=murHTML('grand');e.querySelector('.mur').scrollLeft=x;}
+// Démonter d'un coup tout ce qui est sur une ou plusieurs cordes, sauf ce qu'on décoche.
+let vid={c:new Set(),non:new Set(),re:true,ia:false};
+function ouvrirVider(c){if(!guard({chef:true}))return;vid={c:new Set(c?[c]:[]),non:new Set(),re:true,ia:false};rVider();}
+const enAtt=v=>V.find(x=>x.s==='A ouvrir'&&x.enAttente&&(x.demId===v.id||(!x.demId&&x.c===v.c&&x.col===v.col)));
+function rVider(){
+  const l=V.filter(v=>vid.c.has(v.c)&&(v.s==='Actuelle'||v.s==='A démonter')).sort((a,b)=>a.c-b.c||COT.indexOf(a.cot)-COT.indexOf(b.cot)),ok=l.filter(v=>!vid.non.has(v.id));
+  const ov=fenetre('<div class="auth-title">Vider des cordes</div><div class="sec" style="margin-bottom:8px">Choisis les cordes, puis décoche les voies que tu gardes.</div><div class="gr-c petit">'+SECS.flatMap(s=>s.c).map(c=>'<button aria-pressed="'+vid.c.has(c)+'" data-vc="'+c+'">'+c+'</button>').join('')+'</div>'
+    +l.map(v=>'<label class="ou-row at"><input type="checkbox" data-vv="'+v.id+'"'+(vid.non.has(v.id)?'':' checked')+'><span>'+libPuce(v)+' '+nomCol(v.col).toLowerCase()+'<br><span style="color:var(--t2)">'+(vid.non.has(v.id)?'reste au mur':'à démonter')+', '+v.age+' jours ('+Math.round(gr(v)*100)+' %)'+(enAtt(v)?'<br>une ouverture en '+vfEsc(enAtt(v).cot||'?')+' attend déjà à sa place'+(enAtt(v).attenteNote?' ('+vfEsc(enAtt(v).attenteNote)+')':''):'')+'</span></span></label>').join('')
+    +(l.length?'<label class="gen-o"><input type="checkbox" id="vi-re"'+(vid.re?' checked':'')+'><span><b>Rééquiper tout de suite</b><small>Je propose une nouvelle voie pour chaque voie démontée. Les autres cordes ne bougent pas.</small></span></label>'+(vid.re&&ANTHROPIC_KEY?'<label class="gen-o"><input type="checkbox" id="vi-ia"'+(vid.ia?' checked':'')+'><span><b>Avec la réflexion de l\'IA</b><small>1 à 3 minutes. Sans elle, c\'est immédiat.</small></span></label>':'')+'<button class="btn btnp gros" id="vi-ok"'+(ok.length?'':' disabled')+'>'+(vid.re?'Démonter et proposer':'Mettre à démonter')+' ('+ok.length+' voie'+(ok.length>1?'s':'')+')</button>':'')
+    +'<button class="btn gros" onclick="fermerFenetre()">Annuler</button>',true);
+  const refaire=f=>{const m=ov.querySelector('.mod'),y=m.scrollTop,y2=ov.scrollTop;f();rVider();const o=document.getElementById('mod-overlay');o.scrollTop=y2;o.querySelector('.mod').scrollTop=y;};
+  ov.querySelectorAll('[data-vc]').forEach(b=>b.onclick=()=>refaire(()=>{const c=+b.dataset.vc;if(!vid.c.delete(c))vid.c.add(c);}));
+  ov.querySelectorAll('[data-vv]').forEach(b=>b.onchange=()=>refaire(()=>{const i=b.dataset.vv;if(b.checked)vid.non.delete(i);else vid.non.add(i);}));
+  const re=document.getElementById('vi-re');if(re)re.onchange=()=>refaire(()=>{vid.re=re.checked;});const ia=document.getElementById('vi-ia');if(ia)ia.onchange=()=>{vid.ia=ia.checked;};
+  const go=document.getElementById('vi-ok');if(go)go.onclick=async()=>{
+    let n=0,o=0;ok.forEach(({id})=>{const v=V.find(x=>x.id===id);if(!v||(v.s!=='Actuelle'&&v.s!=='A démonter'))return;
+      v.s='A démonter';delete v.demPlan;v.prioDem=true;delete v.demAuto;n++;                       // ta décision : une nouvelle proposition ne la remet pas en cause
+      if(vid.re&&!V.some(x=>x.s==='A ouvrir'&&(x.demId===v.id||(!x.demId&&x.c===v.c&&x.col===v.col)))){autoAddAOuvrir(v);o++;}});
+    const cs=[...new Set(ok.map(v=>v.c))];if(vid.re)V.forEach(x=>{if(estPrevue(x)&&cs.includes(x.c))x.rush=1;});
+    fermerFenetre();const p=saveV();refreshCurrentView();await p;if(vid.re&&V.some(x=>x.rush&&estPrevue(x)&&cs.includes(x.c)))return genPlanFull({cordes:cs,ia:vid.ia});toast(n+' voie'+(n>1?'s':'')+' à démonter'+(o?', '+o+' ouverture'+(o>1?'s':'')+' à coter':'')+' ✓',4500);};
+}
 function ouvrirCorde(c){
   const r=REGLES[c]||{},l=V.filter(v=>v.c===c&&v.s!=='Démontée').sort((a,b)=>(a.s==='A ouvrir')-(b.s==='A ouvrir')||COT.indexOf(b.cot)-COT.indexOf(a.cot));
   fenetre('<div class="auth-title">Corde '+c+'</div><div class="sec" style="margin:-3px 0 10px">'+(TYPES_MUR[r.type]||'')+(r.min?', de '+r.min+' à '+r.max:'')+(CORDES_GELEES.includes(c)?', gelée':'')+'</div>'
     +(l.map(v=>'<button class="lv" onclick="fermerFenetre();'+(v.s==='A ouvrir'?'showVoiePanel':'openPopup')+'(\''+v.id+'\')">'+prise(v)+'<span><b>'+vfEsc(v.n||nomCol(v.col))+'</b><span class="sec">'+[v.n?nomCol(v.col):'',v.ou].filter(Boolean).map(vfEsc).join(', ')+'</span></span><span style="width:104px">'+(v.s==='A ouvrir'?'<span class="tag b">'+(v.enAttente?'en attente':'à ouvrir')+'</span>':v.s==='A démonter'?'<span class="tag r">à démonter</span>':jauge(v))+'</span></button>').join('')||'<div class="info">Aucune voie sur cette corde.</div>')
-    +(isChef()?'<button class="btn btnp gros" onclick="ouvrirAjout(\'ouvrir\','+c+')">Ajouter une voie ici</button>':'')+(isLogged()?'<button class="btn gros" onclick="fermerFenetre();verifCorde='+c+';verifTreated=new Set();gv(\'verif\')">Vérifier cette corde</button>':'')+'<button class="btn gros" onclick="signaler('+c+')">Signaler un problème</button><button class="btn gros" onclick="fermerFenetre()">Fermer</button>');
+    +(isChef()?'<button class="btn btnp gros" onclick="ouvrirAjout(\'ouvrir\','+c+')">Ajouter une voie ici</button><button class="btn gros" onclick="ouvrirVider('+c+')">Vider cette corde</button>':'')+(isLogged()?'<button class="btn gros" onclick="fermerFenetre();verifCorde='+c+';verifTreated=new Set();gv(\'verif\')">Vérifier cette corde</button>':'')+'<button class="btn gros" onclick="signaler('+c+')">Signaler un problème</button><button class="btn gros" onclick="fermerFenetre()">Fermer</button>');
 }
 
 // ── Accueil ──
@@ -1419,6 +1441,7 @@ function ouvrirDemontages(){
   const l=ordreDemontages();
   fenetre('<div class="auth-title">Voies à démonter</div>'+(l.length?'<div class="sec" style="margin-bottom:8px">Les plus urgentes d\'abord. '+(currentUser?'Tout le monde peut en descendre : coche-la une fois que c\'est fait.':'Connecte-toi pour cocher une voie descendue.')+'</div>'
     +l.map(r=>'<div class="ou-row"><span>'+libPuce(r.v)+'<br><span style="color:'+(r.urgent?'var(--dem)':'var(--t2)')+'">'+vfEsc(r.raison)+'</span>'+(r.avant?'<br><span style="color:var(--t2)">Son remplacement est prévu le '+frJour(r.avant)+'</span>':'')+'</span>'+(currentUser?'<button class="btn btnv" style="margin-left:auto;flex-shrink:0" data-desc="'+r.v.id+'">Descendue</button>':'')+'</div>').join(''):'<div style="color:var(--t2);margin:8px 0">Rien à démonter pour l\'instant.</div>')
+    +(isChef()?'<button class="btn gros" onclick="ouvrirVider()">Vider une ou plusieurs cordes</button>':'')
     +'<button class="btn gros" onclick="fermerFenetre()">Fermer</button>',true);
   if(isChef()){document.querySelectorAll('[data-desc]').forEach(b=>b.onclick=()=>descendreVoie(b.dataset.desc,1));return;}
   // deux appuis, pour éviter un clic par erreur
@@ -2240,6 +2263,7 @@ function urgenceVoie(v){
   // Cotations actuelles vs idéal (manques)
   const ct={};V.filter(x=>x.s==='Actuelle').forEach(x=>{ct[x.cot]=(ct[x.cot]||0)+1;});
   const estOuvPure=!V.some(a=>a.c===v.c&&a.col===v.col&&(a.s==='Actuelle'||a.s==='A démonter'));
+  if(v.rush)return {niv:4,txt:'CORDE À RÉÉQUIPER',c:'#dc2626'};
   if(estOuvPure)return {niv:3,txt:'OUVERTURE DIRECTE',c:'#16a34a'};
   // Manque important sur la cotation proposée ?
   if(v.cot){const manque=(IDEAL_G[v.cot]||0)-(ct[v.cot]||0);if(manque>=2)return {niv:2,txt:'COMBLE MANQUE',c:'#dc2626'};}
@@ -2707,7 +2731,7 @@ function showApplyPopup(voieId){
     }
     v.s='Actuelle';v.cot=document.getElementById('ap-cot').value||v.cot;v.ou=document.getElementById('ap-ou').value;
     const date=document.getElementById('ap-date').value||TODAY;v.date=date;v.age=cAge(date);
-    v.dur=parseInt(document.getElementById('ap-dur').value)||108;v.n=document.getElementById('ap-nom').value;v.validated=false;delete v.fige;delete v.demId;delete v.dateCible;
+    v.dur=parseInt(document.getElementById('ap-dur').value)||108;v.n=document.getElementById('ap-nom').value;v.validated=false;delete v.fige;delete v.rush;delete v.demId;delete v.dateCible;
     await saveV();all();rPlan();modal.remove();toast('C'+v.c+' '+v.col+' '+v.cot+' → Actuelle ✓');
   });
   modal.addEventListener('click',e=>{if(e.target===modal)modal.remove();});
@@ -2747,15 +2771,19 @@ function repartitionIdeale(nbParCorde){
 }
 
 // Photo de la salle + ce qui est imposé + ce que le programme peut décider.
+// seule : une ligne (son id), ou un ensemble de cordes à rééquiper sans toucher au reste de la salle.
 function preparerRotation(total,completer,seule){
+  const cordes=seule instanceof Set?seule:null;
   const gel=new Set(CORDES_GELEES.map(Number)),prevues=V.filter(estPrevue);
   const auto=v=>v.cot&&!v.fige&&!v.cotManuelle&&!v.ou&&!v.dateCible&&!v.com;              // proposition du programme, pas encore reprise par quelqu'un
   const vieilleDe=v=>demontageDe(v);
   const liberees=completer||seule?[]:prevues.filter(v=>{const d=vieilleDe(v);return auto(v)&&d&&(d.demPlan||d.s==='Actuelle');});
   const libId=new Set(liberees.map(v=>v.id)),rendues=new Set(liberees.map(v=>vieilleDe(v).id));
   const reste=prevues.filter(v=>!libId.has(v.id));
-  const aCoter=reste.filter(v=>seule?v.id===seule:!gel.has(v.c)&&(!v.cot||(!completer&&auto(v)&&vieilleDe(v)))),idCoter=new Set(aCoter.map(v=>v.id)),fixes=reste.filter(v=>!idCoter.has(v.id));
-  const partantes=new Set(reste.map(v=>(vieilleDe(v)||{}).id).filter(Boolean));
+  const aCoter=reste.filter(v=>cordes?cordes.has(v.c)&&(!v.cot||auto(v)):seule?v.id===seule:!gel.has(v.c)&&(!v.cot||(!completer&&auto(v)&&vieilleDe(v)))),idCoter=new Set(aCoter.map(v=>v.id)),fixes=reste.filter(v=>!idCoter.has(v.id));
+  // Les voies mises en attente avec une cotation (ouvreur invité…) sont des décisions : leur place est prise.
+  const attente=V.filter(v=>v.s==='A ouvrir'&&v.enAttente&&COT.includes(v.cot));
+  const partantes=new Set(reste.concat(attente).map(v=>(vieilleDe(v)||{}).id).filter(Boolean));
   const mur=V.filter(v=>(v.s==='Actuelle'||rendues.has(v.id))&&!partantes.has(v.id)&&COT.includes(v.cot));
   const surMur=COT.map(c=>V.filter(v=>(v.s==='Actuelle'||rendues.has(v.id))&&v.cot===c).length),ideal=COT.map(c=>IDEAL_G[c]||0);
   const occupees=new Set(reste.map(v=>v.c)),faciles={};mur.forEach(v=>{if(v.cot==='3'||v.cot==='4')faciles[v.c]=(faciles[v.c]||0)+1;});
@@ -2772,13 +2800,13 @@ function preparerRotation(total,completer,seule){
   const veut=Math.max(0,total-reste.length);
   prendre(.95);if(Object.keys(parCorde).length<veut)prendre(.85);
   // Corde presque vide : une ouverture sans démontage est possible si la salle n'est pas pleine.
-  const nbPar={};for(let c=1;c<=33;c++)nbPar[c]=mur.filter(v=>v.c===c).length+reste.filter(v=>v.c===c).length;
+  const nbPar={};for(let c=1;c<=33;c++)nbPar[c]=mur.filter(v=>v.c===c).length+reste.filter(v=>v.c===c).length+attente.filter(v=>v.c===c).length;
   const place=Math.max(0,ideal.reduce((a,b)=>a+b,0)-Object.values(nbPar).reduce((a,b)=>a+b,0)-0);
   for(let c=1;c<=33;c++)if(!gel.has(c)&&!occupees.has(c)&&!parCorde[c]&&nbPar[c]<=1)parCorde[c]={c,vieille:null};
   const recent={};V.forEach(v=>{if(v.s!=='A ouvrir'&&v.date&&v.date>=plusJours(TODAY,-14)&&COT.includes(v.cot)){const i=COT.indexOf(v.cot);recent[i]=(recent[i]||0)+1;}});
   const passe={};V.filter(v=>v.s==='Démontée'&&v.date>=plusJours(TODAY,-420)&&COT.includes(v.cot)).sort((a,b)=>(b.dateDem||b.date).localeCompare(a.dateDem||a.date)).forEach(v=>{(passe[v.c]=passe[v.c]||[]);if(passe[v.c].length<4)passe[v.c].push(COT.indexOf(v.cot));});
   const sans=new Set(cotsSansOuvreur().map(c=>COT.indexOf(c)));
-  const S={total,completer,gel,liberees,rendues,fixes,aCoter,mur,surMur,ideal,cands:Object.values(parCorde),veut,place,recent,passe,sans,refus,nbPar};
+  const S={total,completer,cordes,attente,gel,liberees,rendues,fixes,aCoter,mur,surMur,ideal,cands:Object.values(parCorde),veut,place,recent,passe,sans,refus,nbPar};
   if(seule){S.cands=[];S.veut=0;}
   S.repart=repartitionIdeale(nbPar);
   S.att=ZONES.map(z=>{const a=[0,0,0,0,0,0];z.c.forEach(c=>COT.forEach((_,i)=>a[GAMME_DE[i]]+=S.repart[c][i]));return a;});
@@ -2786,6 +2814,7 @@ function preparerRotation(total,completer,seule){
   S.base=[];for(let c=0;c<=34;c++)S.base[c]=[];
   mur.forEach(v=>S.base[v.c].push({i:COT.indexOf(v.cot),u:gr(v),id:v.id}));
   fixes.forEach(v=>{const i=COT.indexOf(v.cot);if(i>=0)S.base[v.c].push({i,u:0,id:v.id,neuf:1,fixe:1});});
+  attente.forEach(v=>S.base[v.c].push({i:COT.indexOf(v.cot),u:0,id:v.id,neuf:1,fixe:1}));
   S.cordesCoter=aCoter.map(v=>({c:v.c,ouv:v,vieille:vieilleDe(v)||null}));
   S.zoneDe={};ZONES.forEach((z,k)=>z.c.forEach(c=>S.zoneDe[c]=k));
   return S;
@@ -2803,14 +2832,14 @@ function coutLigne(S,p,i){
 // peut l'être est calculé une fois. Donne exactement le même résultat (vérifié par les tests).
 function preparerCalcul(S){
   const n=COT.length,T={L:[],W:[],U:[],V1:[],V2:[],N1a:[],N1b:[],N2a:[],N2b:[]},vi={};
-  [...S.cands,...S.cordesCoter].forEach(x=>{vi[x.c]=x.vieille&&x.vieille.id;});
+  S.cands.forEach(x=>{vi[x.c]=x.vieille&&x.vieille.id;});
   for(let c=0;c<=35;c++){const b=S.base[c]||[];T.L[c]=[b,vi[c]?b.filter(x=>x.id!==vi[c]):b];}
   const ff=(a,b,d)=>{let x=d===1?geneVoisine(a,b):a===b?5:0;if(d===1){if(a===b)x+=1000;if(a<=1&&b<=1)x+=1000;}return x;};
   T.nn1=COT.map((_,a)=>COT.map((_,b)=>ff(a,b,1)));T.nn2=COT.map((_,a)=>COT.map((_,b)=>a===b?5:0));
+  T.nn0=COT.map((_,a)=>COT.map((_,b)=>geneCorde(a,b)+(collees(a,b)?1000:0)));T.vide=[3,1.5];
   for(let c=1;c<=33;c++){
-    T.W[c]=[0,1].map(v=>{const l=T.L[c][v],o=new Float64Array(n+1);let b=0;for(let x=0;x<l.length;x++)for(let y=x+1;y<l.length;y++)b+=geneCorde(l[x].i,l[y].i);
-      b+=POIDS.zone*(l.length?0:3)+(l.length===1?POIDS.zone*1.5:0);o[n]=b;
-      for(let i=0;i<n;i++){let q=b-POIDS.zone*(l.length?(l.length===1?1.5:0):3)+(l.length?0:POIDS.zone*1.5);l.forEach(x=>{q+=geneCorde(i,x.i)+(collees(i,x.i)?1000:0);});o[i]=q;}return o;});
+    T.W[c]=[0,1].map(v=>{const l=T.L[c][v],o=new Float64Array(n+1);for(let x=0;x<l.length;x++)for(let y=x+1;y<l.length;y++)o[n]+=geneCorde(l[x].i,l[y].i);
+      for(let i=0;i<n;i++)l.forEach(x=>{o[i]+=T.nn0[i][x.i];});return o;});
     T.U[c]=[0,1].map(v=>T.L[c][v].reduce((a,x)=>a+coutUsure(x.u),0)*POIDS.usure);
     const pair=(d,g)=>[0,1].map(a=>[0,1].map(b=>{let q=0;T.L[c][a].forEach(x=>T.L[c+d][b].forEach(y=>q+=g(x.i,y.i)));return q;}));
     const m2=(a,b)=>a===b?5:0;T.V1[c]=c<33?pair(1,geneVoisine):null;T.V2[c]=c<32?pair(2,m2):null;
@@ -2821,25 +2850,26 @@ function preparerCalcul(S){
   T.cnt0=COT.map((_,i)=>{let s=0;for(let c=1;c<=33;c++)s+=T.cnt[c*2][i];return s;});T.av0=COT.map((_,i)=>{let s=0;for(let c=1;c<=33;c++)s+=T.av[c*2][i];return s;});
   T.ob0=ZONES.map(z=>{const a=[0,0,0,0,0,0];z.c.forEach(c=>T.L[c][0].forEach(x=>a[GAMME_DE[x.i]]++));return a;});
   T.idG=GAMMES.map((_,g)=>S.ideal.reduce((a,x,i)=>a+(GAMME_DE[i]===g?x:0),0));T.dep={};for(const c in vi)if(vi[c]){const x=S.base[c].find(y=>y.id===vi[c]);if(x)T.dep[c]=x;}
-  T.nf={};T.ligne={};[...S.cands,...S.cordesCoter].forEach(x=>{const [a,b]=plage(x.c);T.ligne[x.c]=COT.map((_,i)=>coutLigne(S,x,i)+(i<a||i>b?1000:0));});
+  T.nf={};T.ligne={};[...S.cands,...S.cordesCoter].forEach(x=>{const [a,b]=plage(x.c);T.ligne[x.ouv?x.ouv.id:x.c]=COT.map((_,i)=>coutLigne(S,x,i)+(i<a||i>b?1000:0));});
   T.gam=[0,0,0,0,0,0];T.deja=new Array(n).fill(0);T.durs=0;T.fx=new Uint8Array(36);S.fixes.forEach(v=>{const i=COT.indexOf(v.cot);T.fx[v.c]=1;if(i<0)return;T.gam[GAMME_DE[i]]++;T.deja[i]++;if(i>=I8B)T.durs++;});
   return T;
 }
 function coutRapide(S,P){
-  const T=S.T,n=COT.length,N=T._n||(T._n=new Int8Array(36)),A=T._a||(T._a=new Uint8Array(36));N.fill(-1);A.fill(0);
+  const T=S.T,n=COT.length,N=T._n||(T._n=Array.from({length:36},()=>[])),A=T._a||(T._a=new Uint8Array(36));for(let c=0;c<36;c++)N[c].length=0;A.fill(0);
   const cnt=T.cnt0.slice(),av=T.av0.slice(),ob=T.ob0.map(x=>x.slice()),gam=T.gam.slice(),deja=T.deja.slice(),cp=Uint8Array.from(T.fx);let q=0,durs=T.durs,trois=0,quatre=0,pures=0;
   const lim=Math.max(2,Math.ceil((P.length+S.fixes.length)*.34));
-  for(let k=0;k<P.length;k++){const p=P[k],i=p.i,z=S.zoneDe[p.c];N[p.c]=i;
-    const d=T.dep[p.c];if(p.vieille&&d){A[p.c]=1;cnt[d.i]--;if(d.u+.4<1.5)av[d.i]--;ob[z][GAMME_DE[d.i]]--;}
+  for(let k=0;k<P.length;k++){const p=P[k],i=p.i,z=S.zoneDe[p.c];N[p.c].push(i);
+    const d=T.dep[p.c];if(p.vieille&&!p.ouv&&d){A[p.c]=1;cnt[d.i]--;if(d.u+.4<1.5)av[d.i]--;ob[z][GAMME_DE[d.i]]--;}
     cnt[i]++;av[i]++;ob[z][GAMME_DE[i]]++;
-    q+=T.ligne[p.c][i];if(!p.vieille&&!p.ouv)pures++;if(cp[p.c]&&!p.ouv)q+=1000;cp[p.c]=1;
+    q+=T.ligne[p.ouv?p.ouv.id:p.c][i];if(!p.vieille&&!p.ouv)pures++;if(cp[p.c]&&!p.ouv)q+=1000;cp[p.c]=1;
     const g=++gam[GAMME_DE[i]];if(g>lim)q+=4*(g-lim);if(++deja[i]>1)q+=1.5;
     if(i>=I8B&&++durs>1)q+=1000;if(i===0&&++trois>1)q+=1000;if(i===1&&++quatre>1)q+=1000;}
   for(let k=0;k<P.length;k++)if(cnt[P[k].i]>S.ideal[P[k].i])q+=1000;
   if(pures>S.place)q+=1000;
-  for(let c=1;c<=33;c++){const a=A[c],x=N[c];q+=T.W[c][a][x<0?n:x]+T.U[c][a];if(cp[c]&&cp[c+1])q+=.8;
-    if(c<33){const b=A[c+1],y=N[c+1];q+=T.V1[c][a][b];if(x>=0)q+=T.N1a[c][b][x];if(y>=0)q+=T.N1b[c+1][a][y];if(x>=0&&y>=0)q+=T.nn1[x][y];}
-    if(c<32){const b=A[c+2],y=N[c+2];q+=T.V2[c][a][b];if(x>=0)q+=T.N2a[c][b][x];if(y>=0)q+=T.N2b[c+2][a][y];if(x>=0&&y>=0)q+=T.nn2[x][y];}}
+  for(let c=1;c<=33;c++){const a=A[c],X=N[c],nx=X.length,tot=T.L[c][a].length+nx;q+=T.W[c][a][n]+T.U[c][a]+(tot<2?POIDS.zone*T.vide[tot]:0);if(cp[c]&&cp[c+1])q+=.8;
+    for(let u=0;u<nx;u++){q+=T.W[c][a][X[u]];for(let v=u+1;v<nx;v++)q+=T.nn0[X[u]][X[v]];}
+    for(let d=1;d<=2;d++){if(c+d>33)break;const b=A[c+d],Y=N[c+d],Na=d===1?T.N1a:T.N2a,Nb=d===1?T.N1b:T.N2b,nn=d===1?T.nn1:T.nn2;q+=(d===1?T.V1:T.V2)[c][a][b];
+      for(let u=0;u<nx;u++){q+=Na[c][b][X[u]];for(let v=0;v<Y.length;v++)q+=nn[X[u]][Y[v]];}for(let v=0;v<Y.length;v++)q+=Nb[c+d][a][Y[v]];}}
   const gn=[0,0,0,0,0,0];for(let i=0;i<n;i++){const m=S.ideal[i]-cnt[i],a=S.ideal[i]-av[i];q+=m>0?m*m*POIDS.manque:m*m*POIDS.surplus;if(a>0)q+=a*a*POIDS.avenir;gn[GAMME_DE[i]]+=cnt[i];}
   for(let g=0;g<6;g++)if(T.idG[g])q+=POIDS.gamme*(T.idG[g]-gn[g])*(T.idG[g]-gn[g])/T.idG[g];
   for(let z=0;z<ZONES.length;z++)for(let g=0;g<6;g++){const o=ob[z][g],t=S.att[z][g],e=o-t;q+=POIDS.zone*(e*e/(t+1)*.6+(o===0&&t>=.8?1:0));}
@@ -2894,14 +2924,14 @@ function mesurer(S,plan,detail){
 // Recherche : départs variés + échanges, puis finition systématique. Même entrée = même résultat.
 function chercherRotation(S,opts){
   opts=opts||{};let g=opts.graine||7;const rnd=()=>(g=(g*16807)%2147483647)/2147483647,al=n=>Math.floor(rnd()*n);
-  const imposes=S.cordesCoter,verrou=opts.verrou||[],vc=new Set(verrou.map(p=>p.c));
+  const verrou=opts.verrou||[],vc=new Set(verrou.map(p=>p.c)),vo=new Set(verrou.map(p=>p.ouv&&p.ouv.id)),imposes=S.cordesCoter.filter(x=>!vo.has(x.ouv.id));
   const cands=S.cands.filter(x=>!vc.has(x.c)),nb=Math.max(0,Math.min(cands.length,S.veut-verrou.filter(p=>!p.ouv).length));
   const prop=c=>{const [a,b]=plage(c);return a+al(b-a+1);};
   let meilleur=null,mc=Infinity;S.T=S.T||preparerCalcul(S);const eva=p=>coutRapide(S,p.concat(verrou));
   const essais=opts.essais||4,iters=opts.iters||9000;
   for(let e=0;e<essais;e++){
     const l=cands.slice().sort((a,b)=>(b.vieille?gr(b.vieille):.9)-(a.vieille?gr(a.vieille):.9)+(rnd()-.5)*e*.3);
-    let P=[...imposes.filter(x=>!vc.has(x.c)).map(x=>({...x,i:prop(x.c)})),...l.slice(0,nb).map(x=>({c:x.c,vieille:x.vieille,i:prop(x.c)}))],hors=l.slice(nb);
+    let P=[...imposes.map(x=>({...x,i:prop(x.c)})),...l.slice(0,nb).map(x=>({c:x.c,vieille:x.vieille,i:prop(x.c)}))],hors=l.slice(nb);
     const ni=P.length-nb;let c0=eva(P);
     if(!P.length)return{plan:verrou.slice(),cout:mesurer(S,verrou)};
     for(let t=0;t<iters;t++){
@@ -2924,9 +2954,9 @@ function chercherRotation(S,opts){
   let P=meilleur;for(;;){const d=mesurer(S,P.concat(verrou),1);if(!d.F.length)break;const mauvais=P.map((p,k)=>({k,p,c:mesurer(S,P.filter((_,q)=>q!==k).concat(verrou))})).filter(x=>!x.p.ouv).sort((a,b)=>a.c-b.c)[0];if(!mauvais||mauvais.c>=d.cout)break;P=P.filter((_,q)=>q!==mauvais.k);}
   return{plan:P.concat(verrou).sort((a,b)=>a.c-b.c),cout:mesurer(S,P.concat(verrou))};
 }
-// Les autres cotations possibles pour une ligne, de la meilleure à la moins bonne.
+// Les autres cotations possibles pour une ligne, de la meilleure à la moins bonne ; « casse » = règles non respectées.
 function autresCotations(S,plan,k){
-  const [a,b]=plage(plan[k].c),l=[];for(let i=a;i<=b;i++){const Q=plan.slice();Q[k]={...plan[k],i};const d=mesurer(S,Q,1);if(!d.F.length||i===plan[k].i)l.push({i,cout:d.cout});}
+  const [a,b]=plage(plan[k].c),l=[];for(let i=a;i<=b;i++){const Q=plan.slice();Q[k]={...plan[k],i};const d=mesurer(S,Q,1);l.push({i,cout:d.cout,casse:d.F.filter(f=>f.c===plan[k].c||!f.c).map(f=>f.t)});}
   return l.sort((x,y)=>x.cout-y.cout);
 }
 
@@ -2939,10 +2969,10 @@ function photoDuMur(){
   return mesurer(S,[],1);
 }
 const parGamme=cnt=>GAMMES.map((_,g)=>cnt.reduce((a,x,i)=>a+(GAMME_DE[i]===g?x:0),0));
-const resteSur=(S,p,plan)=>S.base[p.c].filter(x=>!(p.vieille&&x.id===p.vieille.id)).map(x=>x.i).sort((a,b)=>a-b);
+const resteSur=(S,p,plan)=>S.base[p.c].filter(x=>!(p.vieille&&x.id===p.vieille.id)).map(x=>x.i).concat((plan||[]).filter(q=>q!==p&&q.c===p.c).map(q=>q.i)).sort((a,b)=>a-b);
 // Explication calculée, quand l'IA n'a pas donné la sienne.
 function raisonMoteur(S,plan,k){
-  const p=plan[k],i=p.i,sans=mesurer(S,plan.filter((_,q)=>q!==k),1),m=S.ideal[i]-sans.cnt[i],g=GAMME_DE[i],l=[],z=S.zoneDe[p.c],r=resteSur(S,p);
+  const p=plan[k],i=p.i,sans=mesurer(S,plan.filter((_,q)=>q!==k),1),m=S.ideal[i]-sans.cnt[i],g=GAMME_DE[i],l=[],z=S.zoneDe[p.c],r=resteSur(S,p,plan);
   if(m>1)l.push('il manque '+m+' voies en '+COT[i]);else if(m===1)l.push('il manque une voie en '+COT[i]);else{const mg=S.ideal.reduce((a,x,q)=>a+(GAMME_DE[q]===g?x-sans.cnt[q]:0),0);l.push(mg>0?'la gamme « '+GAMMES[g].l.toLowerCase()+' » est sous son idéal':'meilleur équilibre possible sur cette corde');}
   if(!ZONES[z].c.some(c=>S.base[c].some(x=>GAMME_DE[x.i]===g&&!(p.vieille&&x.id===p.vieille.id))||plan.some((q,w)=>w!==k&&q.c===c&&GAMME_DE[q.i]===g)))l.push('aucune autre voie « '+GAMMES[g].l.toLowerCase()+' » dans la zone '+ZONES[z].l.toLowerCase());
   const loin=r.filter(x=>Math.abs(x-i)>1);if(loin.length)l.push('bon écart avec '+(loin.length>1?loin.slice(0,-1).map(x=>COT[x]).join(', ')+' et ':'')+COT[loin[loin.length-1]]+' sur la corde');
@@ -2952,7 +2982,7 @@ function raisonMoteur(S,plan,k){
 function couleurDe(S,plan,p){
   if(p.ouv)return p.ouv.col;
   const part=new Set(plan.map(q=>q.vieille&&q.vieille.id)),bases=x=>Object.keys(CC).filter(k=>(x||'').includes(k)),autour=new Set(),sur=new Set();
-  V.forEach(v=>{if(v.s==='Démontée'||v.enAttente||part.has(v.id)||(v.s==='A ouvrir'&&!S.fixes.includes(v)&&!S.aCoter.includes(v))||(v.s==='A démonter'&&!S.rendues.has(v.id)))return;if(Math.abs(v.c-p.c)===1)bases(v.col).forEach(k=>autour.add(k));if(v.c===p.c)bases(v.col).forEach(k=>sur.add(k));});
+  V.forEach(v=>{if(v.s==='Démontée'||(v.enAttente&&!S.attente.includes(v))||part.has(v.id)||(v.s==='A ouvrir'&&!S.fixes.includes(v)&&!S.aCoter.includes(v)&&!S.attente.includes(v))||(v.s==='A démonter'&&!S.rendues.has(v.id)))return;if(Math.abs(v.c-p.c)===1)bases(v.col).forEach(k=>autour.add(k));if(v.c===p.c)bases(v.col).forEach(k=>sur.add(k));});
   plan.forEach(q=>{if(q!==p&&q.col&&Math.abs(q.c-p.c)===1)bases(q.col).forEach(k=>autour.add(k));});
   if(p.vieille&&!bases(p.vieille.col).some(k=>autour.has(k)))return p.vieille.col;
   const nb=k=>V.filter(v=>v.s==='Actuelle'&&bases(v.col).includes(k)).length,l=Object.keys(CC).filter(k=>!autour.has(k)&&!sur.has(k)).sort((a,b)=>nb(a)-nb(b));
@@ -2971,7 +3001,7 @@ CE QU'ON CHERCHE
 Une salle où chacun trouve « de tout, partout » le jour où toutes ces voies seront ouvertes. Juge toujours l'état final de la salle entière, jamais une voie isolée. Pose-toi la question pour quatre grimpeurs : le débutant (3 à 5b), celui qui progresse (5c à 6b), le confirmé (6b+ à 7a) et le fort (7a+ et plus). Combien de voies à son niveau, sur combien de zones et de profils différents, et en a-t-il qui sont fraîches ?
 
 RÈGLES ABSOLUES (une proposition qui en casse une est refusée)
-1. Seulement les cordes de la liste « CORDES POSSIBLES » et toutes celles de « À COTER ». Une seule ouverture par corde.
+1. Seulement les cordes de la liste « CORDES POSSIBLES » et toutes celles de « À COTER ». Une seule ouverture par corde, sauf si « À COTER » en demande plusieurs : dans ce cas, donne une entrée par ouverture, avec des niveaux bien étalés, car la corde repart de presque rien.
 2. La cotation reste dans les limites de la corde.
 3. Aucune cotation au-dessus de son idéal une fois tout ouvert, en comptant tes autres choix.
 4. Sur une même corde : jamais deux fois la même cotation ni deux cotations qui se suivent (6b et 6b+). De 3 à 5b, deux cotations qui se suivent sont permises.
@@ -3004,13 +3034,14 @@ RÉPONSE
 
 function dossierRotation(S,res){
   const L=[],pc=v=>Math.round(gr(v)*100)+' %',plan=res.plan,cands={},T=S.T||(S.T=preparerCalcul(S)),notes=v=>notesDe(v.id).filter(n=>!n.vu).map(n=>n.txt.replace(/\s+/g,' ').slice(0,120));
-  S.cands.forEach(x=>cands[x.c]=x);const coter={};S.cordesCoter.forEach(x=>coter[x.c]=x);
-  L.push('Date : '+TODAY+'. Nombre d\'ouvertures à choisir : '+plan.length+(S.cordesCoter.length?', dont '+S.cordesCoter.length+' déjà prévues à coter (cordes '+S.cordesCoter.map(x=>x.c).join(', ')+')':'')+'.');
+  S.cands.forEach(x=>cands[x.c]=x);const coter={};S.cordesCoter.forEach(x=>(coter[x.c]=coter[x.c]||[]).push(x));
+  L.push('Date : '+TODAY+'. Nombre d\'ouvertures à choisir : '+plan.length+(S.cordesCoter.length?', dont '+S.cordesCoter.length+' déjà prévues à coter ('+Object.keys(coter).map(c=>'C'+c+(coter[c].length>1?' : '+coter[c].length+' voies':'')).join(', ')+')':'')+'.');
+  if(S.cordes)L.push('Situation : Eliot vide '+([...S.cordes].length>1?'les cordes ':'la corde ')+[...S.cordes].join(', ')+' et les rééquipe tout de suite. Le reste de la salle ne bouge pas : choisis seulement les cotations de ces ouvertures. Ces cordes doivent offrir à elles seules un vrai choix de niveaux, tout en comblant ce qui manque ailleurs.');
   L.push('','LES 33 CORDES (ce qui sera au mur, avant tes choix ; % = usure, 100 % = fin de vie normale)');
-  ZONES.forEach(z=>{L.push('['+z.l+']');z.c.forEach(c=>{const r=REGLES[c]||{},x=cands[c]||coter[c];
-    const reste=S.mur.filter(v=>v.c===c&&!(x&&x.vieille&&x.vieille.id===v.id)).map(v=>v.cot+' ('+pc(v)+')'+(notes(v).length?' [note : '+notes(v).join(' / ')+']':'')),fx=S.fixes.filter(v=>v.c===c).map(v=>v.cot+' (ouverture déjà décidée)');
+  ZONES.forEach(z=>{L.push('['+z.l+']');z.c.forEach(c=>{const r=REGLES[c]||{},x=cands[c];
+    const reste=S.mur.filter(v=>v.c===c&&!(x&&x.vieille&&x.vieille.id===v.id)).map(v=>v.cot+' ('+pc(v)+')'+(notes(v).length?' [note : '+notes(v).join(' / ')+']':'')),fx=S.fixes.filter(v=>v.c===c).map(v=>v.cot+' (ouverture déjà décidée)').concat(S.attente.filter(v=>v.c===c).map(v=>v.cot+' (en attente, déjà décidée'+(v.attenteNote?' : '+v.attenteNote:'')+')'));
     L.push('C'+c+' '+(r.note||r.type||'')+', de '+(r.min||'?')+' à '+(r.max||'?')+' : '+([...reste,...fx].join(', ')||'plus rien')
-      +(coter[c]?'  >> À COTER'+(x.vieille?' (remplace '+x.vieille.cot+' à '+pc(x.vieille)+')':' (sans démontage)')+(x.ouv.ou?', prévue pour '+x.ouv.ou:'')
+      +(coter[c]?'  >> À COTER'+(coter[c].length>1?', '+coter[c].length+' ouvertures sur cette corde':'')+' : '+coter[c].map(x=>(x.vieille?'remplace '+x.vieille.cot+' à '+pc(x.vieille):'sans démontage')+(x.ouv.ou?', prévue pour '+x.ouv.ou:'')).join(' ; ')
         :x?'  >> POSSIBLE : '+(x.vieille?'démonter '+x.vieille.cot+' à '+pc(x.vieille)+(x.vieille.prioDem?', marqué prioritaire par Eliot':'')+(notes(x.vieille).length?' [note : '+notes(x.vieille).join(' / ')+']':''):'ouvrir sans démonter'):S.gel.has(c)?'  (gelée)':'')
       +(S.passe[c]&&S.passe[c].length?'  récemment : '+S.passe[c].map(i=>COT[i]).join(', '):''));});});
   const vide=mesurer(S,[],1);
@@ -3020,7 +3051,7 @@ function dossierRotation(S,res){
   ZONES.forEach((z,k)=>L.push(z.l+' : '+GAMMES.map((g,q)=>{const n=z.c.reduce((a,c)=>a+S.base[c].filter(x=>GAMME_DE[x.i]===q).length,0);return S.att[k][q]>=.3||n?g.l.toLowerCase()+' '+n+' (visé '+S.att[k][q].toFixed(1).replace('.',',')+')':'';}).filter(Boolean).join(', ')));
   const base=coutRapide(S,plan),ec=x=>(x>=0?'+':'')+Math.round(x);
   L.push('','PROPOSITION DU CALCUL, avec le coût des autres cotations pour chaque corde');
-  plan.forEach((p,k)=>L.push('C'+p.c+(p.vieille?' démonter '+p.vieille.cot+' ('+pc(p.vieille)+')':' sans démontage')+' -> '+COT[p.i]+' | autres : '+(autresCotations(S,plan,k).filter(x=>x.i!==p.i).slice(0,5).map(x=>COT[x.i]+' '+ec(x.cout-base)).join(', ')||'aucune sans casser une règle')));
+  plan.forEach((p,k)=>L.push('C'+p.c+(p.vieille?' démonter '+p.vieille.cot+' ('+pc(p.vieille)+')':' sans démontage')+' -> '+COT[p.i]+' | autres : '+(autresCotations(S,plan,k).filter(x=>x.i!==p.i&&!x.casse.length).slice(0,5).map(x=>COT[x.i]+' '+ec(x.cout-base)).join(', ')||'aucune sans casser une règle')));
   const pris=new Set(plan.map(p=>p.c)),libres=S.cands.filter(x=>!pris.has(x.c));
   if(libres.length){L.push('','CORDES POSSIBLES NON RETENUES, avec le meilleur échange');libres.forEach(x=>{let m=1e9,t='';const [a,b]=plage(x.c);plan.forEach((p,k)=>{if(p.ouv)return;for(let i=a;i<=b;i++){const Q=plan.slice();Q[k]={c:x.c,vieille:x.vieille,i};const q=coutRapide(S,Q)-base;if(q<m){m=q;t=COT[i]+' à la place de C'+p.c;}}});L.push('C'+x.c+(x.vieille?' démonter '+x.vieille.cot+' ('+pc(x.vieille)+')':' sans démontage')+(m<500?' -> '+t+', '+ec(m):' -> aucun échange valable'));});}
   return L.join('\n');
@@ -3052,11 +3083,13 @@ async function demanderRotation(texte,suivi){
 // Traduit la réponse en proposition : seulement des cordes permises, une fois chacune.
 function lireReponse(S,rep){
   const vus=new Set(),plan=[],ecarts=[];
-  (rep.voies||[]).forEach(x=>{const c=Number(x.corde),i=COT.indexOf(x.cotation),q=S.cordesCoter.find(y=>y.c===c)||S.cands.find(y=>y.c===c);
-    if(!q||i<0){ecarts.push('C'+x.corde+' : cette corde n\'est pas dans la liste possible');return;}if(vus.has(c)){ecarts.push('C'+c+' : proposée deux fois');return;}
+  // Plusieurs ouvertures peuvent être prévues sur une corde vidée : on les remplit dans l'ordre.
+  const attente=S.cordesCoter.slice();
+  (rep.voies||[]).forEach(x=>{const c=Number(x.corde),i=COT.indexOf(x.cotation),k=attente.findIndex(y=>y.c===c),q=k>=0?attente.splice(k,1)[0]:S.cands.find(y=>y.c===c);
+    if(vus.has(c)&&k<0){ecarts.push('C'+c+' : une ouverture de trop');return;}if(!q||i<0){ecarts.push('C'+x.corde+' : cette corde n\'est pas dans la liste possible');return;}
     vus.add(c);plan.push({c,i,vieille:q.vieille,ouv:q.ouv||null,raison:String(x.raison||'').trim()});});
   const n=plan.filter(p=>!p.ouv).length,attendu=Math.min(S.veut,S.cands.length);
-  S.cordesCoter.forEach(q=>{if(!vus.has(q.c))ecarts.push('C'+q.c+' : cotation manquante, cette ouverture est déjà prévue');});
+  attente.forEach(q=>{ecarts.push('C'+q.c+' : cotation manquante, une ouverture y est déjà prévue');});
   if(n!==attendu)ecarts.push('il faut '+attendu+' ouverture(s) en plus des cordes à coter, tu en as '+n);
   return{plan,ecarts};
 }
@@ -3086,15 +3119,17 @@ async function reflechirRotation(S,res,suivi){
 // ── Fenêtre de demande, proposition à valider, enregistrement ──
 let PROP=null;
 function ouvrirGeneration(){
-  if(!guard({chef:true}))return;const n=document.getElementById('nb-voies-cible'),cle=!!ANTHROPIC_KEY,prevues=V.filter(estPrevue).length;
+  if(!guard({chef:true}))return;const n=document.getElementById('nb-voies-cible'),cle=!!ANTHROPIC_KEY,prevues=V.filter(estPrevue).length,rush=cordesRush();
   fenetre('<div class="auth-title">Proposer des rotations</div><div class="sec" style="margin-bottom:12px;line-height:1.5">Je regarde toute la salle, puis je te montre une proposition. Rien n\'est enregistré avant ton accord. Les voies verrouillées, cotées par toi ou déjà attribuées ne bougent pas.</div>'
-    +'<label for="gen-nb">Nombre d\'ouvertures au total'+(prevues?' ('+prevues+' déjà prévue'+(prevues>1?'s':'')+')':'')+'</label><input type="number" id="gen-nb" min="1" max="40" value="'+n.value+'">'
-    +(prevues?'<label class="gen-o"><input type="radio" name="gen-m" value="0" checked><span><b>Tout revoir</b><small>Je peux remplacer les anciennes propositions.</small></span></label><label class="gen-o"><input type="radio" name="gen-m" value="1"><span><b>Seulement compléter</b><small>Je garde tout ce qui est déjà prévu.</small></span></label>':'')
+    +(rush.length?'<label class="gen-o"><input type="radio" name="gen-m" value="2" checked><span><b>Seulement les cordes vidées ('+rush.join(', ')+')</b><small>Je propose leurs nouvelles voies, le reste ne bouge pas.</small></span></label>':'')
+    +'<div id="gen-tot"'+(rush.length?' hidden':'')+'><label for="gen-nb">Nombre d\'ouvertures au total'+(prevues?' ('+prevues+' déjà prévue'+(prevues>1?'s':'')+')':'')+'</label><input type="number" id="gen-nb" min="1" max="40" value="'+n.value+'"></div>'
+    +(prevues?'<label class="gen-o"><input type="radio" name="gen-m" value="0"'+(rush.length?'':' checked')+'><span><b>Tout revoir</b><small>Je peux remplacer les anciennes propositions.</small></span></label><label class="gen-o"><input type="radio" name="gen-m" value="1"><span><b>Seulement compléter</b><small>Je garde tout ce qui est déjà prévu.</small></span></label>':'')
     +'<label class="gen-o"><input type="checkbox" id="gen-ia"'+(cle?' checked':'')+'><span><b>Avec la réflexion de l\'IA</b><small>'+(cle?'1 à 3 minutes. Sans elle, c\'est immédiat et gratuit.':'Il faut une clé API (Plus, Clé API). Sans elle, c\'est immédiat et gratuit.')+'</small></span></label>'
     +'<button class="btn btnp gros" id="gen-go">Proposer</button>'+(PROP?'<button class="btn gros" id="gen-rev">Revoir la dernière proposition</button>':'')+'<button class="btn gros" onclick="fermerFenetre()">Annuler</button>');
+  document.querySelectorAll('[name=gen-m]').forEach(b=>b.onchange=()=>{document.getElementById('gen-tot').hidden=b.value==='2';});
   if(PROP)document.getElementById('gen-rev').onclick=()=>montrerProposition();
   document.getElementById('gen-go').onclick=()=>{n.value=Math.max(1,Math.min(40,parseInt(document.getElementById('gen-nb').value)||12));const m=document.querySelector('[name=gen-m]:checked'),ia=document.getElementById('gen-ia').checked;
-    if(ia&&!ANTHROPIC_KEY){fermerFenetre();showApiKeyModal();return;}fermerFenetre();genPlanFull({completer:!!m&&m.value==='1',ia});};
+    if(ia&&!ANTHROPIC_KEY){fermerFenetre();showApiKeyModal();return;}fermerFenetre();genPlanFull(m&&m.value==='2'?{cordes:rush,ia}:{completer:!!m&&m.value==='1',ia});};
 }
 async function genPlanFull(o){
   o=Object.assign({completer:false,ia:!!ANTHROPIC_KEY},o||{});if(!guard({chef:true}))return;
@@ -3102,8 +3137,8 @@ async function genPlanFull(o){
   const total=Math.max(1,Math.min(40,parseInt(document.getElementById('nb-voies-cible').value)||CIBLE_PLANNING));
   try{
     showLoad('Calcul de la meilleure combinaison…');await new Promise(r=>setTimeout(r,60));
-    const S=preparerRotation(total,o.completer),res=chercherRotation(S);
-    if(!res.plan.length){hideLoad();toast(S.fixes.length>=total?'Il y a déjà '+S.fixes.length+' ouvertures fixées : augmente le nombre':'Aucune voie à démonter pour l\'instant : elles sont trop récentes, ou leur cotation manque déjà',5000);return;}
+    const S=o.cordes?preparerRotation(0,true,new Set(o.cordes)):preparerRotation(total,o.completer),res=chercherRotation(S);
+    if(!res.plan.length){hideLoad();toast(o.cordes?'Toutes les ouvertures de ces cordes ont déjà une cotation':S.fixes.length>=total?'Il y a déjà '+S.fixes.length+' ouvertures fixées : augmente le nombre':'Aucune voie à démonter pour l\'instant : elles sont trop récentes, ou leur cotation manque déjà',5000);return;}
     let f={plan:res.plan,textes:null,source:'calcul',mot:''};
     if(o.ia){try{f=await reflechirRotation(S,res,showLoad);}catch(e){console.error(e);f.mot='L\'IA n\'a pas pu répondre ('+e.message+'). Voici la proposition du calcul.';}}
     PROP={S,...f,ref:res,mur:photoDuMur()};PROP.plan=PROP.plan.map((p,k)=>({...p,ok:true,raison:f.source==='ia'&&p.raison?p.raison:raisonMoteur(S,f.plan,k)}));colorer();
@@ -3116,13 +3151,13 @@ function montrerProposition(){
   const {S,plan,textes,mot,mur,choix}=PROP,gardees=plan.filter(p=>p.ok),d=mesurer(S,gardees,1),esc=vfEsc,av=parGamme(mur.cnt),ap=parGamme(d.cnt),id=parGamme(S.ideal);
   const manq=COT.map((c,i)=>[c,S.ideal[i]-d.cnt[i]]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),trop=COT.map((c,i)=>[c,d.cnt[i]-S.ideal[i]]).filter(x=>x[1]>0),voulu=S.veut+S.cordesCoter.length;
   const fautes=c=>d.F.filter(f=>f.c===c).map(f=>'<span class="tag r">'+esc(f.t)+'</span>').join(' ');
-  const ov=fenetre('<div class="auth-title">Proposition : '+gardees.length+' ouverture'+(gardees.length>1?'s':'')+'</div>'
+  const ov=fenetre('<div class="auth-title">Proposition : '+gardees.length+' ouverture'+(gardees.length>1?'s':'')+(S.cordes?', corde'+(S.cordes.size>1?'s ':' ')+[...S.cordes].sort((a,b)=>a-b).join(', '):'')+'</div>'
     +'<div class="gen-n"><div><b>'+mur.note+'</b><span>aujourd\'hui</span></div><i></i><div><b class="ap">'+d.note+'</b><span>une fois ouvert</span></div><p>Équilibre de la salle, sur 100 : bon nombre de voies par niveau, usure, variété par zone et par corde.</p></div>'
     +(mot?'<div class="gen-mot">'+esc(mot)+'</div>':'')
     +(textes?'<p class="gen-t">'+esc(textes.bilan)+'</p>'+(choix?'<p class="gen-t">'+esc(textes.choix)+'</p>':''):'')
     +(plan.length<voulu?'<div class="gen-mot">Je propose '+plan.length+' voie'+(plan.length>1?'s':'')+' au lieu de '+voulu+' : pour le reste, les voies sont trop récentes, leur cotation manque déjà, ou une ouverture casserait une règle.</div>':'')
     +'<div class="gen-l">'+plan.map((p,k)=>'<div class="gen-v'+(p.ok?'':' non')+'"><input type="checkbox" data-gk="'+k+'"'+(p.ok?' checked':'')+' aria-label="Garder la corde '+p.c+'"><div class="gen-p">'+(p.vieille?prise({col:p.vieille.col,cot:p.vieille.cot,s:'A démonter'},'s'):'<span class="gen-0">libre</span>')+'<em>→</em>'+prise({col:p.col,cot:COT[p.i],s:''},'')+'</div><div><b>Corde '+p.c+'</b> '+nomCol(p.col).toLowerCase()+(p.vieille?'<small>remplace un '+esc(p.vieille.cot)+' de '+p.vieille.age+' jours ('+Math.round(gr(p.vieille)*100)+' %)'+(p.col!==p.vieille.col?', autre couleur car la '+nomCol(p.vieille.col).toLowerCase()+' est à côté':'')+'</small>':'<small>sans démontage</small>')+'<span>'+esc(p.raison.charAt(0).toUpperCase()+p.raison.slice(1))+'</span>'+(p.ok?fautes(p.c):'')+'</div><button class="btn" data-ga="'+k+'">Autre</button></div>').join('')+'</div>'
-    +(S.fixes.length?'<details class="gen-d"><summary>'+S.fixes.length+' ouverture'+(S.fixes.length>1?'s':'')+' déjà décidée'+(S.fixes.length>1?'s':'')+', gardée'+(S.fixes.length>1?'s':'')+'</summary>'+S.fixes.map(v=>'<div class="ou-row">'+libPuce(v)+'</div>').join('')+'</details>':'')
+    +(S.fixes.length&&!S.cordes?'<details class="gen-d"><summary>'+S.fixes.length+' ouverture'+(S.fixes.length>1?'s':'')+' déjà décidée'+(S.fixes.length>1?'s':'')+', gardée'+(S.fixes.length>1?'s':'')+'</summary>'+S.fixes.map(v=>'<div class="ou-row">'+libPuce(v)+'</div>').join('')+'</details>':'')
     +'<table class="trav gen-g"><tr><td></td><th scope="col">Aujourd\'hui</th><th scope="col">Après</th><th scope="col">Idéal</th></tr>'+GAMMES.map((g,q)=>'<tr><th scope="row">'+g.l+'<small>'+g.r[0]+' à '+g.r[g.r.length-1]+'</small></th><td>'+av[q]+'</td><td class="'+(Math.abs(ap[q]-id[q])<=1?'o':'')+'">'+ap[q]+'</td><td>'+id[q]+'</td></tr>').join('')+'</table>'
     +(manq.length||trop.length?'<div class="gen-r">'+(manq.length?'<b>Il manquera encore</b><div class="manq">'+manq.map(x=>'<span>'+x[0]+'<small>−'+x[1]+'</small></span>').join('')+'</div>':'')+(trop.length?'<b>Encore en trop</b><div class="manq">'+trop.map(x=>'<span>'+x[0]+'<small class="pl">+'+x[1]+'</small></span>').join('')+'</div>':'')+'</div>':'')
     +(textes&&textes.attention&&textes.attention.length?'<div class="gen-r"><b>À surveiller</b><ul>'+textes.attention.slice(0,3).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>':'')
@@ -3132,7 +3167,7 @@ function montrerProposition(){
   ov.querySelectorAll('[data-gk]').forEach(b=>b.onchange=()=>garder(()=>{plan[+b.dataset.gk].ok=b.checked;}));
   ov.querySelectorAll('[data-ga]').forEach(b=>b.onclick=()=>garder(()=>{const p=plan[+b.dataset.ga];p.ok=true;const l=plan.filter(x=>x.ok),k=l.indexOf(p);p.vus=(p.vus||[]).concat(p.i);
     const x=autresCotations(S,l,k).filter(y=>y.i!==p.i);let n=x.find(y=>!p.vus.includes(y.i));if(!n){p.vus=[p.i];n=x[0];}
-    if(!n){toast('Aucune autre cotation ne respecte les règles sur cette corde');return;}p.i=n.i;l[k]=p;p.raison=raisonMoteur(S,l,k);}));
+    if(!n){toast('Cette corde n\'accepte pas d\'autre cotation');return;}if(n.casse.length)toast('Cette cotation casse une règle : à toi de voir');p.i=n.i;l[k]=p;p.raison=raisonMoteur(S,l,k);}));
   document.getElementById('gen-ok').onclick=appliquerProposition;
 }
 async function appliquerProposition(){
@@ -3156,6 +3191,8 @@ async function appliquerProposition(){
   PROP=null;fermerFenetre();const p=saveV();all();rPlan();await p;
   toast(bons.length+' rotation'+(bons.length>1?'s':'')+' enregistrée'+(bons.length>1?'s':'')+' ✓'+(bons.length<plan.length?' ('+(plan.length-bons.length)+' laissée(s) de côté : la salle a changé entre-temps)':''),bons.length<plan.length?5000:3000);
 }
+// Cordes vidées dont les ouvertures attendent encore une cotation
+const cordesRush=()=>[...new Set(V.filter(v=>estPrevue(v)&&v.rush&&!v.fige&&!v.cotManuelle&&!v.ou&&!v.dateCible).map(v=>v.c))].filter(c=>V.some(v=>v.c===c&&estPrevue(v)&&v.rush&&!v.cot)).sort((a,b)=>a-b);
 function regenAll(){ouvrirGeneration();}
 // Une autre cotation pour une ligne : immédiat, sans IA, avec les mêmes critères que toute la proposition.
 const _vus={};
@@ -3164,9 +3201,9 @@ async function regenLigne(voieId){
   const S=preparerRotation(0,true,voieId),q=S.cordesCoter[0],i0=COT.indexOf(v.cot),plan=[{...q,i:Math.max(0,i0)}];if(!q)return;
   let l=autresCotations(S,plan,0).filter(x=>x.i!==i0);const vus=_vus[voieId]=(_vus[voieId]||[]).concat(i0);
   let n=l.find(x=>!vus.includes(x.i));if(!n){_vus[voieId]=[i0];n=l[0];}
-  if(!n){toast('Aucune autre cotation ne respecte les règles sur la corde '+v.c,4000);return;}
+  if(!n){toast('La corde '+v.c+' n\'accepte pas d\'autre cotation',4000);return;}
   plan[0].i=n.i;v.cot=COT[n.i];v.cotIA=v.cot;v.raisonCot=raisonMoteur(S,plan,0);delete v.cotManuelle;
-  const p=saveV();all();rPlan();await p;toast('Corde '+v.c+' : '+v.cot+', '+v.raisonCot,4500);
+  const p=saveV();all();rPlan();await p;toast('Corde '+v.c+' : '+v.cot+(n.casse.length?'. Attention, '+n.casse[0]:', '+v.raisonCot),5000);
 }
 
 function printPlan(){
